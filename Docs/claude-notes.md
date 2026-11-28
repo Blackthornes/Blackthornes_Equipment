@@ -3389,6 +3389,16 @@ lists show upgrades for both.
 - The outfit counts an off-hand weapon less `Compare:OffHandCut`, as
   Logic/BackupWeapons.lua does, so a pair of one-handers no longer beats a
   better two-hander (bug pass, 2026-11-28; `tools/test_offspecdual.lua`).
+- The outfit counts this character's bank too (a Discord report on 2.1.1:
+  with the Off Spec's set banked, a banked piece read "+654%" and a bag
+  piece was measured against the Main Spec's gear). It reads the bank note
+  (`Alts:Notes()[me].bank`, `BankLinks`), skips a link already worn or
+  carried, and `OutfitKey` holds the note so a change shows at once.
+  Switch Gear still only puts on carried pieces: a slot whose best piece is
+  banked stays as it is. Alts reads the bank again on each
+  `BAG_UPDATE_DELAYED` while it is open (`Alts.bankOpen`, set after the
+  first read), so gear moved in or out counts before the next visit.
+  Tested in `tools/test_offspecbank.lua`.
 - Tested in `tools/test_offspec.lua` and `tools/test_ratingsandcap.lua`.
   Not yet seen in game.
 
