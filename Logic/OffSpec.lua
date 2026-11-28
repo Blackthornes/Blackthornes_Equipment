@@ -176,6 +176,10 @@ local function MakeOutfit(weights)
                         end
                         if loc == "INVTYPE_SHIELD" or loc == "INVTYPE_HOLDABLE"
                             or (canDual and (loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND")) then
+                            -- A weapon in the off hand deals half its damage
+                            -- (bug pass, 2026-11-28), as Logic/BackupWeapons.lua
+                            -- counts it.
+                            piece.offScore = score - (Compare:OffHandCut(piece.link, weights) or 0)
                             offs[#offs + 1] = piece
                         end
                     end
@@ -216,14 +220,20 @@ local function MakeOutfit(weights)
     -- The hands: the best two-hander alone, or the best main hand and off
     -- hand together, whichever scores more.
     Sort(mains)
-    Sort(offs)
     Sort(twoHands)
+    -- The off hands by what they are worth there.
+    table.sort(offs, function(a, b)
+        local x, y = a.offScore or a.score or 0, b.offScore or b.score or 0
+        if x ~= y then return x > y end
+        if (a.worn ~= nil) ~= (b.worn ~= nil) then return a.worn ~= nil end
+        return (a.where or a.worn or 0) < (b.where or b.worn or 0)
+    end)
     local main = mains[1]
     local off
     for _, piece in ipairs(offs) do
         if piece ~= main then off = piece break end
     end
-    local pair = (main and main.score or 0) + (off and off.score or 0)
+    local pair = (main and main.score or 0) + (off and (off.offScore or off.score) or 0)
     local two = twoHands[1]
     if two and (not (main or off) or two.score > pair) then
         slots[16], slots[17] = two.link, false
