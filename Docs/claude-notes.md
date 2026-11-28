@@ -3386,6 +3386,9 @@ lists show upgrades for both.
     piece is offered, and Ready Now lists `fill`, put on through Switch
     Gear (`MyGear.PutOnReady`, the Level Up card too).
   - Tested in `tools/test_offspecloop.lua`.
+- The outfit counts an off-hand weapon less `Compare:OffHandCut`, as
+  Logic/BackupWeapons.lua does, so a pair of one-handers no longer beats a
+  better two-hander (bug pass, 2026-11-28; `tools/test_offspecdual.lua`).
 - Tested in `tools/test_offspec.lua` and `tools/test_ratingsandcap.lua`.
   Not yet seen in game.
 
@@ -3601,6 +3604,14 @@ One button on My Gear puts the Off Spec's gear on and the Main Spec's back.
   keeps that door quiet `QUIET` seconds). The banner takes `line`, `icon`
   and `always` (shows with the upgrade banner switched off).
 - Tested in `tools/test_switchgear.lua`. Not yet seen in game.
+- Bug pass fixes (2026-11-28):
+  - A two-hander pushes the off hand into the bags with no step of its
+    own, so `SwitchGear:Go` notes the worn off hand in `swapBack[17]`
+    too; the way back puts the shield on again
+    (`tools/test_switchgearshield.lua`).
+  - Put On Upgrades waits while the Off Spec's gear is on or a swap runs:
+    `Wear:CanAuto` answers false, "offspec", and the upgrade gets the
+    usual line and banner (`tools/test_autoequipoffspec.lua`).
 
 ## The Level Up card (2026-11-26)
 
