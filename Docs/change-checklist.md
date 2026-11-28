@@ -163,3 +163,13 @@ Check: A reason to keep gear goes in `BagIcons:Sells`, not only where the
   `Butler:Advise` and must give the same answer as the bags.
 Why: Butler said to sell the Off Spec's pieces while the bags kept them
   (2026-11-26).
+
+## Lines on a game tooltip
+Lines: tooltip:Add(Double)?Line|GameTooltip:Add(Double)?Line|GET_ITEM_INFO_RECEIVED
+Check: A line added to an item's tooltip goes off with "Tooltip Line:" on
+  the Tooltips page, and goes on in the same pass as the game's draw. The
+  game draws a hovered item's tooltip five times a second and says
+  GET_ITEM_INFO_RECEIVED for that item each time: nothing that event does
+  may throw away work the next draw redoes.
+Why: Hovering a slot on the character sheet judged its gear on every draw
+  and the Tooltips page did not turn the slot's list off (2026-11-28).
