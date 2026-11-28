@@ -282,6 +282,48 @@ ns.db.rewardButton = false
 ns.QuestRewards:UpdateTake()
 suite.check("the setting turns it off", not (take and take:IsShown()))
 
+-- No upgrade to wear now, but one waits on a level (bug pass 2026-11-28):
+-- the button takes that one, not what a vendor pays the most for.
+ITEMS["item:11"] = { loc = "INVTYPE_CHEST", class = 4, subclass = 2, stats = Agi(3) }
+ITEMS["item:13"] = { loc = "INVTYPE_CHEST", class = 4, subclass = 2, stats = Agi(8) }
+PRICES["item:11"], PRICES["item:13"], PRICES["item:6"] = 900, 10, 10
+COUNTS = { 1, 1 }
+env.chat = {}
+ns, buttons = LoadWith({ "item:11", "item:6" })
+InstallPrices()
+_G.QuestFrame.GetLeft = function() return 100 end
+_G.QuestFrame.GetRight = function() return 450 end
+_G.QuestFrame.GetBottom = function() return 200 end
+local pickIndex, _, _, pickSecond = ns.QuestRewards:Pick()
+suite.check("an upgrade at a later level is the pick", pickIndex == 2, pickIndex)
+suite.check("and the button says when it can be worn",
+    tostring(pickSecond):find("at level 30", 1, true) ~= nil, pickSecond)
+ns.QuestRewards:Mark()
+suite.check("no coin on the one that only sells for more", not ns.QuestRewards:Coin(buttons[1]):IsShown())
+ns.QuestRewards:QUEST_COMPLETE()
+said = env.ChatText()
+suite.check("chat does not say to take what sells for more", not said:find("so take item:11", 1, true), said)
+suite.check("chat names the later upgrade", said:find("best reward for Beast Mastery: item:6", 1, true), said)
+suite.check("and when it can be worn", said:find("level 30", 1, true), said)
+
+-- No upgrade for the Main Spec, but one for the Off Spec: that is the pick.
+env.chat = {}
+ns, buttons = LoadWith({ "item:11", "item:13" })
+InstallPrices()
+ns.OffSpec.OnlyUpgrade = function(_, link)
+    if link == "item:13" then
+        return { verdict = "upgrade", specName = "Marksmanship", percent = 12, score = 28, against = 25 }
+    end
+end
+pickIndex, _, _, pickSecond = ns.QuestRewards:Pick()
+suite.check("an Off Spec upgrade is the pick", pickIndex == 2, pickIndex)
+suite.check("and the button names the Off Spec", tostring(pickSecond):find("Marksmanship", 1, true) ~= nil, pickSecond)
+ns.QuestRewards:QUEST_COMPLETE()
+said = env.ChatText()
+suite.check("chat names the Off Spec upgrade", said:find("best reward for Marksmanship: item:13", 1, true), said)
+_G.GetQuestItemInfo = nil
+_G.C_TooltipInfo = nil
+
 -- A client that raises costs the arrow, not an error.
 ns = LoadWith({ "item:2", "item:3" })
 _G.GetQuestItemLink = function() error("secret value") end
