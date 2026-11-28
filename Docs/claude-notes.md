@@ -3224,6 +3224,17 @@ plan's `in-the-world.html`.
 - Tested in `tools/test_sheet.lua` (counts scans and judging) and
   `tools/test_hunts.lua`. `tools/test_listlight.lua` went with the last
   window it checked. Not yet seen in game.
+- **Resting on a slot** (a player's report, 2026-11-28): the game draws a
+  hovered slot's tooltip five times a second and Forever says
+  GET_ITEM_INFO_RECEIVED for the item shown on each draw. The kept tooltip
+  lines (`Tooltip:LinesFor`) now stay through that (`kept.known`: only
+  lines judged before the item's details loaded go when it arrives), the
+  slot's list goes back on in the same pass as the draw
+  (`SlotUpgrades:OnRedraw`, a tooltip post-call that writes the shared
+  block first; `Keep` on OnUpdate stays for a client without the
+  post-call), and "Tooltip Line:" on Off takes the list off too
+  (`SlotUpgrades:ListShown`; the arrows stay with "Character Sheet:").
+  Tested in `tools/test_tooltiploop.lua`. Not yet seen in game.
 
 ## Biggest Upgrade First (2026-11-23)
 
