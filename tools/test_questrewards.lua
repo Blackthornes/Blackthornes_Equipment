@@ -12,6 +12,8 @@ local ITEMS = {
     ["item:4"] = { loc = "INVTYPE_SHIELD", class = 4, subclass = 6, stats = Agi(40) },
     ["item:5"] = { loc = "INVTYPE_CHEST", class = 4, subclass = 2, stats = Agi(5) },
     ["item:6"] = { loc = "INVTYPE_CHEST", class = 4, subclass = 2, stats = Agi(40), minLevel = 30 },
+    -- Above your level and no better when you get there.
+    ["item:14"] = { loc = "INVTYPE_CHEST", class = 4, subclass = 2, stats = Agi(5), minLevel = 30 },
 }
 
 --- A reward button as the game makes one.
@@ -127,13 +129,14 @@ _G.C_Timer.After = immediate
 ns, buttons = LoadWith({ "item:5", "item:4", "item:6" })
 suite.check("no upgrade, no pick", ns.QuestRewards:Best() == nil)
 suite.check("an item above your level is not picked", ns.QuestRewards:Mark() == nil)
+ns = LoadWith({ "item:5", "item:4", "item:14" })
 ns.QuestRewards:QUEST_COMPLETE()
 suite.check("and chat says none beats your gear",
     env.ChatText():find("none of these rewards beats what you wear", 1, true), env.ChatText())
 
 -- Nothing is an upgrade: the coin goes on the choice a vendor pays the most
 -- for, by the tooltip's Sell Price, times how many the quest hands over.
-local PRICES = { ["item:5"] = 300, ["item:4"] = 250, ["item:6"] = 40 }
+local PRICES = { ["item:5"] = 300, ["item:4"] = 250, ["item:6"] = 40, ["item:14"] = 40 }
 local COUNTS = { 1, 2, 1 }
 local function InstallPrices()
     _G.C_TooltipInfo = {
@@ -146,7 +149,7 @@ local function InstallPrices()
     end
 end
 env.chat = {}
-ns, buttons = LoadWith({ "item:5", "item:4", "item:6" })
+ns, buttons = LoadWith({ "item:5", "item:4", "item:14" })
 InstallPrices()
 local Coin = function(button) return ns.QuestRewards:Coin(button) end
 local rich, _, copper = ns.QuestRewards:MostValuable()
@@ -211,7 +214,7 @@ suite.check("without a choice line", not env.ChatText():find("none of", 1, true)
 -- (Cry of the Thunderhawk): the gloves get the arrow and the chat line.
 ITEMS["item:9"] = { loc = "INVTYPE_HAND", class = 4, subclass = 2, stats = Agi(6) }
 env.chat = {}
-ns, buttons = LoadWith({ "item:5", "item:6" }, false, { "item:9" })
+ns, buttons = LoadWith({ "item:5", "item:14" }, false, { "item:9" })
 suite.check("no choice is picked", ns.QuestRewards:Mark() == nil)
 suite.check("the given gloves are marked", Arrow(buttons[3]) and Arrow(buttons[3]):IsShown())
 suite.check("the choices get no arrow", not ns.BagIcons:ExistingArrow(buttons[1]) and not ns.BagIcons:ExistingArrow(buttons[2]))
@@ -225,7 +228,7 @@ suite.check("only that no choice does", said:find("none of the rewards to choose
 -- A given reward the client has not described yet holds the line back.
 ITEMS["item:10"] = { loc = "INVTYPE_HAND", class = 4, subclass = 2, stats = nil }
 env.chat = {}
-ns = LoadWith({ "item:5", "item:6" }, false, { "item:10" })
+ns = LoadWith({ "item:5", "item:14" }, false, { "item:10" })
 timers = {}
 _G.C_Timer.After = function(_, fn) timers[#timers + 1] = fn end
 ns.QuestRewards:QUEST_COMPLETE()
@@ -264,7 +267,7 @@ _G.QuestInfo_Display()
 suite.check("and not shown when a quest is only offered", not take:IsShown())
 
 -- No upgrade: it takes what sells for the most.
-ns = LoadWith({ "item:5", "item:6" })
+ns = LoadWith({ "item:5", "item:14" })
 _G.QuestFrame.GetLeft = function() return 100 end
 _G.QuestFrame.GetRight = function() return 450 end
 _G.QuestFrame.GetBottom = function() return 200 end

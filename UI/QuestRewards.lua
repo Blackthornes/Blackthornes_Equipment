@@ -129,6 +129,37 @@ function QuestRewards:Best()
     return bestIndex, bestLink, bestResult, unknown
 end
 
+--- The choice to take when none is an upgrade to wear now: the biggest
+--- Main Spec upgrade that waits on a level or on training, else the
+--- biggest upgrade for the Off Spec. Better than what a vendor pays the
+--- most for (bug pass 2026-11-28: the button took the vendor pick).
+-- @return index, link, result; or nil when no choice is either
+function QuestRewards:Later()
+    local waitIndex, waitLink, waitResult, waitGain
+    local offIndex, offLink, offResult, offGain
+    local OffSpec = ns.OffSpec
+    for index = 1, self:Count() do
+        local link = self:Link(index)
+        local result = link and self:Judge(link)
+        local gain = type(result) == "table" and (result.score or 0) - (result.against or 0)
+        if type(result) == "table" and result.verdict == "upgrade" and not Compare.WearableUpgrade(result) then
+            if not waitGain or gain > waitGain then
+                waitIndex, waitLink, waitResult, waitGain = index, link, result, gain
+            end
+        elseif link and not waitIndex and OffSpec then
+            local ok, off = pcall(OffSpec.OnlyUpgrade, OffSpec, link, false, result)
+            if ok and type(off) == "table" then
+                local offBy = (off.score or 0) - (off.against or 0)
+                if not offGain or offBy > offGain then
+                    offIndex, offLink, offResult, offGain = index, link, off, offBy
+                end
+            end
+        end
+    end
+    if waitIndex then return waitIndex, waitLink, waitResult end
+    return offIndex, offLink, offResult
+end
+
 --- How many of choice `index` the quest hands over (a stack of potions).
 function QuestRewards:Quantity(index)
     local _, _, count = Items.Call({ "GetQuestItemInfo" }, "choice", index)
@@ -215,7 +246,8 @@ function QuestRewards:Mark()
         for _, upgrade in ipairs((self:Given())) do fixed[upgrade.index] = true end
     end
     -- No choice helps: the coin goes on the one worth the most to sell.
-    local richest = enabled and best == nil and self:MostValuable() or nil
+    -- A choice worth waiting for or for the Off Spec takes the coin's place.
+    local richest = enabled and best == nil and not self:Later() and self:MostValuable() or nil
     local marked = nil
 
     for _, button in ipairs(self:Buttons()) do
@@ -291,6 +323,10 @@ function QuestRewards:Pick()
         return index, link, L.Format("Take %s", NameOf(link)), second, true
     end
     if unknown and unknown > 0 then return nil end
+    local laterIndex, laterLink, later = self:Later()
+    if laterIndex then
+        return laterIndex, laterLink, L.Format("Take %s", NameOf(laterLink)), (Compare:Describe(later)), false
+    end
     local richIndex, richLink, copper = self:MostValuable()
     if richIndex then
         local money = copper and ns.Finder and ns.Finder.Money and ns.Finder.Money(copper)
@@ -369,9 +405,12 @@ end
 
 --- How much better a verdict is, in words.
 local function How(result)
-    return result.empty and L["fills an empty slot"]
+    local how = result.empty and L["fills an empty slot"]
         or result.percent and ("%+d%%"):format(math.floor(result.percent + 0.5))
         or L["better stats"]
+    if result.level then return L.Format("Upgrade at level %d, %s", result.level, how) end
+    if result.train then return L.Format("Upgrade once you train %s, %s", result.train, how) end
+    return how
 end
 
 --- One line when a quest is handed in with rewards to choose from, and one
@@ -423,9 +462,16 @@ function QuestRewards:Announce(final)
     end
     if choices < 2 then return end
     if unknown > 0 and not index then return end
+    local later
+    if not index then
+        index, link, later = self:Later()
+        result = later
+    end
     if index then
+        local color = later and later.verdict == "upgrade" and not Compare.WearableUpgrade(later)
+            and ns.COLORS.warn or ns.COLORS.upgrade
         ns.Print(L.Format("best reward for %s: %s |c%s%s|r",
-            result.specName, link, ns.COLORS.upgrade, How(result)))
+            result.specName, link, color, How(result)))
     else
         local none = #given > 0 and L["none of the rewards to choose from beats what you wear"]
             or L["none of these rewards beats what you wear"]
