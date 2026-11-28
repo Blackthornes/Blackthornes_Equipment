@@ -1040,7 +1040,7 @@ function SettingsUI:BuildGeneral()
             L["House, Game or Clear. Clear is plain and easy to read, and it has Russian letters."])
         controls.lookFont = ns.SettingsPages.LookControl(fontRow, CONTROL_X, "font")
         local colorsRow = pages:Row("all", 1, L["Colors:"],
-            L["Warm is the look today. Darker takes the warm tint out of the glass."])
+            L["Warm is the look today. Darker takes the warm tint out of the glass. Blue is the cool blue look from before."])
         controls.lookColors = ns.SettingsPages.LookControl(colorsRow, CONTROL_X, "colors")
         local foldRow = pages:Row("all", 1, L["Fold Gem:"],
             L["What a folded window turns into: the round button, or a small bar with its title."])
