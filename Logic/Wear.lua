@@ -166,6 +166,18 @@ end
 --- Should `link` be put on by itself? True, or false and why.
 function Wear:CanAuto(link)
     if not self:AutoOn() then return false, "off" end
+    -- With the Off Spec's gear on (or a swap under way), a Main Spec
+    -- upgrade waits for a click, so it never goes on over the Off Spec's
+    -- piece (bug pass, 2026-11-28).
+    local SwitchGear = ns.SwitchGear
+    if SwitchGear then
+        local ok, offOn = pcall(function()
+            if SwitchGear:Busy() then return true end
+            local state = SwitchGear:State()
+            return state and state.on == "off"
+        end)
+        if ok and offOn then return false, "offspec" end
+    end
     local why = self:HoldBack(link)
     if why then return false, why end
     return true
