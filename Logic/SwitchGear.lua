@@ -235,6 +235,21 @@ function SwitchGear:Go(want)
         for _, step in ipairs(state.steps) do
             if back[step.slot] == nil and step.from then back[step.slot] = step.from end
         end
+        -- A two-hander pushes the off hand into the bags with no step of
+        -- its own, so the shield or off hand worn is noted too (bug pass,
+        -- 2026-11-28: the way back left the shield in the bags).
+        local offWorn = Items:WornNow(OFF_HAND)
+        if offWorn and back[OFF_HAND] == nil then
+            local twoHander, offStep = false, false
+            for _, step in ipairs(state.steps) do
+                if step.slot == OFF_HAND then offStep = true end
+                if step.slot == MAIN_HAND then
+                    local info = Items:Info(step.to)
+                    twoHander = info and info.equipLoc == "INVTYPE_2HWEAPON" or false
+                end
+            end
+            if twoHander and not offStep then back[OFF_HAND] = offWorn end
+        end
         db.swapBack = back
     end
     self.going = state.go
