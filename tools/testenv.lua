@@ -105,6 +105,9 @@ function env.InstallClient()
     -- The arrows' shared table (one Blackthornes arrow at a time) would
     -- carry one suite's arrow into the next.
     _G.BlackthornesArrows = nil
+    -- The tooltip block hooks the game once for every copy; each suite
+    -- starts with a game nobody hooked.
+    _G.BlackthornesTooltipBlock = nil
 
     -- A default-sized minimap, and a cursor parked somewhere unambiguous so a
     -- simulated drag lands at a known angle.
@@ -116,6 +119,8 @@ function env.InstallClient()
             _lines = {},
             SetOwner = function(self) self._lines = {} end,
             AddLine = function(self, text) self._lines[#self._lines + 1] = text end,
+            -- A two-part line reads as "name answer", so a suite can find it.
+            AddDoubleLine = function(self, left, right) self._lines[#self._lines + 1] = left .. " " .. right end,
             NumLines = function(self) return #self._lines end,
             ClearLines = function(self) self._lines = {} end,
         })
@@ -173,6 +178,14 @@ function env.InstallClient()
     _G.GetNumTalentTabs = nil
     _G.GetTalentTabInfo = nil
     _G.GetInventoryItemLink = nil
+    _G.GetInventoryItemID = nil
+    _G.UnitIsPlayer = nil
+    _G.GetUnitName = nil
+    _G.InspectFrame = nil
+    for _, name in ipairs({ "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs",
+        "Feet", "Finger0", "Finger1", "Trinket0", "Trinket1", "MainHand", "SecondaryHand", "Ranged" }) do
+        _G["Inspect" .. name .. "Slot"] = nil
+    end
     _G.GetItemStats = nil
     _G.C_Item = nil
     _G.UnitLevel = nil
@@ -327,7 +340,9 @@ function env.Load(locale)
     -- "One Window:" is on unless unticked; suites test Equipment's own windows
     -- unless they tick it (test_onewindow.lua checks the default).
     if ns.db then ns.db.oneWindow = false end
-
+    -- The welcome card shows only for a new save; suites test the windows
+    -- under it unless they clear this (test_welcome.lua checks the card).
+    if ns.db then ns.db.welcomeSeen = true end
     env.ns = ns
     return ns
 end

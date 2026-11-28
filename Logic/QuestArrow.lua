@@ -90,7 +90,7 @@ function QuestArrow:SetOn(on)
     -- Turned on, it goes over any other Blackthornes arrow (UI/QuestArrow.lua).
     if on and ns.QuestArrowUI and ns.QuestArrowUI.Claim then ns.QuestArrowUI:Claim() end
     self:Changed(true)
-    for _, name in ipairs({ "QuestPanel", "SettingsUI" }) do
+    for _, name in ipairs({ "SmallPanel", "QuestTab", "SettingsUI" }) do
         local module = ns[name]
         if module and module.OnQuestArrowChanged then pcall(module.OnQuestArrowChanged, module) end
     end
@@ -264,7 +264,7 @@ function QuestArrow:AimAtQuest(questID, title, place)
     if not QuestArrow.IsOn() then
         ns.db.questArrow = true
         ns.Print(L["quest arrow on. To hide it, click its red gem, type /beq arrow off or use Settings."])
-        for _, name in ipairs({ "QuestPanel", "SettingsUI" }) do
+        for _, name in ipairs({ "SmallPanel", "QuestTab", "SettingsUI" }) do
             local module = ns[name]
             if module and module.OnQuestArrowChanged then pcall(module.OnQuestArrowChanged, module) end
         end
@@ -870,4 +870,8 @@ ns.TravelHost = {
     Refresh = function() if ns.QuestArrowUI and ns.QuestArrowUI.Refresh then ns.QuestArrowUI:Refresh() end end,
     State = function() return ns.QuestArrowUI and ns.QuestArrowUI.state end,
     Print = function(text) ns.Print(text) end,
+    -- The step box (UI/TravelCard.lua) hangs under the small panel while it
+    -- shows, else under the dial.
+    Hang = function() return ns.SmallPanel and ns.SmallPanel.frame end,
+    Dial = function() return ns.QuestArrowUI end,
 }

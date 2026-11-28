@@ -1,14 +1,18 @@
--- Equipment's tabs in the one Blackthornes window (UI/FinderWindow.lua, the
--- owner said build it, 2026-10-30).
+-- The Equipment window in the one Blackthornes window (UI/GearWindow.lua;
+-- the owner said build the one window, 2026-10-30, and the Equipment
+-- window with its tab bar, 2026-11-22).
 --
 -- What must hold:
---   1. On unless unticked; unticked, the gear window opens in its own place.
---   2. Ticked, opening Equipment opens the one window on it, with the gear
---      window laid into its area, bare of its own rim and grip.
---   3. Dungeon Quests, Dungeon Loot and Settings open in the same area,
---      also when opened by themselves; one tab at a time.
+--   1. On unless unticked; unticked, the Equipment window opens in its own
+--      frame.
+--   2. Ticked, opening Equipment opens the one window on it, with the
+--      Equipment window laid into its area, bare of its own rim and grip,
+--      its tab bar still along the top.
+--   3. Every tab, Settings too, shows in the Equipment window's page area,
+--      also when opened by itself or by a key an old tab had; one at a
+--      time.
 --   Swapping addons on the rail keeps the one window up.
---   4. Closing the one window gives the tabs back their own place.
+--   4. Closing the one window gives the Equipment window back its own place.
 --   5. "One Window:" on the General page writes every save.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
@@ -16,132 +20,122 @@ local suite = env.NewSuite("onewindow")
 
 _G.BlackthornesWindow = nil
 local ns = env.Load()
-local Finder, SettingsUI, SW = ns.FinderUI, ns.SettingsUI, ns.SharedWindow
+local SettingsUI, SW, Gear = ns.SettingsUI, ns.SharedWindow, ns.GearWindow
+local function Hosted() return Gear.hostArea ~= nil end
 
 ns.MinimapButton.button = ns.MinimapButton.button or env.Stub()
 ns.MinimapButton:JoinShared()
 local hub = _G.BlackthornesWindow
-suite.check("Equipment joins with its tabs", hub.entries.equipment and hub.entries.equipment.host == Finder.host)
-suite.check("the one window is Equipment's own copy", Finder.One() == SW)
+suite.check("Equipment joins with its window", hub.entries.equipment and hub.entries.equipment.host == Gear.host)
+suite.check("the one window is Equipment's own copy", Gear.One() == SW)
 
 -- 1.
 ns.db.oneWindow = nil
 suite.check("on unless unticked", SW.On())
 ns.db.oneWindow = false
-Finder:Show()
-suite.check("off: the gear window opens by itself", Finder.frame:IsShown() and not Finder:Hosted())
-Finder:Hide()
+ns.UI:Show()
+suite.check("off: the Equipment window opens by itself", Gear.frame:IsShown() and not Hosted()
+    and Gear.frame:GetParent() == UIParent)
+suite.check("on My Gear", Gear.tab == "gear" and ns.MyGear:IsShown())
+Gear:Open("find")
+suite.check("Find Upgrades is a page of it", ns.FindUpgrades:IsShown() and not ns.MyGear:IsShown())
+ns.UI:Hide()
+suite.check("closing it closes the page too", not Gear.frame:IsShown() and not ns.FindUpgrades:IsShown())
 
 -- 2.
 SW.SetOn(true)
-Finder:Show()
+ns.UI:Show()
 local area = hub.frame and hub.frame.area
 suite.check("on: the one window opens", hub.frame and hub.frame:IsShown())
 suite.check("on Equipment", hub.current == hub.entries.equipment and ns.db.oneWindowPick == "equipment")
-suite.check("the gear window is in it", Finder:Hosted() and Finder.frame:GetParent() == area
-    and Finder.frame:IsShown())
-suite.check("without its own rim", Finder.frame.titan == nil or not Finder.frame.titan:IsShown())
-suite.check("or its own size grip", Finder.sizeGrip and not Finder.sizeGrip:IsShown())
+suite.check("the Equipment window is in it", Hosted() and Gear.frame:GetParent() == area
+    and Gear.frame:IsShown())
+suite.check("on My Gear", Gear.tab == "gear" and ns.MyGear:IsShown())
+suite.check("without its own rim", Gear.frame.titan == nil or not Gear.frame.titan:IsShown())
+suite.check("or its own size grip", Gear.sizeGrip and not Gear.sizeGrip:IsShown())
+suite.check("its tab bar still along the top", Gear.strip ~= nil and Gear.strip.selected == "gear")
 
 -- 3.
-Finder:ShowTab("dungeons")
-local dq = ns.DungeonQuestsUI.frame
-suite.check("Dungeon Quests is in the same area", dq:GetParent() == area and dq:IsShown())
-suite.check("and the gear window stepped aside", not Finder.frame:IsShown())
-suite.check("the one window stays up", hub.frame:IsShown() and Finder:Hosted())
-SettingsUI:Build()
-local settings = SettingsUI.frame
-settings._point = false
-function settings:SetAlpha(value) self._alpha = value end
+Gear:ShowTab("dungeons")
+suite.check("the old Dungeon Quests key shows Dungeons in the page area", ns.DungeonsTab:IsShown()
+    and Gear.tab == "instances")
+suite.check("and My Gear stepped aside", not ns.MyGear:IsShown())
+suite.check("the one window stays up", hub.frame:IsShown() and Hosted())
 SettingsUI:Show()
-suite.check("Settings opened by itself goes in as a tab", SettingsUI.frame:GetParent() == area
-    and SettingsUI.frame:IsShown() and not dq:IsShown())
--- A player saw it dimmed there (2026-10-31): its opening fade was left
--- running with a spot of its own on the screen.
-suite.check("at full strength, its fade let go", settings._alpha == 1
-    and not ns.Motion:Running(settings, "open"))
+suite.check("Settings opened by itself goes in as a tab", SettingsUI.frame:GetParent() == Gear.area
+    and SettingsUI:IsShown() and not ns.DungeonsTab:IsShown() and Gear.strip.selected == "settings")
+suite.check("All Addons is off the list there, behind the one window's gear",
+    SettingsUI.pages:Hidden("all"))
 
--- Show Descriptions makes the pages taller: the one window grows to hold
--- them. On the client Settings fills the area, so its own size only says
--- how big the area is; the stand-in frame is made to answer the same way.
+-- Show Descriptions makes the pages taller. They scroll; the one window
+-- keeps its size.
 do
-    local frame = SettingsUI.frame
-    local getW, getH = frame.GetWidth, frame.GetHeight
-    frame.GetWidth = function() return area:GetWidth() end
-    frame.GetHeight = function() return area:GetHeight() end
-    local before, oneBefore = area:GetHeight(), hub.frame:GetHeight()
+    local oneBefore = hub.frame:GetHeight()
+    local before = SettingsUI.pages.need[2]
     SettingsUI.pages:ShowDescriptions(true)
     local need = SettingsUI.pages.need
-    suite.check("descriptions on: the pages say how tall they are", type(need) == "table" and need[2] > before)
-    suite.check("Settings says what the pages need", Finder.needs.settings and Finder.needs.settings[2] == need[2])
-    -- The test's frames don't follow their anchors, so the area keeps its
-    -- old height; the one window around it is what grows.
-    suite.check("and the one window grows to hold them",
-        hub.frame:GetHeight() - oneBefore >= need[2] - before
-        or hub.frame:GetHeight() >= SW.Room(hub.frame))
-    suite.check("but never taller than the screen", hub.frame:GetHeight() <= SW.Room(hub.frame))
+    suite.check("descriptions on: the pages say how tall they are", type(need) == "table" and need[2] >= before)
+    suite.check("Settings asks the window for width only", Gear.needs.settings ~= nil
+        and Gear.needs.settings[1] == need[1] and Gear.needs.settings[2] == nil)
+    suite.check("so the one window does not grow", hub.frame:GetHeight() == oneBefore, hub.frame:GetHeight())
     SettingsUI.pages:ShowDescriptions(false)
-    frame.GetWidth, frame.GetHeight = getW, getH
 end
-suite.check("and not placed at its own saved spot", not (rawget(settings, "_point") and settings._point[2] == UIParent))
-ns.DungeonLootUI:Show()
-suite.check("so does Dungeon Loot", ns.DungeonLootUI.frame:GetParent() == area
-    and not SettingsUI.frame:IsShown())
+Gear:Open("loot")
+suite.check("the old Dungeon Loot key takes Settings' place", ns.DungeonsTab:IsShown() and not SettingsUI:IsShown())
 
--- A window built for the first time hides itself before it is laid in
--- (a player's report, 2026-10-30: picking another addon on the rail once
--- turned the one window into that addon's own window).
-local fresh = { GetParent = function() return UIParent end }
-Finder:Closed(fresh)
-suite.check("a window not yet laid in hiding keeps the one window", hub.frame:IsShown() and Finder.oneArea)
-
--- Swapping to another addon on the rail hands Equipment's tabs back without
--- closing the one window, so Equipment never falls back to its own window.
+-- Swapping to another addon on the rail hands the Equipment window back
+-- without closing the one window, so Equipment never falls back to its own.
 local entered, left = 0, 0
 SW:Join({ key = "farmer", order = 1, name = "Farmer", db = function() return {} end,
     host = { enter = function() entered = entered + 1 end, leave = function() left = left + 1 end } })
 SW.Pick("farmer")
 suite.check("swapping keeps the one window up", hub.frame:IsShown() and hub.current == hub.entries.farmer)
 suite.check("the other addon moved in", entered == 1)
-suite.check("Equipment's tabs went home, hidden", not Finder:Hosted() and Finder.frame:GetParent() == UIParent
-    and not Finder.frame:IsShown() and not ns.DungeonLootUI.frame:IsShown())
+suite.check("the Equipment window went home, hidden", not Hosted() and Gear.frame:GetParent() == UIParent
+    and not Gear.frame:IsShown() and not ns.DungeonsTab:IsShown())
 SW.Pick("equipment")
 suite.check("back on Equipment in the same window", hub.frame:IsShown() and hub.current == hub.entries.equipment
-    and Finder:Hosted() and left == 1)
+    and Hosted() and left == 1)
+suite.check("on the tab it was on", Gear.tab == "instances" and ns.DungeonsTab:IsShown())
 hub.entries.farmer = nil
 
 -- 4.
 hub.frame:Hide()
 local onHide = hub.frame:GetScript("OnHide")
 if onHide then onHide(hub.frame) end
-suite.check("closing it lets Equipment go", not Finder:Hosted() and hub.current == nil)
-suite.check("the tabs are back on their own", Finder.frame:GetParent() == UIParent
-    and dq:GetParent() == UIParent and SettingsUI.frame:GetParent() == UIParent)
-suite.check("hidden", not Finder.frame:IsShown() and not ns.DungeonLootUI.frame:IsShown())
-suite.check("with their grip", Finder.sizeGrip:IsShown())
+suite.check("closing it lets Equipment go", not Hosted() and hub.current == nil)
+suite.check("the Equipment window is back on its own", Gear.frame:GetParent() == UIParent)
+suite.check("hidden, with its pages", not Gear.frame:IsShown() and not ns.DungeonsTab:IsShown()
+    and not ns.MyGear:IsShown())
+suite.check("with its grip", Gear.sizeGrip:IsShown())
+suite.check("Settings stays in its page area", SettingsUI.frame:GetParent() == Gear.area)
 
 -- 5.
 local other = {}
 SW:Join({ key = "pets", order = 3, name = "Pets", db = function() return other end })
 SettingsUI:Show()
-suite.check("Settings opens in the one window", Finder:Hosted() and SettingsUI.frame:GetParent() == hub.frame.area)
+suite.check("Settings opens in the one window", Hosted() and Gear.frame:GetParent() == hub.frame.area
+    and SettingsUI:IsShown())
 SettingsUI:SetOneWindow(false)
 local onHideAgain = hub.frame:GetScript("OnHide")
 if onHideAgain then onHideAgain(hub.frame) end
 suite.check("unticked in every save", ns.db.oneWindow == false and other.oneWindow == false)
 SettingsUI:Show()
-suite.check("Settings opens on its own again", not Finder:Hosted() and SettingsUI.frame:GetParent() == UIParent
-    and SettingsUI.frame:IsShown())
+suite.check("Settings opens in Equipment's own window again", not Hosted()
+    and Gear.frame:GetParent() == UIParent and Gear.frame:IsShown() and SettingsUI:IsShown())
 SettingsUI:SetOneWindow(true)
 suite.check("ticked again in every save", ns.db.oneWindow == true and other.oneWindow == true)
-suite.check("and Settings moves into the one window", Finder:Hosted() and SettingsUI.frame:GetParent() == hub.frame.area)
+suite.check("and Settings moves into the one window", Hosted() and Gear.frame:GetParent() == hub.frame.area
+    and SettingsUI:IsShown() and Gear.tab == "settings")
 
 -- 6. Window Position's Set Default while hosted leaves the window where it is
 -- (a player's report, 2026-10-31: it pulled the page out of the one window).
 rawset(SettingsUI.frame, "_point", nil)
+rawset(Gear.frame, "_point", nil)
 SettingsUI:ResetPositions()
-suite.check("Set Default keeps Settings in the one window", Finder:Hosted()
-    and SettingsUI.frame:GetParent() == hub.frame.area and rawget(SettingsUI.frame, "_point") == nil)
+suite.check("Set Default keeps Settings in the one window", Hosted()
+    and SettingsUI.frame:GetParent() == Gear.area and Gear.frame:GetParent() == hub.frame.area
+    and rawget(SettingsUI.frame, "_point") == nil and rawget(Gear.frame, "_point") == nil)
 
 SW.SetOn(false)
 _G.BlackthornesWindow = nil

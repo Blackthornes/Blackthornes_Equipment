@@ -4,6 +4,216 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.2.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With your Off Spec gear on, My Gear and Ready Now follow the Off Spec.
+- **Fix.** Ready Now no longer tells you to swap a ring that both specs share.
+- **Fix.** Wearing a piece of the Off Spec set by hand no longer flips Wearing: to Main Spec.
+- **Fix.** On the Dungeons tab, Upgrades Only no longer sits on top of Find. The top bar wraps to a new row when the window is narrow.
+
+## 2.2.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Backup Set strip.** My Gear shows your backup weapon set in a strip under the figure or the list, whichever slot you pick. To turn it on: 1. Open Equipment. 2. Click Settings. 3. On the Gear page, tick Backup Weapon Set:. It is off unless ticked.
+- **Blue swords in your bags.** A piece of your backup set wears blue crossed swords on its bag square. They show when Backup Weapon Set is ticked. To turn it off, untick Backup Weapon Set: on the Gear page.
+- **Butler keeps backup pieces.** Butler no longer suggests selling, disenchanting or mailing a piece of your backup set.
+
+## 2.1.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Quest rewards.** 153 more Forever quests that give gear show as upgrade sources.
+- **Quests you need first.** Upgrade Quest names the quests you need first for 27 more quests.
+- **Quest names.** A quest with no name in the addon takes its name from the game once the game sends it.
+
+## 2.1.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** A worn pair of one-handers counts the off hand at half damage when it is weighed against a two-hander.
+- **Fix.** Hunters and warriors always keep their best pair of one-handers for the backup set.
+- **Fix.** The tooltip says "Kept for your backup set." on a piece held for that set.
+
+## 2.1.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Backup Weapon Set.** My Gear shows the best one-hander and off hand you own beside a worn two-hander, or the best two-hander beside a worn pair. Put Them On shows once the set wins, and a banner says when it starts to win. Turn it on with Backup Weapon Set on the Gear page. It is off unless ticked.
+- **Try It On.** Show My Character on the Gear page puts your character in the middle of My Gear. Now and With Upgrade switch between worn gear and the upgrade. Click a side row to try that piece on, and drag to turn.
+- **Gear Road.** A third view on My Gear lists the levels ahead from now to 60, with the best pieces each stop opens.
+- **Level Up card.** One card after each level shows what you can wear now, upgrades in your bags, new upgrades the level opened and spells to train. It has its own switch on the Gear page.
+- **Switch Gear.** One button puts on the Off Spec's gear and back.
+- **Why It's Better.** Find Upgrades and the tooltip show stat bars and a plain line.
+- **Find Upgrades.** It adds auction house gear from Tradeskills' last scan with gain bars, a Reputation box, the crafting skill needed to wear a piece and Find on Dungeons.
+- **Other Players' Gear.** Open it on the Gear page to list the pieces a player of your class wears that beat yours.
+- **First Time Setup.** New players see a welcome card.
+- **Look.** The All Addons page has Font, Colors and Fold Gem rows, picked once for all five addons.
+- **Tooltips.** Lines that show only while Shift is held go at the bottom of the block.
+- **Fix.** The Off Spec's set in your bags no longer shows blue arrows.
+- **Fix.** The Main Spec is judged against its own gear while the Off Spec's gear is on.
+- **Fix.** A new main hand or off hand is weighed with the best partner you own while a two-hander is worn.
+- **Fix.** The rating ring is big again with Show My Character on.
+- **Fix.** The minimap button stays where a button drawer puts it.
+
+## 2.0.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- Various bug fixes for Equipment.
+
+## 2.0.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- Various bug fixes for Equipment.
+
+## 2.0.1
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Upgrade Quest.** Each step names the quests you need first. For example, Stonetalon Standstill comes before the Befouled Water Globe, and the Wildhunter Cloak lists its quest chain.
+- **Gear you own.** Gear in your bags or bank no longer shows as an upgrade on Dungeons, Find Upgrades or Upgrade Quest. On Dungeons its Gain cell says where it is.
+
+## 2.0.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Main Spec and Off Spec.** Pick an Off Spec as well as your Main Spec, and the lists show upgrades for both. "Judge Gear As:" is now "Main Spec:". Both sit on the Gear page in Settings, and on My Gear, Find Upgrades and Dungeons. Off Spec starts on None. `/beq spec off <name>` sets it and `/beq spec off none` turns it off.
+- **Find Upgrades.** A Main column and an Off column show the gain for each spec, and you can sort by either. Show: Both, Main Spec or Off Spec picks which upgrades are listed. The side sheet shows both gains.
+- **My Gear.** A slot with only an Off Spec piece to get is marked blue and listed under Off Spec.
+- **Dungeons.** Off Spec gains show in blue after your Main Spec's.
+- **Item tooltips.** They say "Main Spec: +97%" and "Off Spec: +42%" when either one gains.
+- **Blue arrows.** An upgrade for your Off Spec only gets a blue arrow on vendor items, loot rolls, the bank and the Off Spec gear in your bags. That gear never gets the sell coin.
+- **Still your Main Spec.** Putting gear on, the Upgrade Quest, the small panel, Upgrade Done!, the character sheet arrows and quest reward arrows all use your Main Spec.
+
+## 1.23.2
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- The guide arrow is now a slim bar that takes less room.
+
+## 1.23.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- Various bug fixes for Equipment.
+
+## 1.23.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Upgrade Quest.** The Upgrade Quest for Warsong Boots lists the Deadly Blunderbuss that Pixel asks for.
+
+## 1.22.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Your Way There.** The Your Way There window is now a small see-through box. It shows only your current step, how far it is and the time left. A dial at the end turns to point the way. Stop and Show on Map show while the mouse is on the box. A red X puts it away for this trip. While the box shows, the big arrow keeps only its name. It hangs under the small panel.
+
+## 1.21.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Dungeon drops.** Items you can make with a favor recipe are no longer listed as dungeon boss drops.
+
+## 1.21.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **My Gear.** My Gear follows the filters on Find Upgrades: the From boxes, Only What I Can Get Now and This Zone Only. The upgrade count, the list, the cards and the arrows on the slots match that list. Gear in your bags still shows.
+- **Upgrade count.** After the game finishes loading item details, My Gear and Find Upgrades look again, so the count no longer starts short and grows later.
+
+## 1.20.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Restore Defaults.** The All Addons page in Settings has a Set Default button under Window Locations. After you click Confirm, it puts this addon's settings back to how they started.
+- **Hunters.** Hunters are no longer offered thrown weapons.
+
+## 1.19.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Search Again.** The small Upgrade Quest panel has a magnifying glass. Click it to search again. It also works when every tab already has a quest.
+- **Panel Options.** The Options menu on the small panel now holds Current Zone Only, Update on Zone Change, Solo Quests Only and Open Equipment.
+- **My Gear.** Worn gear names show in their rarity color.
+- **Upgrade Quest.** When the source you picked has no upgrade, the panel shows one from another source.
+
+## 1.18.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Biggest Upgrade First.** A new box on the Upgrade Quest page of Settings. Tick it and each tab picks the upgrade with the biggest percent gain first. How easy it is to get only breaks a tie. It starts off.
+- **New Upgrade Unlocked.** The pop-up no longer covers the tabs and buttons of the small Upgrade Quest panel.
+- **Solo Quests Only.** It no longer suggests dungeon quests.
+
+## 1.17.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+I was not happy with the overall quality of Equipment and did a full rework of the Addon. Feedback is appreciated.
+
+- **One window, five tabs.** My Gear, Find Upgrades, Upgrade Quest, Dungeons and Training, then Settings last. It opens on My Gear.
+- **My Gear.** Three cards say what to do next. A figure of your character shows every slot, with a green mark on each slot that has an upgrade. Pick a slot to see the gear in your bags, the best enchant and the best places to get more. The List view sorts by any column.
+- **Find Upgrades.** One list for every slot. Filters on the left: sources, slot, This Zone Only, Solo Quests Only, Quest Level and Plan Ahead. Pick an item to see every place to get it.
+- **Upgrade Quest.** The tab has the views Quest, Tracking, Done and Ignored. The small panel on screen has the tabs Quest, Tracking and Log, and a button that opens the Upgrade Quest tab. Its options are on the Upgrade Quest page in Settings.
+- **Dungeons.** Pick a dungeon once to see its boss drops with your gain, and the quests inside.
+- **Training.** Class spells you can learn now and soon, with their cost, and your weapon skills.
+- **Settings.** The pages are Gear, Stat Weights, Upgrade Quest and Characters, then Tooltips, Sounds, Windows, Sharing, All Addons and About. The Stat Weights window and the Your Characters list moved onto pages. The old windows are gone.
+- **Character sheet.** Slots with an upgrade show a green arrow. Alt-click a slot to see it in My Gear beside the sheet.
+- **Percent.** Arrows on bags, bank, vendor and loot show how much better the item is, like +14%.
+- **Less lag.** Equipment checks your gear only when gear, bags, level, talents or skills change, and only for the slot that changed.
+- **More dungeons.** Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and The Shaper's Terrace were missing. They are in now, with the zones their doors stand in.
+- **This Zone Only.** Dungeon and raid drops stay in the list in every zone. The Dungeons and Raids boxes still hide them.
+
+
+## 1.16.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Your own character.** An old copy of the character you are playing no longer gets upgrade tips. Tooltips could say an item was an upgrade for you at an old level.
+- **Beta characters.** Characters saved on the beta are left out when the realm name is blank.
+- **Character list.** The list in Settings shows the realm after a name from another realm.
+
+## 1.16.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Held one-handers.** A second copy of a one-hander you hold, sitting in your bags, no longer counts as equipped. The off hand arrow shows for it.
+
+## 1.16.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Forget Character.** The Gear page in Settings has a Forget Character row under Your Characters. Pick a character you deleted and press Forget, then Confirm. Equipment stops picking gear for that character. It comes back if the character logs in again. You can't forget the character you are playing.
+
+## 1.15.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Round button.** The gold gem on a window's title bar folds the window into a round button with the Equipment badge, on the window's top right corner. Click it to open the window. Drag it where you like. It stays a button after `/reload`.
+- **One Window.** Folding the One Window no longer shuts it for good. It opens full from its button.
+- **Upgrade quest.** The Gnomish Zapper chain starts at Land Ho!.
+
+## 1.14.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Warm look.** Panels and rows are warm brown-black, with yellow column headings.
+- **Window key.** Key Bindings has a new "Open or close the window" line for Equipment.
+- **Item rows.** Shift-click an item row to link it in an open chat box. Ctrl-click tries gear on.
+- **Tooltips.** Item tooltip lines sit in one tidy block.
+- **Rogues.** Rogues can use one-handed axes.
+
+## 1.13.5
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Upgrade checks.** The gear finder and upgrade quest stall less while they look for upgrades.
+
 ## 1.13.4
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

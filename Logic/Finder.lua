@@ -273,14 +273,23 @@ end
 -- How far back a chain is followed, as in tools/make_sources.py.
 local CHAIN_MOST = 20
 
-local function QuestPlace(questID)
+--- A quest's row: Sources.QUESTS, or Sources.NEEDED (Data/QuestNeeds.lua)
+--- for a quest needed first that the data lacks or names no giver for.
+function Finder.QuestRow(questID)
     local quest = ns.Sources.QUESTS[questID]
+    local needed = type(ns.Sources.NEEDED) == "table" and ns.Sources.NEEDED[questID] or nil
+    if needed and (not quest or ((quest[6] or "") == "" and (quest[7] or 0) == 0)) then return needed end
+    return quest
+end
+
+local function QuestPlace(questID)
+    local quest = Finder.QuestRow(questID)
     if not quest then return nil end
     return {
         questID = questID, title = quest[1], questLevel = quest[3], name = quest[6],
         zone = ns.Sources.ZONES[quest[7]],
         x = quest[8] ~= 0 and quest[8] or nil, y = quest[9] ~= 0 and quest[9] or nil,
-        group = Finder.Need(quest[11]),
+        group = Finder.QuestNeed(questID, quest),
     }
 end
 
@@ -294,26 +303,62 @@ function Finder.Given(itemID, questID)
     return false
 end
 
+--- Is a quest in the quest log? Nil when the client cannot say.
+function Finder.OnQuest(questID)
+    local log = _G.C_QuestLog
+    local on = Read(log and log.IsOnQuest, questID)
+    if on ~= nil then return on == true end
+    local index = Read(log and log.GetLogIndexForQuestID, questID)
+    if index ~= nil then return (tonumber(index) or 0) > 0 end
+    return nil
+end
+
+--- The quests to hand in before a quest opens: all of Sources.NEEDS
+--- (Data/QuestNeeds.lua) when it lists them, else the one before it.
+function Finder.QuestsFirst(questID, quest)
+    local needs = type(ns.Sources.NEEDS) == "table" and ns.Sources.NEEDS[questID] or nil
+    if needs then return needs end
+    return quest and quest.p and { quest.p } or nil
+end
+
 --- The quests still to do before a quest opens, first one first: a list of
---- { questID, title, questLevel, name, zone, x, y, group }. A quest earlier
---- in the chain that the data does not have is named in the second return,
---- by its title, so the player can still be told to do it.
+--- { questID, title, questLevel, name, zone, x, y, group }. A quest can need
+--- several (The Hunt Completed needs all three beasts' quests), and each of
+--- those its own first. A quest the item that starts it drops only for
+--- (Sources.HOLD: Stonetalon Standstill for the Befouled Water Globe) comes
+--- before it until it is in the log. A quest earlier in the chain that the
+--- data does not have is named in the second return, by its title, so the
+--- player can still be told to do it.
 function Finder:Chain(questID)
-    local chain, unknown = {}, nil
-    local quest = ns.Sources.QUESTS[questID]
-    for _ = 1, CHAIN_MOST do
-        if not quest then break end
-        local before = quest.p
-        if not before then
+    local chain, unknown, seen = {}, nil, { [questID] = true }
+    local holds = type(ns.Sources.HOLD) == "table" and ns.Sources.HOLD or {}
+    local function Walk(id, depth)
+        local quest = Finder.QuestRow(id)
+        if not quest or depth > CHAIN_MOST or #chain >= CHAIN_MOST then return end
+        local befores = Finder.QuestsFirst(id, quest)
+        local hold = holds[id]
+        if not befores and not hold then
             -- Named, but not in the data: whether it is done cannot be
             -- asked, so the steps let a later quest tick it off.
-            if quest[10] ~= "" then unknown = quest[10] end
-            break
+            if (quest[10] or "") ~= "" and not unknown then unknown = quest[10] end
+            return
         end
-        if self:QuestDone(before) then break end
-        table.insert(chain, 1, QuestPlace(before))
-        quest = ns.Sources.QUESTS[before]
+        for _, before in ipairs(befores or {}) do
+            if not seen[before] and not self:QuestDone(before) then
+                seen[before] = true
+                Walk(before, depth + 1)
+                local place = QuestPlace(before)
+                if place then chain[#chain + 1] = place end
+            end
+        end
+        if hold and not seen[hold] and not self:QuestDone(hold) and not Finder.OnQuest(hold) then
+            seen[hold] = true
+            Walk(hold, depth + 1)
+            local place = QuestPlace(hold)
+            if place then chain[#chain + 1] = place end
+        end
     end
+    Walk(questID, 0)
     return chain, unknown
 end
 
@@ -352,6 +397,23 @@ function Finder.Need(group)
     return Finder.NEEDS[group] and group or nil
 end
 
+--- What a quest needs besides the player. The quest data's own mark wins;
+--- a quest it leaves unmarked (learned on Forever, or some Classic ones)
+--- that is on a dungeon quest list needs a dungeon, or a raid when that
+--- list's place is one.
+function Finder.QuestNeed(questID, quest)
+    local need = Finder.Need(quest and quest[11])
+    if need or not questID then return need end
+    for _, list in ipairs({ ns.DUNGEON_QUESTS, ns.FOREVER_DUNGEON_QUESTS }) do
+        local row = type(list) == "table" and list[questID]
+        if type(row) == "table" then
+            local place = ns.Sources and ns.Sources.DUNGEONS and ns.Sources.DUNGEONS[row[1]]
+            return (type(place) == "table" and place[6]) and "raid" or "dungeon"
+        end
+    end
+    return nil
+end
+
 --- Can a source be got alone? Everything but a quest that needs a group,
 --- a dungeon, a raid or a battleground, or comes after one that does.
 function Finder.Solo(source)
@@ -369,7 +431,7 @@ end
 --- filters changed.
 function Finder:QuestFilterChanged()
     self:MarkStale()
-    for _, name in ipairs({ "FinderUI", "UpgradeQuest", "SettingsUI" }) do
+    for _, name in ipairs({ "UpgradeQuest", "SettingsUI", "FindUpgrades", "QuestTab" }) do
         local module = ns[name]
         if module and module.OnQuestFilterChanged then pcall(module.OnQuestFilterChanged, module) end
     end
@@ -474,18 +536,29 @@ function Finder:Needs(itemID)
     return { faction = name, standing = STANDINGS[need] or "?", have = have and STANDINGS[have] }
 end
 
+-- Stand-ins for what an item's row lacks, shared by every item. Read only.
+local NO_ITEM = { 0, 0, 0, 0, 0 }
+local NONE = {}
+
 --- Every place this character can get an item from now, as a list of
 --- tables { kind, ... }, vendors first, then quests, then dungeons.
 function Finder:SourcesFor(itemID, player)
     local S = ns.Sources
     -- Gear only seen on Forever has no Classic entry; the game says what
     -- level it needs when it is judged.
-    local item = S.ITEMS[itemID] or { 0, 0, 0, 0, 0 }
+    local item = S.ITEMS[itemID] or NO_ITEM
     local seen = S.FOREVER and S.FOREVER[itemID]
     -- Gear players make: whoever on the account can make it, or where to
     -- learn it (Logic/Crafting.lua).
     local craft = ns.Crafting and ns.Crafting:SourceFor(itemID, player, Band)
-    if not S.ITEMS[itemID] and not seen then return { craft } end
+    -- On the auction house at Tradeskills' last scan (Logic/AuctionGear.lua).
+    local auction = ns.AuctionGear and ns.AuctionGear:Source(itemID)
+    if not S.ITEMS[itemID] and not seen then
+        local only = {}
+        only[#only + 1] = craft
+        only[#only + 1] = auction
+        return only
+    end
 
     local found = {}
     if item[1] > player.level or not Allows(item[3], player.classBit)
@@ -493,7 +566,7 @@ function Finder:SourcesFor(itemID, player)
         return found
     end
 
-    local vendors = item.v or {}
+    local vendors = item.v or NONE
     for i = 1, #vendors, 2 do
         local npc = S.NPCS[vendors[i]]
         if npc and npc[5]:find(player.faction, 1, true) then
@@ -509,7 +582,7 @@ function Finder:SourcesFor(itemID, player)
         end
     end
 
-    for _, questID in ipairs(item.q or {}) do
+    for _, questID in ipairs(item.q or NONE) do
         local quest = S.QUESTS[questID]
         if quest and quest[2] <= player.level and self:QuestOpenTo(questID, player)
             and not self:QuestDone(questID) then
@@ -524,7 +597,7 @@ function Finder:SourcesFor(itemID, player)
                 kind = "quest", questID = questID, title = quest[1], questLevel = quest[3],
                 name = quest[6], zone = ZoneName(quest[7]),
                 x = quest[8] ~= 0 and quest[8] or nil, y = quest[9] ~= 0 and quest[9] or nil,
-                after = quest[10] ~= "" and quest[10] or nil, group = Finder.Need(quest[11]),
+                after = quest[10] ~= "" and quest[10] or nil, group = Finder.QuestNeed(questID, quest),
                 chainGroup = chainGroup,
                 -- Handed over with the quest, not picked from its choices.
                 given = Finder.Given(itemID, questID) or nil,
@@ -537,7 +610,7 @@ function Finder:SourcesFor(itemID, player)
         end
     end
 
-    local drops = item.d or {}
+    local drops = item.d or NONE
     for i = 1, #drops, 2 do
         local boss = S.BOSSES[drops[i]]
         local dungeon = boss and S.DUNGEONS[boss[2]]
@@ -555,7 +628,7 @@ function Finder:SourcesFor(itemID, player)
     -- What Farmer's loot records saw drop on Forever: it marks the Classic
     -- drop as confirmed, with Forever's own rate where there is one, or adds
     -- a drop Classic never had.
-    for _, drop in ipairs(seen or {}) do
+    for _, drop in ipairs(seen or NONE) do
         local dungeon = S.DUNGEONS[drop[2]]
         if dungeon and dungeon[2] <= player.level
             and (dungeon[5] == "" or dungeon[5] == player.faction) then
@@ -580,64 +653,113 @@ function Finder:SourcesFor(itemID, player)
     end
 
     found[#found + 1] = craft
+    found[#found + 1] = auction
 
     -- Somewhere in the zone the character is standing in comes first: a
     -- vendor down the road beats the same item across the world.
     if player.zone then
-        local here, there = {}, {}
+        -- Most gear has nothing in this zone, or nothing out of it: then
+        -- the order stands as it is and no new lists are made.
+        local inZone = 0
         for _, source in ipairs(found) do
-            local list = source.zone == player.zone and here or there
-            list[#list + 1] = source
+            if source.zone == player.zone then inZone = inZone + 1 end
         end
-        for _, source in ipairs(there) do here[#here + 1] = source end
-        found = here
+        if inZone > 0 and inZone < #found then
+            local here, there = {}, {}
+            for _, source in ipairs(found) do
+                local list = source.zone == player.zone and here or there
+                list[#list + 1] = source
+            end
+            for _, source in ipairs(there) do here[#here + 1] = source end
+            found = here
+        end
     end
 
     return found
+end
+
+--- The item IDs a scan looks at for this character: in level range, lowest
+--- first. Gear the gear list has already found is never for them
+--- (Logic/GearList.lua) is passed by with one lookup. `from`, when given,
+--- is the level the range starts from (My Gear's Gear Road looks from
+--- today's level all the way to 60).
+function Finder:CandidateIDs(player, from)
+    local list = ns.GearList
+    local floor = (tonumber(from) or player.level) - LEVELS_BELOW
+    local ids = {}
+    for itemID, item in pairs(ns.Sources.ITEMS) do
+        if item[2] >= floor and item[1] <= player.level and not (list and list:Out(itemID)) then
+            ids[#ids + 1] = itemID
+        end
+    end
+    for itemID in pairs(ns.Sources.FOREVER or {}) do
+        if not ns.Sources.ITEMS[itemID] and not (list and list:Out(itemID)) then ids[#ids + 1] = itemID end
+    end
+    -- Recipes the characters learned that Classic's data lacks.
+    if ns.Crafting and ns.Crafting.LayLearned then ns.Crafting:LayLearned() end
+    for itemID, craft in pairs(ns.Crafts and ns.Crafts.ITEMS or {}) do
+        if not ns.Sources.ITEMS[itemID] and not (ns.Sources.FOREVER or {})[itemID]
+            and craft[5] >= floor and craft[4] <= player.level and not (list and list:Out(itemID)) then
+            ids[#ids + 1] = itemID
+        end
+    end
+    -- Gear on the auction house at Tradeskills' last scan
+    -- (Logic/AuctionGear.lua) that no other place offers.
+    local auction = ns.AuctionGear
+    if auction and auction:On() then
+        local crafts = ns.Crafts and ns.Crafts.ITEMS or {}
+        for _, itemID in ipairs(auction:IDs()) do
+            if not ns.Sources.ITEMS[itemID] and not (ns.Sources.FOREVER or {})[itemID] and not crafts[itemID]
+                and not (list and list:Out(itemID)) then
+                ids[#ids + 1] = itemID
+            end
+        end
+    end
+    table.sort(ids)
+    return ids
+end
+
+--- One item as something to judge: { itemID, sources, needs, rep,
+--- wearable }, or nil when the class can never wear it or nothing is open
+--- to the character that gives it.
+function Finder:Candidate(itemID, player, only)
+    -- Sorted once a session: never for this class or race, or a weapon
+    -- the class has no skill for.
+    local list = ns.GearList
+    local state = list and list:State(itemID, player)
+    if state == false or state == "skill" then return nil end
+    -- Gear the class can never wear (plate for a mage) is dropped by the
+    -- scan anyway; asked first, from the client's instant item info, its
+    -- vendors, quests, drops and crafts are never worked out.
+    local wearable = Finder.Wearable(player.class, itemID)
+    if wearable == false then return nil end
+    local sources = self:SourcesFor(itemID, player)
+    if only then
+        local kept = {}
+        for _, source in ipairs(sources) do
+            if source.kind == only then kept[#kept + 1] = source end
+        end
+        sources = kept
+    end
+    if #sources == 0 then return nil end
+    return {
+        itemID = itemID, sources = sources, needs = self:Needs(itemID), rep = Finder.Rep(itemID),
+        wear = ns.Crafting and ns.Crafting.Wear and ns.Crafting:Wear(itemID) or nil,
+        -- Found a moment ago, so the scan need not ask again.
+        -- Only a yes is kept: an item still loading is asked
+        -- about again when the scan reaches it.
+        wearable = wearable == true or nil,
+    }
 end
 
 --- The items worth judging for this character: in level range, with at least
 --- one source open to them. A list of { itemID, sources }.
 function Finder:Candidates(player, only, pause)
     local list = {}
-    local floor = player.level - LEVELS_BELOW
-    local ids = {}
-    for itemID, item in pairs(ns.Sources.ITEMS) do
-        if item[2] >= floor and item[1] <= player.level then ids[#ids + 1] = itemID end
-    end
-    for itemID in pairs(ns.Sources.FOREVER or {}) do
-        if not ns.Sources.ITEMS[itemID] then ids[#ids + 1] = itemID end
-    end
-    -- Recipes the characters learned that Classic's data lacks.
-    if ns.Crafting and ns.Crafting.LayLearned then ns.Crafting:LayLearned() end
-    for itemID, craft in pairs(ns.Crafts and ns.Crafts.ITEMS or {}) do
-        if not ns.Sources.ITEMS[itemID] and not (ns.Sources.FOREVER or {})[itemID]
-            and craft[5] >= floor and craft[4] <= player.level then
-            ids[#ids + 1] = itemID
-        end
-    end
-    for _, itemID in ipairs(ids) do
+    for _, itemID in ipairs(self:CandidateIDs(player)) do
         if pause then pause() end
-        -- Gear the class can never wear (plate for a mage) is dropped by the
-        -- scan anyway; asked first, from the client's instant item info, its
-        -- vendors, quests, drops and crafts are never worked out.
-        if Finder.Wearable(player.class, itemID) ~= false then
-            local sources = self:SourcesFor(itemID, player)
-            if only then
-                local kept = {}
-                for _, source in ipairs(sources) do
-                    if source.kind == only then kept[#kept + 1] = source end
-                end
-                sources = kept
-            end
-            if #sources > 0 then
-                list[#list + 1] = {
-                    itemID = itemID, sources = sources, needs = self:Needs(itemID), rep = Finder.Rep(itemID),
-                }
-            end
-        end
+        list[#list + 1] = self:Candidate(itemID, player, only)
     end
-    table.sort(list, function(a, b) return a.itemID < b.itemID end)
     return list
 end
 
@@ -722,16 +844,28 @@ local function Wearable(class, itemID)
 end
 Finder.Wearable = Wearable
 
+local ITEM_INFO = { "C_Item.GetItemInfo", "GetItemInfo" }
+
+-- An item's whole link, once the client gave it: its name and colour never
+-- change, and every scan asked again for every pick.
+local linkOf = {}
+
 --- The item's own link, quality colour and all, where the client has it.
 local function LinkFor(itemID)
-    local _, link = Items.Call({ "C_Item.GetItemInfo", "GetItemInfo" }, itemID)
-    return Items.PlainLink(link) or ("item:%d"):format(itemID)
+    local kept = linkOf[itemID]
+    if kept then return kept end
+    local _, link = Items.Call(ITEM_INFO, itemID)
+    link = Items.PlainLink(link)
+    -- Kept only whole, with its name in: a link read while the item loads
+    -- has none ("[]").
+    if link and link:find("|H", 1, true) and not link:find("[]", 1, true) then linkOf[itemID] = link end
+    return link or ("item:%d"):format(itemID)
 end
 
 --- A rolled item's link from the client ("[Chain Vest of the Monkey]"),
 --- or the plain item's when the client has none for the roll.
 local function RolledLink(rolled, itemID)
-    local _, link = Items.Call({ "C_Item.GetItemInfo", "GetItemInfo" }, rolled)
+    local _, link = Items.Call(ITEM_INFO, rolled)
     link = Items.PlainLink(link)
     if link and link:find("|H", 1, true) then return link end
     return LinkFor(itemID)
@@ -748,6 +882,25 @@ function Finder:Carried()
         end
     end
     return carried
+end
+
+--- Gear the character playing owns already, as { [itemID] = "bags" or
+--- "bank" }: the carried bags, and its own bank as last seen open
+--- (Alts:ReadBank). No GUID (a dungeon can keep it back): the bags only.
+--- Nothing owned is an upgrade to go and get (a player's report,
+--- 2026-11-25: dungeon drops already in the bags were listed).
+function Finder:Owned()
+    local owned = {}
+    local Alts = ns.Alts
+    local me = Alts and Alts.PlayerGUID()
+    local note = me and Alts:Notes()[me]
+    for _, entry in ipairs(type(note) == "table" and type(note.bank) == "table" and note.bank or {}) do
+        local link = type(entry) == "table" and entry.link or entry
+        local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+        if id then owned[id] = "bank" end
+    end
+    for id in pairs(self:Carried()) do owned[id] = "bags" end
+    return owned
 end
 
 --------------------------------------------------------------------------------
@@ -827,17 +980,173 @@ function Finder:JudgeKey()
     }, "|")
 end
 
+--- What every kept verdict leans on besides the gear worn: level, stat
+--- weights, talents and weapon skills, the skip setting and dual wield.
+--- When it changes, every verdict is made again.
+function Finder:VerdictKey()
+    return table.concat({
+        tostring(Weights.judgeAs or ""),
+        tostring(Items:PlayerLevel()),
+        tostring(Weights.generation or 0), tostring(self.judgeGeneration or 0),
+        tostring(ns.Alts and ns.Alts:PlayerSkipped() or false),
+        tostring(Weights:CanDualWield(Weights:PlayerClass(), Items:PlayerLevel())),
+    }, "|")
+end
+
+-- The two hands lean on each other (a two-hander empties the off hand, a
+-- one-hander may go in either), so a change in one looks at both.
+local HANDS = { 16, 17 }
+
+--- The slots a verdict on this kind of gear leans on.
+local function GroupOf(equipLoc)
+    local slots = Compare.SLOTS[equipLoc]
+    if not slots then return nil end
+    if slots[1] == 16 or slots[1] == 17 then return HANDS end
+    return slots
+end
+
+local function HitOf(link, weights)
+    if not link then return 0 end
+    local ok, score, hit = pcall(Compare.ScoreOf, Compare, link, weights)
+    -- Not readable: counted as having hit, to be safe.
+    if not ok or not score then return nil end
+    return hit or 0
+end
+
+--- The gear worn changed in one slot. Verdicts for that slot (and the
+--- other hand) are made again; the rest are kept, unless the piece taken
+--- off or put on reaches further: hit counts against the cap with every
+--- other piece's hit, and a set piece changes what its set is worth.
+function Finder:SlotChanged(slot, was, now)
+    local looks = self.slotLooks
+    looks[slot] = (looks[slot] or 0) + 1
+    self.toLook[slot] = true
+    local weights = Weights:ForPlayer()
+    local far = false
+    if weights and Weights.HitKind(weights) then
+        -- Swinging two weapons moves the cap itself.
+        if slot == 16 or slot == 17 then far = true end
+        if HitOf(was, weights) ~= 0 or HitOf(now, weights) ~= 0 then far = true end
+    end
+    if far then self.hitLooks = (self.hitLooks or 0) + 1 end
+    local sets = ns.ItemSets
+    if sets and sets.SetOf then
+        local okWas, setWas = pcall(sets.SetOf, sets, was)
+        local okNow, setNow = pcall(sets.SetOf, sets, now)
+        if not okWas or not okNow or setWas or setNow then self.setLooks = (self.setLooks or 0) + 1 end
+    end
+end
+
+--- Compare the gear worn with what was worn at the last look, slot by
+--- slot. Read from the gear itself, not from an event, so a change whose
+--- event was missed is still caught.
+function Finder:LookAtWorn()
+    self.slotLooks = self.slotLooks or {}
+    self.toLook = self.toLook or {}
+    local seen, links = self.wornSeen, self.wornLinks
+    local first = seen == nil
+    if first then
+        seen, links = {}, {}
+        self.wornSeen, self.wornLinks = seen, links
+    end
+    for slot = 1, 19 do
+        local link = Items:Equipped(slot)
+        -- By item string only: a link the client let go of reads with no
+        -- name, and that is no change (WornKey).
+        local key = link and (link:match("item:[^|%[]+") or link) or "-"
+        if seen[slot] ~= key then
+            local was = links[slot]
+            seen[slot], links[slot] = key, link
+            if not first then self:SlotChanged(slot, was, link) end
+        elseif link and not link:find("[]", 1, true) then
+            -- The whole link, name and all, once the client has it.
+            links[slot] = link
+        end
+    end
+end
+
+--- Does this slot need a new look: has what is worn there changed since
+--- the last whole scan?
+function Finder:NeedsLook(slot)
+    return self.toLook ~= nil and self.toLook[slot] == true
+end
+
+--- What a kept verdict leans on, as one number: it moves when any of the
+--- slots, the hit or the sets the verdict reads have changed.
+local function Stamp(self, entry)
+    local looks = self.slotLooks or {}
+    local stamp = 0
+    for _, slot in ipairs(entry.slots) do stamp = stamp + (looks[slot] or 0) end
+    if entry.hit then stamp = stamp + (self.hitLooks or 0) end
+    if entry.set then stamp = stamp + (self.setLooks or 0) end
+    return stamp
+end
+
+--- A new verdict to keep, with what it leans on. Nil when that can't be
+--- told (then it is judged again next time).
+local function Entry(self, link, best, result)
+    local info = Items:Info(link)
+    local slots = info and GroupOf(info.equipLoc)
+    if not slots then return nil end
+    local entry = { best = best, result = result, slots = slots }
+    local weights = Weights:ForPlayer()
+    if weights and Weights.HitKind(weights) and result.verdict ~= "cantuse" then
+        -- Gear with random rolls: any roll may carry hit.
+        entry.hit = best ~= nil or HitOf(link, weights) ~= 0
+        for _, slot in ipairs(slots) do
+            if not entry.hit and HitOf(Items:Equipped(slot), weights) ~= 0 then entry.hit = true end
+        end
+    end
+    local sets = ns.ItemSets
+    if sets and sets.SetOf then
+        local ok, set = pcall(sets.SetOf, sets, link)
+        entry.set = not ok or set ~= nil
+        for _, slot in ipairs(slots) do
+            if not entry.set then
+                local okWorn, wornSet = pcall(sets.SetOf, sets, Items:Equipped(slot))
+                entry.set = not okWorn or wornSet ~= nil
+            end
+        end
+    end
+    entry.stamp = Stamp(self, entry)
+    return entry
+end
+
+--- The verdicts kept from earlier scans. All of them start afresh when
+--- the level, weights, talents or weapon skills change; a change of gear
+--- drops only the verdicts that lean on the slot that changed (Kept).
 function Finder:Judged()
     local key = self:JudgeKey()
-    if key ~= self.judgedKey or type(self.judged) ~= "table" then
-        self.judgedKey, self.judged = key, {}
+    local verdictKey = self:VerdictKey()
+    -- `judgedKey` cleared by hand starts afresh too.
+    if verdictKey ~= self.verdictKey or self.judgedKey == nil or type(self.judged) ~= "table" then
+        self.verdictKey, self.judged = verdictKey, {}
+        -- Every slot is looked at again.
+        self.toLook = self.toLook or {}
+        for slot = 1, 19 do self.toLook[slot] = true end
     end
+    self.judgedKey = key
+    self:LookAtWorn()
     return self.judged
+end
+
+--- An item's kept verdict, if nothing it leans on has changed since:
+--- { best, result, main }, or nil.
+function Finder:Kept(judged, itemID)
+    local entry = judged[itemID]
+    if not entry then return nil end
+    if entry.stamp ~= Stamp(self, entry) then
+        judged[itemID] = nil
+        return nil
+    end
+    return entry
 end
 
 --- Forget the kept verdicts (talents or weapon skills changed).
 function Finder:ForgetVerdicts()
     self.judgeGeneration = (self.judgeGeneration or 0) + 1
+    -- A skill learned may open weapons the gear list had set aside.
+    if ns.GearList then ns.GearList:SkillsChanged() end
     self:MarkStale()
 end
 
@@ -845,7 +1154,7 @@ end
 --- is judged at its best roll.
 -- @return best roll (or nil), ok, result
 function Finder:JudgeOnce(judged, itemID)
-    local kept = judged[itemID]
+    local kept = self:Kept(judged, itemID)
     if kept then return kept.best, true, kept.result end
     local best = ns.Rolls and ns.Rolls.Best and ns.Rolls:Best(itemID)
     local link = best and best.link or ("item:%d"):format(itemID)
@@ -857,8 +1166,8 @@ function Finder:JudgeOnce(judged, itemID)
     local group = data and data.ITEMS and data.ITEMS[itemID]
     local rolls = group and data.GROUPS and data.GROUPS[group]
     local allRolls = not rolls or (best and (best.rolls or 0) * 2 >= #rolls)
-    if ok and result and allRolls then
-        judged[itemID] = { best = best, result = result }
+    if ok and type(result) == "table" and allRolls then
+        judged[itemID] = Entry(self, link, best, result)
     end
     return best, ok, result
 end
@@ -892,7 +1201,11 @@ end
 function Finder.Order(a, b)
     if (a.needs == nil) ~= (b.needs == nil) then return a.needs == nil end
     if a.remote ~= b.remote then return not a.remote end
-    local pa, pb = Finder.Shown(a.result), Finder.Shown(b.result)
+    -- A scan keeps each pick's percent beside the verdict it came from
+    -- (sorting hundreds of picks worked it out thousands of times).
+    local pa, pb
+    if a.shownFor == a.result then pa = a.shown or nil else pa = Finder.Shown(a.result) end
+    if b.shownFor == b.result then pb = b.shown or nil else pb = Finder.Shown(b.result) end
     if (pa == nil) ~= (pb == nil) then return pa == nil end
     if pa and pa ~= pb then return pa > pb end
     if (a.near or 0) ~= (b.near or 0) then return (a.near or 0) < (b.near or 0) end
@@ -922,14 +1235,207 @@ function Finder:Scan(only, ahead)
     return self:Build(only, ahead)
 end
 
+--------------------------------------------------------------------------------
+-- A pair of one-handers against a worn two-hander
+--------------------------------------------------------------------------------
+
+-- How many pairs a scan keeps: the best partner for each of the strongest
+-- main hands.
+Finder.PAIRS_KEPT = 3
+local MAIN_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
+local OFF_LOCS = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true }
+
+--- The worn two-hander's score, when the main hand holds one: a pair of
+--- one-handers is weighed against it. Nil otherwise.
+function Finder:PairAgainst(weights)
+    local link = Items:Equipped(16)
+    local info = link and Items:Info(link)
+    if not (info and info.equipLoc == "INVTYPE_2HWEAPON") then return nil end
+    local score = Compare:ScoreOf(link, weights)
+    if type(score) ~= "number" or score <= 0 then return nil end
+    return score
+end
+
+--- Can a verdict go in a pair? Wearable now (no level, training or skill
+--- to wait on) and judged for the hands.
+local function Pairable(result)
+    if type(result) ~= "table" or type(result.score) ~= "number" then return false end
+    local verdict = result.verdict
+    if verdict ~= "upgrade" and verdict ~= "same" and verdict ~= "downgrade" then return false end
+    if result.level or result.train or result.skill then return false end
+    return result.slot == 16 or result.slot == 17
+end
+
+--- Note an item judged in a scan as a main hand or off hand for a pair.
+function Finder.NotePair(notes, itemID, best, result, dualWield)
+    if not (notes and Pairable(result)) then return end
+    local link = best and best.link and RolledLink(best.link, itemID) or LinkFor(itemID)
+    local info = Items:Info(link)
+    local loc = info and info.equipLoc
+    if not loc then return end
+    local entry = { itemID = itemID, link = link, result = result, score = result.score }
+    if MAIN_LOCS[loc] then notes.mains[#notes.mains + 1] = entry end
+    if OFF_LOCS[loc] or (loc == "INVTYPE_WEAPON" and dualWield) then
+        -- In the off hand a weapon deals half its damage.
+        local cut = notes.weights and Compare:OffHandCut(link, notes.weights) or 0
+        notes.offs[#notes.offs + 1] = { itemID = itemID, link = link, result = result, score = result.score - cut }
+    end
+end
+
+local function ByScore(a, b)
+    if a.score ~= b.score then return a.score > b.score end
+    return a.itemID < b.itemID
+end
+
+--- The best pairs from what a scan noted: each of the strongest main hands
+--- with its best partner, kept only when the two beat the two-hander.
+--- Where each comes from is worked out for these few only.
+function Finder:MakePairs(notes, plan, only, skip)
+    local out = {}
+    if not (notes and notes.against) then return out end
+    table.sort(notes.mains, ByScore)
+    table.sort(notes.offs, ByScore)
+    local sources = {}
+    local function Sources(itemID)
+        if sources[itemID] == nil then
+            local candidate = self:Candidate(itemID, plan, only)
+            sources[itemID] = candidate or false
+        end
+        return sources[itemID] or nil
+    end
+    -- Each item goes in one pair at most, the best it makes.
+    local used = {}
+    -- First a new piece with the best partner you own for the other hand
+    -- (Logic/BackupWeapons.lua): "with Sample Dagger, in your bags".
+    local owned, mine = notes.owned, {}
+    if owned then
+        local function Partner(list, itemID)
+            for _, piece in ipairs(list or {}) do
+                if tonumber(piece.link:match("item:(%d+)")) ~= itemID then return piece end
+            end
+            return nil
+        end
+        local function Try(entry, list, slot)
+            if #mine >= Finder.PAIRS_KEPT or used[entry.itemID] or (skip and skip[entry.itemID]) then return end
+            local partner = Partner(list, entry.itemID)
+            if not partner then return end
+            local total = entry.score + partner.score
+            local percent = (total - notes.against) / notes.against * 100
+            if percent < 1 then return end
+            local from = Sources(entry.itemID)
+            if not from then return end
+            mine[#mine + 1] = {
+                itemID = entry.itemID, link = entry.link, sources = from.sources,
+                needs = from.needs, rep = from.rep, wear = from.wear, remote = Remote(from.sources),
+                gain = total - notes.against,
+                result = {
+                    verdict = "upgrade", slot = slot, score = total, against = notes.against,
+                    percent = percent, pair = true,
+                },
+                pair = {
+                    itemID = tonumber(partner.link:match("item:(%d+)")), link = partner.link,
+                    owned = partner.where, sources = {},
+                },
+            }
+            used[entry.itemID] = true
+        end
+        -- Best first across both hands.
+        local tries = {}
+        for _, main in ipairs(notes.mains) do tries[#tries + 1] = { main, owned.offs, 16 } end
+        for _, off in ipairs(notes.offs) do tries[#tries + 1] = { off, owned.mains, 17 } end
+        table.sort(tries, function(a, b) return ByScore(a[1], b[1]) end)
+        for _, try in ipairs(tries) do Try(try[1], try[2], try[3]) end
+    end
+    for _, pick in ipairs(mine) do out[#out + 1] = pick end
+    local kept = #out
+    for _, main in ipairs(notes.mains) do
+        if #out - kept >= Finder.PAIRS_KEPT then break end
+        local mainFrom = not used[main.itemID] and not (skip and skip[main.itemID]) and Sources(main.itemID) or nil
+        if mainFrom then
+            for _, off in ipairs(notes.offs) do
+                if off.itemID ~= main.itemID and not used[off.itemID] and not (skip and skip[off.itemID]) then
+                    local total = main.score + off.score
+                    if (total - notes.against) / notes.against * 100 < 1 then break end
+                    local offFrom = Sources(off.itemID)
+                    if offFrom then
+                        out[#out + 1] = {
+                            itemID = main.itemID, link = main.link, sources = mainFrom.sources,
+                            needs = mainFrom.needs or offFrom.needs, rep = mainFrom.rep or offFrom.rep,
+                            wear = mainFrom.wear, remote = Remote(mainFrom.sources) or Remote(offFrom.sources),
+                            gain = total - notes.against,
+                            result = {
+                                verdict = "upgrade", slot = 16, score = total, against = notes.against,
+                                percent = (total - notes.against) / notes.against * 100, pair = true,
+                            },
+                            pair = {
+                                itemID = off.itemID, link = off.link, sources = offFrom.sources,
+                                result = off.result,
+                            },
+                        }
+                        used[main.itemID], used[off.itemID] = true, true
+                        break
+                    end
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.gain ~= b.gain then return a.gain > b.gain end
+        return a.itemID < b.itemID
+    end)
+    return out, self:BackupUps(notes, Sources, skip)
+end
+
+-- How many new pieces a scan keeps for each hand of the backup set.
+Finder.BACKUP_KEPT = 2
+
+--- New pieces that beat the backup set's main hand or off hand, even while
+--- the pair still loses to the two-hander (the owner asked, 2026-11-26).
+--- Each is a pick with `backup` = { link, where } (the piece it beats) and
+--- its gain against that piece. Main Spec only, with Backup Weapon Set on.
+function Finder:BackupUps(notes, Sources, skip)
+    local out = {}
+    local set = notes and notes.backup
+    if not set then return out end
+    for _, hand in ipairs({ { notes.mains, set.main, 16 }, { notes.offs, set.off, 17 } }) do
+        local list, piece, slot = hand[1], hand[2], hand[3]
+        local count = 0
+        for _, entry in ipairs(list) do
+            if count >= Finder.BACKUP_KEPT then break end
+            if piece.score <= 0 then break end
+            local percent = (entry.score - piece.score) / piece.score * 100
+            if percent < 1 then break end
+            local from = not (skip and skip[entry.itemID]) and Sources(entry.itemID) or nil
+            if from and entry.itemID ~= tonumber(piece.link:match("item:(%d+)")) then
+                count = count + 1
+                out[#out + 1] = {
+                    itemID = entry.itemID, link = entry.link, sources = from.sources,
+                    needs = from.needs, rep = from.rep, wear = from.wear, remote = Remote(from.sources),
+                    gain = entry.score - piece.score,
+                    result = {
+                        verdict = "upgrade", slot = slot, score = entry.score, against = piece.score,
+                        percent = percent, backup = true,
+                    },
+                    backup = { link = piece.link, where = piece.where },
+                }
+            end
+        end
+    end
+    return out
+end
+
 --- The scan itself. `pause`, when given, is called between items: the
 --- background scan hands one in that yields once a frame's share is used.
-function Finder:Build(only, ahead, pause)
+--- With `wide` a scan ahead keeps the gear from today's level up too, not
+--- only gear near the level planned for (UI/GearRoad.lua).
+function Finder:Build(only, ahead, pause, wide)
     local player = self:Player()
     if not player then return nil, "nolevel" end
     -- What had changed when this scan began. A sliced scan runs over many
     -- frames, and a change that lands meanwhile leaves it out of date.
     local changes = self.changes or 0
+    -- How many item answers had come in; one after this is not in it.
+    local answersAt = self.answers or 0
 
     local weights = Weights:ForPlayer()
     if not weights then return nil, "noweights" end
@@ -945,9 +1451,9 @@ function Finder:Build(only, ahead, pause)
         plan.level = reach
     end
 
-    -- Gear already in the bags is the gear window's to show, not something
-    -- to go and buy or farm again.
-    local carried = self:Carried()
+    -- Gear already in the bags or bank is the gear window's to show, not
+    -- something to go and buy or farm again.
+    local carried = self:Owned()
 
     local judged = self:Judged()
     -- The key these verdicts were made under; a scan made meanwhile may move
@@ -969,15 +1475,55 @@ function Finder:Build(only, ahead, pause)
             if id and not Items:Stats(link) then self:Request(id) end
         end
     end
-    for _, candidate in ipairs(self:Candidates(plan, only, pause)) do
+    -- The slots waiting for a look as this scan begins.
+    local looking = {}
+    for slot, yes in pairs(self.toLook or {}) do
+        if yes then looking[slot] = (self.slotLooks or {})[slot] or 0 end
+    end
+    -- A worn two-hander: one-handers and off hands are noted as they are
+    -- judged, to weigh pairs of them against it (Finder:MakePairs). The
+    -- Main Spec's own scan of today only.
+    local pairNotes
+    if not self.offPass and not wide and reach == level then
+        local against = self:PairAgainst(weights)
+        if against then
+            pairNotes = { against = against, mains = {}, offs = {}, weights = weights,
+                dual = Weights:CanDualWield(Weights:PlayerClass(), level) }
+            -- The best main hands and off hands you own already, to pair a
+            -- new piece with (Logic/BackupWeapons.lua).
+            local Backup = ns.BackupWeapons
+            local okOwned, owned = pcall(function() return Backup and Backup:Pieces(weights) end)
+            if okOwned and owned then pairNotes.owned = owned end
+            -- With Backup Weapon Set on: the backup set itself, so a new
+            -- piece that beats its main hand or off hand is listed too.
+            if Backup and Backup.On() then
+                local okSet, set = pcall(Backup.Set, Backup)
+                if okSet and set and set.mode == "pair" then pairNotes.backup = set end
+            end
+        end
+    end
+    for _, itemID in ipairs(self:CandidateIDs(plan, wide and level or nil)) do
         if pause then pause() end
-        local itemID = candidate.itemID
         -- An item judged before keeps its verdict, even when the client has
         -- let go of its details since: asking again would start the scans
         -- over and over, and the list would change each time.
-        local kept = not carried[itemID] and not worn[itemID] and judged[itemID] ~= nil
-        local wearable = kept or (not carried[itemID] and Wearable(player.class, itemID))
-        if wearable ~= false then
+        local entry = not carried[itemID] and not worn[itemID] and self:Kept(judged, itemID) or nil
+        local kept = entry ~= nil
+        -- A kept verdict that is no upgrade has nothing to list: where the
+        -- item comes from is not worked out again. Most items end here.
+        local candidate
+        if entry and not (Counts(entry.result, reach, level) and entry.result.slot) then
+            checked = checked + 1
+            if pairNotes and not carried[itemID] and not worn[itemID] then
+                Finder.NotePair(pairNotes, itemID, entry.best, entry.result, pairNotes.dual)
+            end
+        else
+            candidate = self:Candidate(itemID, plan, only)
+            if candidate and pause then pause() end
+        end
+        local wearable = candidate and (kept or (not carried[itemID]
+            and (candidate.wearable or Wearable(player.class, itemID))))
+        if candidate and wearable ~= false then
             if not kept and (wearable == nil or not self:IsCached(itemID)) then
                 -- One the server never answered is not waited on for ever.
                 if not self:GaveUp(itemID) then
@@ -998,6 +1544,9 @@ function Finder:Build(only, ahead, pause)
                 waiting = waiting + 1
             elseif not worn[itemID] then
                 local best, ok, result = self:JudgeOnce(judged, itemID)
+                if ok and result and pairNotes then
+                    Finder.NotePair(pairNotes, itemID, best, result, pairNotes.dual)
+                end
                 if ok and result then
                     checked = checked + 1
                     if Counts(result, reach, level) and result.slot then
@@ -1008,6 +1557,7 @@ function Finder:Build(only, ahead, pause)
                             result = result,
                             gain = (result.score or 0) - (result.against or 0),
                             sources = candidate.sources, needs = candidate.needs, rep = candidate.rep,
+                            wear = candidate.wear,
                             roll = best, at = result.level, remote = Remote(candidate.sources),
                         }
                         -- A one-hander that beats the off hand may beat the
@@ -1035,9 +1585,19 @@ function Finder:Build(only, ahead, pause)
 
     local count, all = 0, {}
     local spot = Finder.Spot(player.zone)
-    for slot, list in pairs(slots) do
+    -- The slots in a list of their own, since the loop below changes `slots`
+    -- and may be left and come back to between frames.
+    local order = {}
+    for slot in pairs(slots) do order[#order + 1] = slot end
+    for _, slot in ipairs(order) do
+        local list = slots[slot]
+        -- Sorting every slot in one go was the scan's longest frame.
+        if pause then pause() end
         -- Best first, by Finder.Order.
-        for _, pick in ipairs(list) do pick.near = Finder.Nearness(pick.sources, player.zone, spot) end
+        for _, pick in ipairs(list) do
+            pick.near = Finder.Nearness(pick.sources, player.zone, spot)
+            pick.shown, pick.shownFor = Finder.Shown(pick.result) or false, pick.result
+        end
         table.sort(list, Finder.Order)
         local copy = {}
         for i, pick in ipairs(list) do copy[i] = pick end
@@ -1050,20 +1610,30 @@ function Finder:Build(only, ahead, pause)
         slots[slot] = list
     end
 
+    local skipped = ns.UpgradeQuest and ns.UpgradeQuest.Skipped and ns.UpgradeQuest:Skipped() or nil
     local found = {
         slots = slots, all = all, count = count, checked = checked, waiting = waiting, player = player,
         reach = reach,
     }
-    if not only and reach == level then
+    found.pairs, found.backup = self:MakePairs(pairNotes, plan, only, skipped)
+    -- An Off Spec scan (Logic/OffSpec.lua) is kept apart: the shared scan
+    -- the upgrade quest and the small panel read stays the Main Spec's.
+    if not only and reach == level and not self.offPass then
         self.latest, self.latestAt, self.latestKey = found, self.Now(), judgedKey
+        self.latestAnswers = answersAt
         -- A whole scan with nothing changed meanwhile is up to date, whoever
         -- made it, so the upgrade quest and the character sheet read this
         -- one and start no second scan of their own.
         if (self.changes or 0) == changes then self.stale = false end
+        -- The slots that waited for a look have had it, unless one changed
+        -- again while the scan ran.
+        for slot, was in pairs(looking) do
+            if ((self.slotLooks or {})[slot] or 0) == was then self.toLook[slot] = nil end
+        end
     end
     -- What this scan left unasked. Set only by a scan that finished, so one
     -- dropped half way keeps the list the last whole scan made.
-    self.queue = queue
+    if not self.offPass then self.queue = queue end
     -- Something is due from the server. If none of it comes, the next step
     -- is taken anyway, so a batch the server drops is not waited on for ever.
     if asked > 0 or held > 0 then self:WaitForAnswers() end
@@ -1184,6 +1754,15 @@ function Finder:AnswersSettled()
     local done = true
     if not again and self:KeepsAsking() then
         done = self:AskMore() == 0
+        -- Every batch is in, and some came after the last scan began, so
+        -- that scan lacks them: the page showing looks once more. My Gear
+        -- read the old scan and showed fewer upgrades until Judge Gear As
+        -- made a new one (a player's report on 1.18.0). The scan that
+        -- follows asks for nothing new, so this stops there.
+        if done and self.latest and (self.answers or 0) > (self.latestAnswers or 0) then
+            self.stale = true
+            self.changes = (self.changes or 0) + 1
+        end
     end
     for _, fn in ipairs(self.answerWatchers) do
         local ok, err = pcall(fn, again, done)
@@ -1316,11 +1895,6 @@ end
 -- done a slice per frame instead, and is told when it is finished.
 --------------------------------------------------------------------------------
 
--- How long one frame's slice may run, in milliseconds, and how many items a
--- slice takes on a client without a timer to measure with.
-local SLICE_MS = 6
-local SLICE_ITEMS = 40
-
 --- The latest full scan, if nothing has changed since it was started.
 function Finder:Fresh()
     -- While a scan runs, the last one is out of date. The key catches a
@@ -1335,44 +1909,20 @@ function Finder:Scanning()
     return self.background ~= nil
 end
 
---- Run `build(pause)` a slice per frame and hand what it returns to
---- `finish(found, why)`. Without timers or coroutines it runs at once.
-local function Sliced(build, finish)
-    local Clock = ns.Perf and ns.Perf.Clock or function() return nil end
-    local started, count = Clock(), 0
-    local after = _G.C_Timer and _G.C_Timer.After
-    local canYield = type(after) == "function" and type(coroutine) == "table"
-    local function Pause()
-        if not canYield then return end
-        count = count + 1
-        local now = Clock()
-        if (now and started and now - started >= SLICE_MS) or (not now and count >= SLICE_ITEMS) then
-            coroutine.yield()
-            started, count = Clock(), 0
-        end
-    end
+--- Run `build(pause)` a slice per frame on the frame worker
+--- (Core/Worker.lua) and hand what it returns to `finish(found, why)`.
+--- With `calm` the scan rests while the character fights and goes on when
+--- the fight ends. The shared scan is calm (rework step 4): it judges every
+--- item, and the small panel says "Your next upgrade comes after the
+--- fight." meanwhile. A window's own scan still runs, since the player
+--- opened that window and waits on it.
+local function Sliced(build, finish, calm)
+    ns.Worker:Run(build, finish, calm)
+end
 
-    if not canYield then
-        finish(build(nil))
-        return
-    end
-
-    local worker = coroutine.create(function() return build(Pause) end)
-    local function Step()
-        started, count = Clock(), 0
-        local ok, found, why = coroutine.resume(worker)
-        local finished = Clock()
-        if ns.Perf and started and finished then ns.Perf:Add("Finder:background slice", finished - started) end
-        if not ok then
-            ns.Debug("finder:", tostring(found))
-            finish(nil, "error")
-        elseif coroutine.status(worker) == "dead" then
-            finish(found, why)
-        else
-            after(0, Step)
-        end
-    end
-    Step()
+--- How many scans are under way (for the tests).
+function Finder.SlicedNow()
+    return ns.Worker.Count()
 end
 
 --- Make a full scan for now, a slice per frame, then call each of the
@@ -1394,7 +1944,7 @@ function Finder:ScanInBackground(done)
             local ok, err = pcall(fn, found, why)
             if not ok then ns.Debug("finder:", tostring(err)) end
         end
-    end)
+    end, true)
 end
 
 --- The finder window's own scan (its filter and how far ahead it looks), a
@@ -1414,6 +1964,103 @@ function Finder:ScanSliced(only, ahead, done)
             if not ok then ns.Debug("finder:", tostring(err)) end
         end
     end)
+end
+
+--------------------------------------------------------------------------------
+-- The Off Spec's scans (Logic/OffSpec.lua, 2026-11-25)
+--
+-- The same scan, judged for the Off Spec against the best pieces owned for
+-- it. Its verdicts are kept apart from the Main Spec's: the fields below
+-- are swapped in while the Off Spec is entered. Its scans are kept by how
+-- far ahead they look, until the gear, bags, level, weights or the pick
+-- change. Nothing runs with Off Spec on None.
+--------------------------------------------------------------------------------
+
+local OFF_STATE = { "judged", "verdictKey", "judgedKey", "toLook", "slotLooks", "wornSeen",
+    "wornLinks", "hitLooks", "setLooks", "wornKey", "wornBest" }
+
+--- Swap the kept verdicts and what they lean on with the Off Spec's set
+--- (`entering` true) or back (false). Called by OffSpec:Enter and Leave.
+function Finder:SwapJudging(entering)
+    if (self.offPass == true) == (entering == true) then return end
+    local other = self.offState or {}
+    local mine = {}
+    for _, key in ipairs(OFF_STATE) do
+        mine[key] = self[key]
+        self[key] = other[key]
+    end
+    self.offState = mine
+    self.offPass = entering == true or nil
+end
+
+--- What an Off Spec scan `ahead` levels on is made from, or nil with None.
+function Finder:OffKey(ahead)
+    local OffSpec = ns.OffSpec
+    local spec = OffSpec and OffSpec:Key()
+    if not spec then return nil end
+    local judgeKey = OffSpec:Run(function() return Finder:JudgeKey() end)
+    return table.concat({ spec, tostring(ahead or 0), tostring(judgeKey), tostring(self.changes or 0) }, "|")
+end
+
+--- The Off Spec scan kept for `ahead` (0 for now), while nothing it was
+--- made from has changed; else nil.
+function Finder:OffFound(ahead)
+    ahead = ahead or 0
+    local kept = self.offKept and self.offKept[ahead]
+    if not kept then return nil end
+    local key = self:OffKey(ahead)
+    if key and kept.key == key then return kept.found end
+    return nil
+end
+
+--- The last Off Spec scan for now, fresh or not (for drawing meanwhile).
+function Finder:OffLatest()
+    local kept = self.offKept and self.offKept[0]
+    return kept and kept.found or nil
+end
+
+--- Make an Off Spec scan, a slice per frame on the worker, and hand it to
+--- `done(found, why)`. A fresh kept one is handed over at once, and one
+--- under way for the same key takes the new caller too. With None,
+--- done(nil, "none").
+function Finder:ScanOff(ahead, done)
+    ahead = ahead or 0
+    local OffSpec = ns.OffSpec
+    local spec = OffSpec and OffSpec:Key()
+    local key = spec and self:OffKey(ahead)
+    if not key then
+        if done then pcall(done, nil, "none") end
+        return
+    end
+    local kept = self:OffFound(ahead)
+    if kept then
+        if done then pcall(done, kept) end
+        return
+    end
+    self.offJobs = self.offJobs or {}
+    local job = self.offJobs[ahead]
+    if job and job.key == key then
+        if done then job.waiting[#job.waiting + 1] = done end
+        return
+    end
+    job = { key = key, waiting = { done } }
+    self.offJobs[ahead] = job
+    Sliced(function(pause) return OffSpec:Build(spec, ahead, pause) end, function(found, why)
+        if Finder.offJobs[ahead] == job then Finder.offJobs[ahead] = nil end
+        if found then
+            Finder.offKept = Finder.offKept or {}
+            Finder.offKept[ahead] = { key = key, found = found }
+        end
+        for _, fn in ipairs(job.waiting) do
+            local ok, err = pcall(fn, found, why)
+            if not ok then ns.Debug("finder:", tostring(err)) end
+        end
+    end, ahead == 0)
+end
+
+--- Is an Off Spec scan under way?
+function Finder:ScanningOff()
+    return self.offJobs ~= nil and next(self.offJobs) ~= nil
 end
 
 function Finder:OnEnable()
@@ -1537,6 +2184,7 @@ end
 --- coloured "Vendor", "Quest" or "Dungeon" tag. `plain` leaves item names
 --- uncoloured, for text that is saved.
 function Finder:Describe(source, plain)
+    if source.kind == "auction" then return self.Money(source.price) or "" end
     if source.kind == "vendor" then
         local text = source.name
         local where = Place(source, plain)
@@ -1587,7 +2235,8 @@ function Finder:Describe(source, plain)
     return ""
 end
 
-Finder.LABELS = { vendor = L["Vendor"], quest = L["Quest"], dungeon = L["Dungeon"], craft = L["Crafted"] }
+Finder.LABELS = { vendor = L["Vendor"], quest = L["Quest"], dungeon = L["Dungeon"], craft = L["Crafted"],
+    auction = L["Auction House"] }
 
 --- The tag a source shows: "Vendor", "Quest", "Dungeon", "Raid" or
 --- "Crafted".
@@ -1624,5 +2273,7 @@ function Finder.RollText(pick)
 end
 
 ns.RegisterCommand("find", L["where to get upgrades: vendors, quests, dungeons and crafting"], function()
-    if ns.FinderUI then ns.FinderUI:Toggle() end
+    local Gear = ns.GearWindow
+    if not Gear then return end
+    if Gear:IsShown() and Gear.tab == "find" then Gear:Close() else Gear:Open("find") end
 end)

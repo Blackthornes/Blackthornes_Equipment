@@ -191,8 +191,10 @@ local SPECS = {
         columns = CLASSIC_COLUMNS,
         dualWield = 10,
         armor = { [0] = 0, [1] = 0, [2] = 0 },
+        -- Forever lets rogues train one-handed axes (classic never did; a
+        -- player had it trained, 2026-11-21).
         weapons = {
-            [2] = 0, [3] = 0, [4] = 0, [7] = 0, [13] = 0, [15] = 0, [16] = 0, [18] = 0,
+            [0] = 0, [2] = 0, [3] = 0, [4] = 0, [7] = 0, [13] = 0, [15] = 0, [16] = 0, [18] = 0,
         },
         assassination = {
             name = "Assassination",
@@ -880,9 +882,22 @@ function Weights:OnEnable()
     ns.RegisterEvent(self, "PLAYER_LEVEL_UP", self.ForgetRatings)
 end
 
---- The spec this character is judged as, and why: "picked", "talents" or
---- "default". Nil when there are no weights for the class yet.
+--- The spec this character is judged as, and why: "picked", "talents",
+--- "default", or "offspec" while Logic/OffSpec.lua judges for the Off Spec
+--- (`Weights.judgeAs`, set only for a moment). Nil when there are no
+--- weights for the class yet.
 function Weights:CurrentSpec()
+    local class = self:PlayerClass()
+    local specs = class and SPECS[class]
+    if not specs then return nil, nil, class end
+    local off = self.judgeAs
+    if off and specs[off] then return off, "offspec", class end
+    return self:MainSpec()
+end
+
+--- The Main Spec, whatever is being judged for right now: the pick
+--- (`charDB.spec`, never renamed), else the talents, else the default.
+function Weights:MainSpec()
     local class = self:PlayerClass()
     local specs = class and SPECS[class]
     if not specs then return nil, nil, class end
@@ -891,6 +906,14 @@ function Weights:CurrentSpec()
     if picked and specs[picked] then
         return picked, "picked", class
     end
+    return self:AutoSpec()
+end
+
+--- What Auto judges as: the tree with most talent points, else the default.
+function Weights:AutoSpec()
+    local class = self:PlayerClass()
+    local specs = class and SPECS[class]
+    if not specs then return nil, nil, class end
 
     local points = self:SpentPoints(class)
     if points then
@@ -1428,7 +1451,7 @@ function Weights:Changed()
     if ns.UI then pcall(ns.UI.Refresh, ns.UI) end
     -- The finder's kept picks and the character sheet's slots too.
     if ns.Finder then pcall(ns.Finder.MarkStale, ns.Finder) end
-    if ns.FinderUI then pcall(ns.FinderUI.RefreshSoon, ns.FinderUI) end
+    if ns.UI and ns.UI.RefreshSoon then pcall(ns.UI.RefreshSoon, ns.UI) end
 
     -- Tradeskills keeps its upgrade arrows per item until gear or talents
     -- change; tell it to ask again. Read only, inside a pcall, and nothing
@@ -1474,6 +1497,22 @@ function Weights:CanUse(class, classID, subclassID, equipLoc)
     -- Anything else that goes in a slot (a shirt, a quiver) is not judged by
     -- class, and a class with no list yet is not second-guessed.
     if not list then return true end
+
+    -- A weapon skill the game says this character knows proves the class
+    -- can use it, whatever the list says: the list is classic's rules with
+    -- the Forever changes we know of, and Forever may change more. Not for
+    -- the ranged slot: Forever's client says a hunter knows Thrown, yet
+    -- hunters never use thrown weapons (the owner, 2026-11-24), so bows,
+    -- guns, crossbows, thrown and wands go by the list alone.
+    if classID == CLASS_WEAPON and subclassID ~= nil and class == self:PlayerClass()
+        and not RANGED_SLOTS[equipLoc] and not RANGED_WEAPONS[subclassID] then
+        local skills = ns.WeaponSkills
+        local ok, known = pcall(function() return skills and skills:Known() end)
+        if ok and type(known) == "table" and known[subclassID] then
+            local level = list[subclassID]
+            return true, level and level > 0 and level or nil
+        end
+    end
 
     -- A weapon of a kind the client did not say, or something in the ranged
     -- slot that is not a ranged weapon, is never called wearable.
@@ -1742,22 +1781,27 @@ end
 -- `ranged` says whether weapon dps counts as a ranged or a melee weapon.
 -- The second return is how much hit, in percent, counts toward the hit the
 -- spec cares about (HitKind), so Compare can stop counting it at the cap.
+--- What one point of a stat is worth to these weights, as Score counts
+--- it (nil when they don't weigh it).
+function Weights.WeightOf(name, weights, ranged)
+    if name == "dps" then
+        -- Not `ranged and rangedDps or meleeDps`: a spec with no ranged
+        -- weight would then count a bow's damage as melee damage.
+        if ranged then return weights.rangedDps end
+        return weights.meleeDps
+    elseif EITHER[name] then
+        local pair = EITHER[name]
+        return math.max(weights[pair[1]] or 0, weights[pair[2]] or 0)
+    elseif name == "spellPower" then
+        return Weights.SpellPowerWeight(weights)
+    end
+    return weights[name]
+end
+
 function Weights:Score(stats, weights, ranged)
     local score = 0
     for name, value in pairs(stats or {}) do
-        local weight
-        if name == "dps" then
-            -- Not `ranged and rangedDps or meleeDps`: a spec with no ranged
-            -- weight would then count a bow's damage as melee damage.
-            if ranged then weight = weights.rangedDps else weight = weights.meleeDps end
-        elseif EITHER[name] then
-            local pair = EITHER[name]
-            weight = math.max(weights[pair[1]] or 0, weights[pair[2]] or 0)
-        elseif name == "spellPower" then
-            weight = Weights.SpellPowerWeight(weights)
-        else
-            weight = weights[name]
-        end
+        local weight = Weights.WeightOf(name, weights, ranged)
         if weight then
             score = score + value * weight
         end
@@ -1789,13 +1833,49 @@ local function ShowSpec()
     end
     ns.Print(L.Format("judging gear as |c%s%s|r (%s)",
         ns.COLORS.accent, Weights:SpecName(class, spec), WHY[why]))
+    local off = ns.OffSpec and ns.OffSpec:Name()
+    if off then ns.Print(L["Off Spec:"] .. " |c" .. ns.COLORS.accent .. off .. "|r") end
 end
 
-ns.RegisterCommand("spec", L["show the spec gear is judged for, or pick one by name (or auto)"],
+-- /beq spec off <name|none>: the Off Spec (Logic/OffSpec.lua).
+local function OffCommand(rest)
+    local OffSpec = ns.OffSpec
+    if not OffSpec then return end
+    local class = Weights:PlayerClass()
+    if rest == "" then
+        ns.Print(L["Off Spec:"] .. " |c" .. ns.COLORS.accent .. (OffSpec:Name() or L["None"]) .. "|r")
+        return
+    end
+    if rest == "none" then
+        OffSpec:Set(nil)
+        ShowSpec()
+        return
+    end
+    local spec = Weights:ResolveSpec(rest, class)
+    if not spec or not (class and SPECS[class] and SPECS[class][spec]) then
+        local names = {}
+        for _, key in ipairs(class and SPECS[class] and SPECS[class].order or {}) do
+            names[#names + 1] = key
+        end
+        names[#names + 1] = "none"
+        ns.Warn(L.Format("%s isn't a spec (try %s)", rest, table.concat(names, ", ")))
+        return
+    end
+    OffSpec:Set(spec)
+    ShowSpec()
+end
+
+ns.RegisterCommand("spec", L["show the spec gear is judged for, or pick one by name (or auto); off picks the Off Spec (or none)"],
     function(rest)
         rest = (rest or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
         if rest == "" then
             ShowSpec()
+            return
+        end
+
+        local off = rest:match("^off%s*(.*)$")
+        if off then
+            OffCommand(off)
             return
         end
 

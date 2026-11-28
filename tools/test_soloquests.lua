@@ -76,30 +76,19 @@ suite.check("a vendor always is", Finder.Solo(Finder:SourcesFor(1001, player)[1]
 suite.check("an unknown mark counts as alone", Finder.Need("") == nil and Finder.Need("nonsense") == nil)
 
 --------------------------------------------------------------------------------
--- The tick box in Where to get upgrades
+-- The setting, ticked from anywhere
 --------------------------------------------------------------------------------
 
 local UI = ns.FinderUI
-UI:Show()
-suite.check("the window has the tick box", UI.solo ~= nil and not UI.solo:GetChecked())
-suite.check("named plainly", UI.solo.label:GetText() == "Solo Quests Only")
-UI.solo:GetScript("OnEnter")(UI.solo)
-local tip = table.concat(GameTooltip._lines, "\n")
-suite.check("hovering says what it hides", tip:find("need a group", 1, true) ~= nil, tip)
-UI.solo:GetScript("OnLeave")(UI.solo)
-
-UI.solo:GetScript("OnClick")(UI.solo)
+Finder:SetSoloOnly(true)
 suite.check("ticking it saves it", ns.db.soloQuestsOnly == true and Finder:SoloOnly())
 suite.check("group and dungeon quests are gone", Offered() == "1002,1001", Offered())
-local lines = {}
-for _, line in ipairs(UI.lines) do lines[#lines + 1] = line.pick.itemID end
-suite.check("the window shows only the rest", table.concat(lines, ",") == "1002,1001", table.concat(lines, ","))
 
 ns.SettingsUI:Show()
 suite.check("Settings shows it ticked", ns.SettingsUI.controls.soloQuests:GetChecked())
 ns.SettingsUI.controls.soloQuests:GetScript("OnClick")(ns.SettingsUI.controls.soloQuests)
 suite.check("unticked in Settings", ns.db.soloQuestsOnly == false)
-suite.check("the window follows", not UI.solo:GetChecked() and Offered() == "1003,1004,1002")
+suite.check("the list follows", Offered() == "1003,1004,1002", Offered())
 ns.SettingsUI:Hide()
 
 --------------------------------------------------------------------------------
@@ -120,7 +109,6 @@ quest = Quest:QuestOn("quest")
 suite.check("ticked, the quest tab lets it go and picks a solo one", quest and quest.itemID == 1002,
     quest and quest.itemID)
 suite.check("the dungeon quest is not counted as skipped", not Quest:Skipped()[1003])
-suite.check("the window's box follows", UI.solo:GetChecked())
 
 Finder:SetSoloOnly(false)
 quest = Quest:QuestOn("quest")
@@ -132,7 +120,6 @@ suite.check("unticked, the solo quest is kept", quest and quest.itemID == 1002, 
 
 suite.check("quests up to 4 levels up by default", Finder:QuestLevelsAbove() == 4 and ns.db.questLevelsAbove == 4)
 suite.check("so the level 27 quest is left out at 20", not Offered():find("1005"), Offered())
-suite.check("the window's stepper shows it", UI.questLevels:GetValue() == 4, UI.questLevels:GetValue())
 suite.check("its words", UI.QuestLevelsText(0) == "Up to my level" and UI.QuestLevelsText(11) == "Any"
     and UI.QuestLevelsText(7) == "Up to +7")
 
@@ -153,6 +140,51 @@ Finder:SetQuestLevelsAbove(4)
 quest = Quest:QuestOn("quest")
 suite.check("brought back to +4, it lets it go and picks again", quest and quest.itemID == 1003,
     quest and quest.itemID)
-suite.check("the window's stepper follows", UI.questLevels:GetValue() == 4, UI.questLevels:GetValue())
+
+--------------------------------------------------------------------------------
+-- Dungeon quests the quest data does not mark (the owner, 2026-11-23: a
+-- dungeon quest line's reward was offered with Solo Quests Only ticked).
+-- Quests learned in game, and some Classic ones, carry no mark of their
+-- own; the dungeon quest lists still say where they are done.
+--------------------------------------------------------------------------------
+
+ITEMS["item:1006"] = Chest(70)
+ITEMS["item:1007"] = Chest(80)
+ITEMS["item:1008"] = Chest(90)
+env.InstallItems(ITEMS, { [5] = "item:900" }, { [0] = {} }, 20)
+S.DUNGEONS = { ["36"] = { "The Deadmines", 17, 26, "Elwynn Forest", "" },
+    ["99"] = { "Molten Core", 60, 60, "Elwynn Forest", "", true } }
+-- Learned on Forever: no mark, but on Forever's dungeon quest list.
+S.QUESTS[20] = { "Into the Mine", 15, 18, 0, 0, "Someone", 12, 40, 40, "", learned = true }
+-- Classic, no mark, but on the Classic dungeon quest list; its reward
+-- comes from the next quest in the line.
+S.QUESTS[21] = { "Down Below", 15, 18, 0, 0, "Someone", 12, 40, 40, "" }
+S.QUESTS[22] = { "Back to Town", 15, 18, 0, 0, "Someone", 12, 40, 40, "Down Below", p = 21 }
+S.QUESTS[23] = { "The Core", 15, 18, 0, 0, "Someone", 12, 40, 40, "" }
+S.ITEMS[1006] = { 15, 18, 0, 0, 0, q = { 20 } }
+S.ITEMS[1007] = { 15, 18, 0, 0, 0, q = { 22 } }
+S.ITEMS[1008] = { 15, 18, 0, 0, 0, q = { 23 } }
+ns.FOREVER_DUNGEON_QUESTS = { [20] = { "36", "Into the Mine", 15, 18, "", 0, "Someone", "Elwynn Forest", 40, 40, 0, 0 } }
+ns.DUNGEON_QUESTS = { [21] = { "36", "Down Below", 15, 18, "", 0, "Someone", "Elwynn Forest", 40, 40, 0, 0 },
+    [23] = { "99", "The Core", 15, 18, "", 0, "Someone", "Elwynn Forest", 40, 40, 0, 0 } }
+Finder:MarkStale()
+
+local learned = Finder:SourcesFor(1006, player)[1]
+suite.check("a learned dungeon quest is marked", learned and learned.group == "dungeon" and not Finder.Solo(learned),
+    learned and tostring(learned.group))
+local line = Finder:SourcesFor(1007, player)[1]
+suite.check("a quest after an unmarked dungeon quest is not solo",
+    line and line.chainGroup == "dungeon" and not Finder.Solo(line), line and tostring(line.chainGroup))
+local raid = Finder:SourcesFor(1008, player)[1]
+suite.check("an unmarked raid quest says raid", raid and raid.group == "raid", raid and tostring(raid.group))
+
+Finder:SetSoloOnly(true)
+suite.check("ticked, none of them are offered", not Offered():find("1006") and not Offered():find("1007")
+    and not Offered():find("1008"), Offered())
+quest = Quest:QuestOn("quest")
+-- 1002 was skipped above, so nothing solo may be left to pick.
+suite.check("and the quest tab does not pick them", not quest or quest.itemID ~= 1006 and quest.itemID ~= 1007
+    and quest.itemID ~= 1008, quest and quest.itemID)
+Finder:SetSoloOnly(false)
 
 suite.done()

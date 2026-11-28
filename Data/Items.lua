@@ -70,6 +70,9 @@ function Items.PlainLink(link)
     return nil
 end
 
+-- What Info found, by link, once the client had the whole item.
+local infoOf = {}
+
 --- What kind of item a link is.
 -- @return a table { equipLoc, classID, subclassID, minLevel }, or nil when the
 --         client does not know the item yet. minLevel is nil until the item is
@@ -77,6 +80,12 @@ end
 function Items:Info(link)
     link = self.PlainLink(link)
     if not link then return nil end
+
+    -- What kind of item a link is never changes, and every verdict asks
+    -- (the finder asks thousands of times a scan), so the answer is kept
+    -- once the client has the whole item. Read only: never change it.
+    local kept = infoOf[link]
+    if kept then return kept end
 
     local _, _, _, equipLoc, _, classID, subclassID =
         Call(INSTANT, link)
@@ -90,12 +99,25 @@ function Items:Info(link)
 
     if type(equipLoc) ~= "string" then return nil end
 
-    return {
+    local info = {
         equipLoc = equipLoc,
         classID = tonumber(classID),
         subclassID = tonumber(subclassID),
         minLevel = name and tonumber(minLevel) or nil,
     }
+    -- Kept only with its name in: until then the level it needs is missing.
+    if name then infoOf[link] = info end
+    return info
+end
+
+--- What kind of gear an item is, from the client's own item table alone:
+--- the slot kind ("INVTYPE_HEAD"), class and subclass. Nothing is asked of
+--- the server, so thousands can be read at login (Logic/GearList.lua). Nil
+--- when the client does not know the item.
+function Items:Kind(itemID)
+    local _, _, _, equipLoc, _, classID, subclassID = Call(INSTANT, ("item:%d"):format(itemID))
+    if type(equipLoc) ~= "string" then return nil end
+    return equipLoc, tonumber(classID), tonumber(subclassID)
 end
 
 --- The raw stats table for a link (ITEM_MOD_* keys), or nil.
@@ -346,6 +368,19 @@ end
 --- The link of what is worn in an inventory slot, or nil when it is empty.
 --- While a fishing pole is in hand, the weapons worn before it.
 function Items:Equipped(slot)
+    -- While Logic/OffSpec.lua judges for the Off Spec: the best piece owned
+    -- for it in this slot (false for none).
+    local as = Items.wornAs
+    if as then
+        local stand = as[slot]
+        if stand ~= nil then return stand or nil end
+    else
+        -- With the Off Spec's gear on: the Main Spec's own piece
+        -- (Logic/OffSpec.lua, OffSpec:MainStandIns).
+        local standIns = Items.mainStandIns and Items.mainStandIns()
+        local stand = standIns and standIns[slot]
+        if stand ~= nil then return stand or nil end
+    end
     local link = self:WornNow(slot)
     if slot ~= MAIN_HAND and slot ~= OFF_HAND then return link end
     local main = slot == MAIN_HAND and link or self:WornNow(MAIN_HAND)
@@ -420,8 +455,10 @@ function Items:BagSize(bag)
 end
 
 --- The player's level, or nil.
+local UNIT_LEVEL = { "UnitLevel" }
+
 function Items:PlayerLevel()
-    return tonumber((Call({ "UnitLevel" }, "player")))
+    return tonumber((Call(UNIT_LEVEL, "player")))
 end
 
 --------------------------------------------------------------------------------

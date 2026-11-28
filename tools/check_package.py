@@ -26,9 +26,9 @@ import sys
 ADDON = "Blackthornes_Equipment"
 
 # What a player's install is made of. Anything else is refused.
-ALLOWED_TOP = {"Blackthornes_Equipment.toc", "Core", "Data", "Logic", "UI",
+ALLOWED_TOP = {"Blackthornes_Equipment.toc", "Bindings.xml", "Core", "Data", "Logic", "UI",
                "Media", "Probe", "Locale", "LICENSE", "CHANGELOG.md"}
-ALLOWED_EXT = {".lua", ".toc", ".xml", ".tga", ".blp", ".ogg", ".md", ""}
+ALLOWED_EXT = {".lua", ".toc", ".xml", ".tga", ".blp", ".ogg", ".ttf", ".md", ""}
 
 # Never shipped, wherever it turns up.
 FORBIDDEN_NAMES = {"BlackthornesEquipmentDB.lua",

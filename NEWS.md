@@ -23,6 +23,171 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.2.1
+
+Fixes and changes:
+- With your Off Spec gear on, My Gear and Ready Now follow the Off Spec.
+- Ready Now no longer tells you to swap a ring that both specs share.
+- Upgrades Only no longer sits on top of Find on the Dungeons tab.
+
+## 2.2.0
+
+- My Gear shows your backup weapon set in a strip under the figure or the list. It is off unless ticked.
+- Backup set pieces wear blue crossed swords in your bags.
+- Butler keeps backup pieces and does not suggest selling them.
+
+## 2.1.2
+
+Fixes and changes:
+- 153 more Forever quests that give gear show as upgrades.
+- Upgrade Quest names the quests you need first for 27 more quests.
+
+## 2.1.1
+
+- Off hand damage counts at half when a pair of one-handers is weighed against a two-hander.
+- Hunters and warriors always keep their best pair of one-handers for the backup set.
+
+## 2.1.0
+
+- Backup Weapon Set shows the best one-hander and off hand beside a worn two-hander.
+- Show My Character puts your character in My Gear and lets you try an upgrade on.
+- A new Gear Road view shows the best gear each level opens from now to 60.
+- A Level Up card shows what to wear and train after each level.
+- One button switches to your Off Spec's gear and back.
+- Find Upgrades shows auction house gear and says why a piece is better.
+
+Fixes and changes:
+- The Off Spec's set in your bags no longer shows blue arrows.
+- The Main Spec is judged against its own gear while the Off Spec's gear is on.
+- A new main hand or off hand is weighed with the best partner you own.
+- The rating ring is big again with Show My Character on.
+- The minimap button stays where a button drawer puts it.
+- Shift tooltip lines sit at the bottom of the tooltip.
+
+## 2.0.3
+
+Fixes and changes:
+- Various bug fixes for Equipment.
+
+## 2.0.2
+
+Fixes and changes:
+- Various bug fixes for Equipment.
+
+## 2.0.1
+
+Fixes and changes:
+- Upgrade Quest names the quests you need first, like Stonetalon Standstill before the Befouled Water Globe.
+- Gear you already own in your bags or bank no longer shows as an upgrade.
+
+## 2.0.0
+
+- You can pick an Off Spec as well as your Main Spec. The lists show upgrades for both.
+- Find Upgrades has a column for each spec, and you can show both or just one.
+- My Gear marks a slot blue when only your Off Spec has something to get.
+- Tooltips and arrows show your Off Spec gains in blue.
+
+## 1.23.2
+
+Fixes and changes:
+- The guide arrow is now a slim bar that takes less room.
+
+## 1.23.1
+
+Fixes and changes:
+- Various bug fixes.
+
+## 1.23.0
+
+- The Upgrade Quest for Warsong Boots lists the Deadly Blunderbuss that Pixel asks for.
+
+## 1.22.0
+
+- Your Way There is now a small see-through box with only your current step and a dial that points the way. It hangs under the small panel.
+
+## 1.21.1
+
+Fixes and changes:
+- Items you can make with a favor recipe no longer show as dungeon boss drops.
+
+## 1.21.0
+
+- My Gear follows the filters on Find Upgrades.
+
+Fixes and changes:
+- The upgrade count no longer starts short and grows after item details load.
+
+## 1.20.0
+
+- The All Addons page in Settings has a Set Default button. Click Confirm and this addon's settings go back to how they started.
+
+Fixes and changes:
+- Hunters are no longer offered thrown weapons.
+
+## 1.19.0
+
+- The small Upgrade Quest panel has a Search Again magnifying glass.
+- The panel's Options menu is shorter: Current Zone Only, Update on Zone Change, Solo Quests Only and Open Equipment.
+- Worn gear names show in their rarity color on My Gear.
+
+Fixes and changes:
+- Upgrade Quest shows another source's upgrade when the one you picked has none.
+
+## 1.18.0
+
+- A new Biggest Upgrade First box on the Upgrade Quest page of Settings makes each tab pick the biggest gain first. It starts off.
+
+Fixes and changes:
+- The New Upgrade pop-up no longer covers the small Upgrade Quest panel.
+- Solo Quests Only no longer suggests dungeon quests.
+
+## 1.17.0
+
+- I was not happy with the overall quality of Equipment and did a full rework of the Addon. Feedback is appreciated.
+- Equipment opens in one new window. My Gear shows your character with a green mark on every slot that has an upgrade. Find Upgrades lists every upgrade in one place. Upgrade Quest, Dungeons and Training have their own tabs.
+- Your character sheet shows green arrows on slots with an upgrade. Alt-click a slot to see it in My Gear.
+- Arrows on bags, bank, vendor and loot say how much better the item is, like +14%.
+- Four dungeons were missing and are in now: Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and The Shaper's Terrace.
+- This Zone Only keeps dungeon and raid drops in the list when you are not in that zone.
+
+
+## 1.16.2
+
+Fixes and changes:
+- Old copies of the character you play no longer get upgrade tips.
+- Beta characters stay out when the realm name is blank.
+- The character list in Settings shows the realm for names from another realm.
+
+## 1.16.1
+
+Fixes and changes:
+- A second copy of a one-hander you hold gets its off hand arrow in your bags.
+
+## 1.16.0
+
+- Settings has a Forget button for characters you deleted.
+
+## 1.15.0
+
+- Windows fold into a round button with the Equipment badge.
+
+Fixes and changes:
+- Folding the One Window no longer shuts it for good.
+- The Upgrade quest starts the Gnomish Zapper chain at Land Ho!.
+
+## 1.14.0
+
+- Panels and rows have a warm brown-black look.
+- Item rows link in chat and try on gear.
+- Equipment has its own key in Key Bindings.
+Fixes and changes:
+- Rogues can use one-handed axes.
+
+## 1.13.5
+
+Fixes and changes:
+- The gear finder and upgrade quest stall less while they look for upgrades.
+
 ## 1.13.4
 
 Fixes and changes:

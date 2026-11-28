@@ -20,10 +20,12 @@ env.InstallItems(ITEMS, { [5] = "item:1" })
 _G.Enum = { TooltipDataType = { Item = 0 } }
 _G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCall = fn end }
 ns.Tooltip:OnEnable()
+-- Why It's Better is tested in tools/test_whybetter.lua.
+ns.db.whyTooltip = false
 
 local Shift = ns.TooltipShift
 suite.check("the shared file is loaded", type(Shift) == "table")
-suite.check("with this addon's lines", #Shift.KEYS == 5, #Shift.KEYS)
+suite.check("with this addon's lines", #Shift.KEYS == 6, #Shift.KEYS)
 
 -- A player who never touches it: every line reads as it does today.
 suite.check("an on line reads Always", Shift:Mode(ns.db.tooltipLine ~= false, "upgrade") == Shift.ALWAYS)
@@ -64,8 +66,8 @@ tip._scripts.OnTooltipCleared(tip)
 tip._lines = {}
 postCall(tip, { id = 2, hyperlink = "item:2" })
 suite.check("with Shift down the verdict comes back",
-    tip._lines[1] == "|cff4fd18bUpgrade for Beast Mastery: +50%|r", tip._lines[1])
-suite.check("and no hint", #tip._lines == 1, #tip._lines)
+    tip._lines[2] == "For Beast Mastery: Upgrade, +50%", tip._lines[2])
+suite.check("and no hint", #tip._lines == 2, #tip._lines)
 shiftDown = false
 
 -- Off and back to Always.
@@ -81,8 +83,8 @@ suite.check("so it shows with Shift up", Shift:Shows("upgrade"))
 tip._scripts.OnTooltipCleared(tip)
 tip._lines = {}
 postCall(tip, { id = 2, hyperlink = "item:2" })
-suite.check("and the verdict is back on the tooltip", #tip._lines == 1
-    and tip._lines[1]:find("Upgrade for", 1, true) ~= nil, tip._lines[1])
+suite.check("and the verdict is back on the tooltip", #tip._lines == 2
+    and tip._lines[2]:find("Upgrade, ", 1, true) ~= nil, tip._lines[2])
 
 -- The enchant line on Shift, on a worn piece.
 controls.enchantTooltip:SetValue(1)
@@ -95,8 +97,8 @@ shiftDown = true
 tip._scripts.OnTooltipCleared(tip)
 tip._lines = {}
 postCall(tip, { id = 1, hyperlink = "item:1" })
-suite.check("and shows with Shift down", tip._lines[1] and tip._lines[1]:find("Best enchant: ", 1, true) ~= nil,
-    tip._lines[1])
+suite.check("and shows with Shift down", tip._lines[2] and tip._lines[2]:find("Best Enchant: ", 1, true) ~= nil,
+    tip._lines[2])
 shiftDown = false
 
 --------------------------------------------------------------------------------

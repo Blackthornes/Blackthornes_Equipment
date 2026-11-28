@@ -28,7 +28,10 @@ tools/forever_facts.json holds those facts, item IDs
 checked against the Forever client's game tables (pass --tables to check
 them again). A fact never replaces what Farmer saw: Farmer's rate wins,
 and a fact's drop has no rate (0). For Classic's dungeons only gear
-Classic's data never had as a drop is added.
+Classic's data never had as a drop is added. Gear a profession makes is
+never a fact's drop: with --tables, any item a recipe in the client's
+tables makes is left out (a player found 2026-11-24 that favor recipes'
+gear was shown as Deadmines loot).
 
 Everything Farmer saw is kept, gear or not: the game itself says what an
 item is, and the finder only judges what can be worn. Item stats are never
@@ -38,7 +41,7 @@ whose stats Forever changed is judged as it is now.
 Options:
     --stdout          print the file instead of writing it
     --tables <folder> the Forever client's game tables: leave out a fact's
-                      item the tables do not have
+                      item the tables do not have, or one a recipe makes
 """
 
 import csv
@@ -61,18 +64,22 @@ FACTS = os.path.join(ROOT, "tools", "forever_facts.json")
 # left out, or loot from the zone would be counted as the dungeon's.
 FOREVER_DUNGEONS = {
     2784: ("Demon Fall Canyon", "Ashenvale", False),
-    2806: ("Shadow Hold", None, False),
+    2806: ("Shadow Hold", "Felwood", False),
     2807: ("Burning of Andorhal", "Western Plaguelands", False),
-    2817: ("Starfall Barrow Den", None, False),
+    2817: ("Starfall Barrow Den", "Winterspring", False),
     2875: ("Karazhan Crypts", "Deadwind Pass", False),
-    2902: ("The Scarab Dais", None, False),
+    2902: ("The Scarab Dais", "Silithus", False),
     2959: ("City of Dalaran", "Alterac Mountains", False),
     2998: ("Excavation Site: Wetlands", "Wetlands", False),
     2999: ("Ruins of Lordaeron", "Tirisfal Glades", False),
     3065: ("The Hall of Thanes", "Ironforge", False),
-    3109: ("Manor Mistmantle", None, False),
+    3109: ("Manor Mistmantle", "Duskwood", False),
     2970: ("The Drowned City", "Stranglethorn Vale", False),
-    2720: ("The Searing Basin", None, False),
+    3039: ("Krol'dok Stronghold", "Riverglades", False),
+    2994: ("Alcaz Prison", "Dustwallow Marsh", False),
+    2974: ("Blackmaw Hold", "Azshara", False),
+    3001: ("The Shaper's Terrace", "Un'Goro Crater", False),
+    2720: ("The Searing Basin", "Searing Gorge", False),
     2789: ("The Tainted Scar", "Blasted Lands", True),
     2791: ("Storm Cliffs", "Azshara", True),
     2804: ("The Crystal Vale", "Silithus", True),
@@ -127,12 +134,24 @@ def table_items(tables):
         return {int(r["ID"]) for r in csv.DictReader(f)}
 
 
-def collect(sources, items, facts=None, known=None):
+def table_crafted(tables):
+    """Every item ID a profession recipe makes, by the client's tables: a
+    spell that creates an item (effect 24) and belongs to a skill line."""
+    with open(os.path.join(tables, "SkillLineAbility.csv"), encoding="utf-8") as f:
+        recipes = {r["Spell"] for r in csv.DictReader(f)}
+    with open(os.path.join(tables, "SpellEffect.csv"), encoding="utf-8") as f:
+        return {int(r["EffectItemType"]) for r in csv.DictReader(f)
+                if r["Effect"] == "24" and r["SpellID"] in recipes
+                and r["EffectItemType"] not in ("", "0")}
+
+
+def collect(sources, items, facts=None, known=None, crafted=None):
     """What dungeons and raids were seen dropping on Forever, and the Forever
     dungeons among them: ({itemID: {(mob, key): chance}}, {key: row}).
     `facts` adds what tools/forever_facts.json knows; `known`, when given,
     is the item IDs the client has, and a fact's item outside it is left
-    out."""
+    out; `crafted`, the item IDs a recipe makes, and a fact's item inside
+    it is left out."""
     facts = facts or {}
     dungeons = {}          # plain name -> key
     for key in sources.DUNGEONS:
@@ -184,6 +203,8 @@ def collect(sources, items, facts=None, known=None):
             for itemID in ids:
                 itemID = int(itemID)
                 if known is not None and itemID not in known:
+                    continue
+                if crafted and itemID in crafted:
                     continue
                 classic = sources.ITEMS and sources.ITEMS[itemID]
                 if base not in forever_keys and classic and classic.d:
@@ -258,7 +279,8 @@ def main(argv):
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     sources = load_sources(lua)
     known = table_items(tables) if tables else None
-    drops, added = collect(sources, load_harvest(lua, farmer), load_facts(), known)
+    crafted = table_crafted(tables) if tables else None
+    drops, added = collect(sources, load_harvest(lua, farmer), load_facts(), known, crafted)
     text = render(drops, added)
 
     if "--stdout" in argv:

@@ -56,7 +56,8 @@ that touches one.
 - **One key per character.** A character is its GUID in saved data and in
   every call between addons, never a name. A GUID the client won't read
   means write nothing and offer nothing for an alt. Old records stay
-  readable; nothing is deleted. Ask `Alts.PlayerGUID()` for "the one
+  readable; nothing is deleted. Ask `Alts:IsPlaying(key)` (an old note
+  of the one playing counts) or `Alts.PlayerGUID()` for "the one
   playing"; never compare keys or names by hand. Tested in
   `tools/test_alts.lua`.
 - **Mute All Sounds.** Every `PlaySound` and `PlaySoundFile` asks
@@ -64,17 +65,27 @@ that touches one.
   `muteSoundsAt` (never rename). `/beq mute [on|off]`.
 - **Window spots.** Windows remember where they were dragged
   (`SharedWindow.KeepSpot(frame, key)`, `windowSpots`,
-  `oneWindowDockSpots`; never rename). `UI/SharedWindow.lua` is
-  FILE_VERSION 14 (the swap gem, Butler at the vendor, shelves, dock places, All Addons gear, no placing mid-drag; see "Shelves,
+  `oneWindowDockSpots`, `foldedWindows`; never rename). `UI/SharedWindow.lua` is
+  FILE_VERSION 17 (the round button, the swap gem, Butler at the vendor, shelves, dock places, All Addons gear, no placing mid-drag; see "Shelves,
   dock places and the All Addons page" in Docs/claude-notes.md) and
   `UI/WhatsNew.lua` FILE_VERSION 7.
 - **Writing for players.** Plain, warm, sixth grade. Short sentences. No
   hype, no filler, no em-dashes, no questions to the reader. deDE changes
   with the English, in the "du" voice. `About.NOTE` is the owner's own.
+- **Plain prose everywhere** (the owner, 2026-11-21): notes, commits, PRs
+  and replies as well as player words. Say plainly what you mean, with no
+  stock figures of speech. Use a short word where one will do. Cut every
+  word you can, but keep the context the reader needs. Use the active
+  voice. Use everyday words or the reader's own term, not foreign phrases,
+  jargon or words made up during the work. Defaults, not hard limits.
+  Check all prose against them before handing it over.
 - **Every list is dark glass:** `glass` and `glassAlt` in turn, a 1 px
   `border` line under each, `glassHover` with a gold edge under the mouse,
   `glassActive` with a gold left edge when picked. Fade a gradient through
   `Theme.LightGradient`, never SetAlpha alone.
+- **No red gems on a rim's ends** (the owner, 2026-11-22): never put red
+  circles on the left and right of a window, plaque or pop-up, in any
+  addon. The red close gem (the X) and the corner gems stay.
 - **Clear to post.** Nothing is published or uploaded without the owner's
   go-ahead. He tags releases himself.
 - **Keep his data safe.** Never commit saved variables, tokens or anything
@@ -91,7 +102,10 @@ that touches one.
   redraws a whole list when one thing moved. Coalesce bag, loot and cast
   events, skip hidden windows, spread big work over frames. Scans run only
   when gear, bags, level, talents or skills really changed
-  (`ns.NothingChanged`); `/beq perf` times the big pieces.
+  (`ns.NothingChanged`); `/beq perf` times the big pieces. Big jobs run
+  on the frame worker (`ns.Worker:Run`), a gear swap judges only its slot
+  again, and `tools/test_engine.lua` counts the work: see "The speed
+  engine" in Docs/claude-notes.md before touching a scan.
 - **The client is WoW: Forever** (`## Interface: 16001`, a retail engine,
   classic classes: one trait tree per class, judged by
   `Weights:TraitPoints`). Read client values inside a pcall; register
@@ -117,19 +131,20 @@ Data tables (generated, grep only): `Data/Sources.lua` 6265 lines, 479 KB; `Data
 Locale (grep one key, never read): `Locale/ruRU` 1206 lines, 99 KB; `frFR`, `deDE`, `esES`, `zhCN` are each about 1207 lines, 73 to 79 KB.
 
 Code:
-- `UI/FinderWindow.lua` 2817 lines, 111 KB: the gear window and its tabs.
+- `UI/FindUpgrades.lua` 1570 lines, 60 KB: the Find Upgrades tab and its side sheet (see "Find Upgrades" in Docs/claude-notes.md).
+- `UI/SmallPanel.lua` 1580 lines, 60 KB and `UI/UpgradeQuestTab.lua` 1169 lines, 45 KB: the small panel and the Upgrade Quest tab (see "Upgrade Quest tab and the small panel" in Docs/claude-notes.md).
+- `UI/DungeonsTab.lua` 1102 lines, 45 KB and `UI/TrainingTab.lua` 786 lines, 30 KB: the Dungeons and Training tabs (see "Dungeons and Training tabs" in Docs/claude-notes.md).
+- `UI/MyGear.lua` 1453 lines, 54 KB: the My Gear tab (`UI/GearWindow.lua` is the window and tab bar; see "The Equipment window and My Gear" in Docs/claude-notes.md).
 - `Logic/UpgradeQuest.lua` 2532 lines, 108 KB: the upgrade quest.
 - `Logic/Weights.lua` 1667 lines, 69 KB: stat weights.
 - `UI/Widgets.lua` 1683 lines, 62 KB: shared widgets.
-- `UI/QuestPanel.lua` 1616 lines, 63 KB: quest panel.
 - `Logic/Finder.lua` 1572 lines, 64 KB: upgrade finder.
-- `UI/Settings.lua` 1357 lines, 57 KB: Settings pages.
+- `UI/Settings.lua` 1329 lines, 58 KB: the Settings tab and its page list; `UI/WeightsPage.lua` and `UI/CharactersPage.lua` are its Stat Weights and Characters pages (see "Settings pages and the old windows removed" in Docs/claude-notes.md).
 - `UI/WhatsNew.lua` 1245 lines, 46 KB: the What's New window.
-- `UI/QuestLogTab.lua` 1166 lines, 45 KB: quest log tab.
 - `Logic/ClassTraining.lua` 1085 lines, 43 KB: class training.
 - `UI/SharedWindow.lua` 1082 lines, 41 KB: the one window.
 
-Over 800 lines or 30 KB, same rule: `UI/SettingsPages.lua`, `Logic/QuestArrow.lua`, `Logic/Travel.lua`, `Logic/Compare.lua`, `Docs/claude-notes.md` (120 KB), `CHANGELOG.md` (1069 lines), `README.md`, `docs/FOREVER_API_FINDINGS.md`.
+Over 800 lines or 30 KB, same rule: `UI/SettingsPages.lua`, `Logic/QuestArrow.lua`, `Logic/Travel.lua`, `Logic/Compare.lua`, `UI/FinderShared.lua` (what the tabs share from the old Upgrades list), `Docs/claude-notes.md` (120 KB), `CHANGELOG.md` (1069 lines), `README.md`, `docs/FOREVER_API_FINDINGS.md`.
 
-The same file lives in several addons: `UI/SharedWindow.lua`, `UI/WhatsNew.lua`, `UI/SettingsPages.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`. A fix to one belongs in all.
+The same file lives in several addons: `UI/SharedWindow.lua`, `UI/WhatsNew.lua`, `UI/SettingsPages.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets). A fix to one belongs in all.
 

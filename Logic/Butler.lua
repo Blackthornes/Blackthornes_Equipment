@@ -77,8 +77,14 @@ local function Read(item, bag, slot)
     if BagIcons.NeverWears(result) then advice.never = true end
     if not tool then
         advice.sell = BagIcons:Sells(bag, slot, link, result) == true
+        -- A piece of the backup weapon set (Logic/BackupWeapons.lua): kept,
+        -- never sold, broken or mailed away (the owner, 2026-11-27).
+        local Backup = ns.BackupWeapons
+        if Backup and not advice.upgrade and Backup:InSet(link) then
+            advice.backup, advice.sell = true, false
+        end
         -- No use to the character playing: is it an upgrade for another?
-        if not advice.upgrade and type(result) == "table" and ns.Alts then
+        if not advice.upgrade and not advice.backup and type(result) == "table" and ns.Alts then
             local alt = ns.Alts:BestFor(link, bag, slot)
             if alt then advice.alt = { key = alt.key, gain = alt.gain, level = alt.level } end
         end
@@ -100,6 +106,8 @@ end
 --   tool     true for gathering and profession tools and fishing poles,
 --            kept to use and never sold; gear that is a tool only by its
 --            tooltip counts while this class could wear it
+--   backup   true for a piece of the backup weapon set (Backup:InSet):
+--            keep it; never sold, broken or mailed away; never with `alt`
 --   alt      when it is no upgrade here but is for another of the player's
 --            characters on this realm and side (Alts:BestFor): { key (that
 --            character's GUID), gain (whole percent, nil for an empty
@@ -108,5 +116,31 @@ end
 function Butler:Advise(item, bag, slot)
     local ok, advice = pcall(Read, item, bag, slot)
     if ok then return advice end
+    return nil
+end
+
+--- What each of the player's characters wears, for Butler's search
+--- (2026-11-26): counted in All Characters as "worn". Read from the notes
+--- each character keeps of itself (Alts, `characterGear`), as last played.
+-- @return { { key (GUID), worn = { [itemID] = count }, at } }, one per
+--   character with a note; Butler keeps only those on its realm and side.
+--   Fresh tables each time. Never raises; nil when anything goes wrong.
+function Butler:Worn()
+    local ok, list = pcall(function()
+        local out = {}
+        local notes = ns.Alts and ns.Alts:Notes() or {}
+        for key, note in pairs(notes) do
+            if type(key) == "string" and type(note) == "table" and type(note.worn) == "table" then
+                local worn = {}
+                for _, link in pairs(note.worn) do
+                    local id = type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+                    if id then worn[id] = (worn[id] or 0) + 1 end
+                end
+                out[#out + 1] = { key = key, worn = worn, at = type(note.at) == "number" and note.at or nil }
+            end
+        end
+        return out
+    end)
+    if ok then return list end
     return nil
 end

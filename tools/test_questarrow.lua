@@ -50,7 +50,7 @@ S.ITEMS = {
     [1003] = { 15, 18, 0, 0, 0, q = { 10 } },
 }
 
-local Arrow, ArrowUI, Quest, Panel = ns.QuestArrow, ns.QuestArrowUI, ns.UpgradeQuest, ns.QuestPanel
+local Arrow, ArrowUI, Quest = ns.QuestArrow, ns.QuestArrowUI, ns.UpgradeQuest
 
 --------------------------------------------------------------------------------
 -- The maps: two zones side by side, Durotar across the sea
@@ -175,11 +175,26 @@ facing = 0
 -- The dial draws it.
 ArrowUI:Refresh()
 suite.check("the dial shows", ArrowUI.frame and ArrowUI.frame:IsShown())
-suite.check("the plate names the upgrade", ArrowUI.title:GetText() == "Item", ArrowUI.title:GetText())
+suite.check("the top line names the upgrade", ArrowUI.title:GetText() == "Item", ArrowUI.title:GetText())
 suite.check("the distance under it", ArrowUI.distance:GetText() == Arrow.Yards(yards), ArrowUI.distance:GetText())
-suite.check("the arrow is up", ArrowUI.arrow:IsShown() and not ArrowUI.check:IsShown())
+suite.check("the chevron is up", ArrowUI.chevron:IsShown() and not ArrowUI.check:IsShown())
+suite.check("a slim pill, no plate", ArrowUI.plate == nil and ArrowUI.frame:GetHeight() <= 30)
 suite.check("no tooltip on the dial", ArrowUI.frame:GetScript("OnEnter") == nil and ArrowUI.ShowTooltip == nil)
 suite.check("no click on the dial", ArrowUI.frame:GetScript("OnMouseUp") == nil and ArrowUI.OnClick == nil)
+
+-- Standing still, the real dial settles and is read about twice a second.
+do
+    local reads, realState = 0, Arrow.State
+    Arrow.State = function(...) reads = reads + 1; return realState(...) end
+    _G.IsPlayerMoving = function() return false end
+    ArrowUI.since, ArrowUI.restFor = 0, 0
+    for _ = 1, 100 do ArrowUI:Step(0.03) end
+    suite.check("standing still the dial reads about twice a second", reads >= 4 and reads <= 10, reads)
+    suite.check("and still shows the way", ArrowUI.chevron:IsShown()
+        and ArrowUI.distance:GetText() == Arrow.Yards(yards), ArrowUI.distance:GetText())
+    Arrow.State, _G.IsPlayerMoving = realState, nil
+    ArrowUI.settled = false
+end
 
 -- Standing at the vendor.
 zone = "Westfall"
@@ -189,7 +204,7 @@ state = Arrow:State(clock)
 suite.check("close enough is You're there", state.mode == "arrived" and state.distance == "You're there",
     state.mode)
 ArrowUI:Draw(true)
-suite.check("with the green check", ArrowUI.check:IsShown() and not ArrowUI.arrow:IsShown())
+suite.check("with the green check", ArrowUI.check:IsShown() and not ArrowUI.chevron:IsShown())
 
 --------------------------------------------------------------------------------
 -- Inside, and unreadable
@@ -233,7 +248,8 @@ state = Arrow:State(clock)
 suite.check("from another continent: no arrow, just the zone", state.mode == "far"
     and state.distance == "Westfall", state.distance)
 ArrowUI:Draw(true)
-suite.check("a question mark instead", ArrowUI.mark:IsShown() and not ArrowUI.arrow:IsShown())
+suite.check("a gold dot instead", ArrowUI.dot:IsShown() and not ArrowUI.chevron:IsShown())
+suite.check("and the zone under the name", ArrowUI.distance:GetText() == "Westfall", ArrowUI.distance:GetText())
 zone = "Elwynn Forest"
 where = { map = 37, x = 0.45, y = 0.50 }
 
@@ -262,42 +278,8 @@ where = { map = 37, x = 0.45, y = 0.50 }
 Arrow:Changed()
 
 --------------------------------------------------------------------------------
--- The panel: the Arrow button, and steps that aim it
+-- Steps aim it (the small panel's own clicks are in test_smallpanel.lua)
 --------------------------------------------------------------------------------
-
-Panel:Refresh()
-suite.check("the panel has an Arrow button", Panel.arrowButton and Panel.arrowButton:IsShown())
-Panel.arrowButton:GetScript("OnClick")(Panel.arrowButton)
-suite.check("which turns it off", not Arrow.IsOn())
-Panel.arrowButton:GetScript("OnClick")(Panel.arrowButton)
-suite.check("and on", Arrow.IsOn())
-Panel.arrowButton:GetScript("OnEnter")(Panel.arrowButton)
-tip = table.concat(GameTooltip._lines, "\n")
-suite.check("and says what it does", tip:find("Points the way", 1, true) ~= nil, tip)
-Panel.arrowButton:GetScript("OnLeave")(Panel.arrowButton)
-
--- The footer still fits: Show on map and Arrow on the left, Change and
--- Ignore on the right.
-local left = 10 + Panel.mapButton:GetWidth() + 6 + Panel.arrowButton:GetWidth()
-local right = 340 - 10 - Panel.skipButton:GetWidth() - 6 - Panel.otherButton:GetWidth()
-suite.check("the buttons along the bottom do not touch", left + 6 <= right, left .. " " .. right)
-
--- Off, a click on a step turns it on and aims it.
-ns.HandleSlash("arrow off")
-local row
-for _, candidate in ipairs(Panel.steps) do
-    if candidate:IsShown() and candidate.place and candidate.place.x then row = candidate break end
-end
-suite.check("a step with a spot can be clicked", row ~= nil)
-row:GetScript("OnEnter")(row)
-tip = table.concat(GameTooltip._lines, "\n")
-suite.check("hovering it says so", tip:find("Point the quest arrow here", 1, true) ~= nil, tip)
-row:GetScript("OnLeave")(row)
-row:GetScript("OnMouseUp")(row, "LeftButton")
-suite.check("clicking it turns the arrow on", Arrow.IsOn())
-suite.check("aimed at that step", Arrow.pinned and Arrow.pinned.place.step == row.index)
-clock = clock + 5
-suite.check("and pointing there", Arrow:State(clock).target.name == "Kirsta Deepshadow")
 
 -- A step with a zone only: the Travel step.
 suite.check("a Travel step aims at the zone", Arrow:Aim(1) and (function()

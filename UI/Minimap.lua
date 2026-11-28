@@ -114,6 +114,8 @@ function MinimapButton:Build()
     end
 
     local function UpdatePosition(angle)
+        -- A button drawer moved it (UI/SharedMinimap.lua): leave it there.
+        if ns.SharedMinimap and ns.SharedMinimap.TakenAway and ns.SharedMinimap.TakenAway(button) then return end
         local radius = GetOrbitRadius()
 
         button:ClearAllPoints()
@@ -222,8 +224,8 @@ function MinimapButton:JoinShared()
             -- The settings every Blackthornes addon shares (the rail's gear).
             allAddons = function() if ns.SettingsUI then ns.SettingsUI:ShowAllAddons() end end,
             db = function() return ns.db end,
-            -- Every tab shows in it (UI/FinderWindow.lua).
-            host = ns.FinderUI and ns.FinderUI.host or nil,
+            -- The Equipment window shows in it (UI/GearWindow.lua).
+            host = ns.GearWindow and ns.GearWindow.host or nil,
         })
     end
 end
@@ -259,12 +261,17 @@ function MinimapButton:OnEnable()
         C_Timer.After(1, function() MinimapButton:Reposition() end)
     end
 
-    -- Cheap enough to check, and catches a minimap resized at any point.
-    if C_Timer and C_Timer.NewTicker then
-        self.ticker = C_Timer.NewTicker(5, function()
-            if Minimap and MinimapButton.lastMinimapWidth ~= Minimap:GetWidth() then
-                MinimapButton:Reposition()
-            end
-        end)
+    -- A minimap resized later (other addons do it at any point) says so
+    -- itself, so nothing looks on a clock. Only a client whose minimap
+    -- can't be listened to falls back on a look every few seconds.
+    local function Resized()
+        if Minimap and MinimapButton.lastMinimapWidth ~= Minimap:GetWidth() then
+            MinimapButton:Reposition()
+        end
+    end
+    local hooked = Minimap and type(Minimap.HookScript) == "function"
+        and pcall(Minimap.HookScript, Minimap, "OnSizeChanged", Resized)
+    if not hooked and C_Timer and C_Timer.NewTicker then
+        self.ticker = C_Timer.NewTicker(5, Resized)
     end
 end

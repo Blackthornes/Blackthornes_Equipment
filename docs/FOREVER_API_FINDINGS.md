@@ -261,7 +261,24 @@ side by side, split at 4000 and 8000, in classic's order. What is still
 unseen is gear stats past the starting levels: block value, defense, dodge,
 healing and mp5 on real items, and the resistances above.
 
-## Not yet checked: weapon skills and faction
+## Weapon skills: seen, and Forever differs from classic
+
+Known weapon skills read on Forever: the owner's hunter got "Learn Guns from
+the weapon master in Thunder Bluff" (2026-10-02). Forever also lets rogues
+train One-Handed Axes (spell 196; a player had it trained, 2026-11-21), and
+druids Polearms. Classic's class lists missed both, so `Weights:CanUse` now
+counts any weapon skill the game says this character knows as usable for
+its class, whatever the list says. Other differences fix themselves once the
+skill is trained; add them to the class lists in `Logic/Weights.lua` when
+seen, so an untrained character is sent to the trainer.
+
+The ranged slot is the exception (2026-11-24): a player's hunter was offered
+a thrown weapon in place of a bow, since the client says a hunter knows
+Thrown (spell 2567). Hunters never use thrown weapons, so bows, guns,
+crossbows, thrown and wands go by the class lists alone, whatever skill the
+game reports. Tested in `tools/test_forever_weapons.lua`.
+
+## Not yet checked: weapon skills and faction (first notes)
 
 The weapon master line (`Logic/WeaponSkills.lua`) reads which weapon skills
 the character knows from the spell each skill gives (196 One-Handed Axes,
@@ -364,3 +381,33 @@ client can close these through `PLAYER_INTERACTION_MANAGER_FRAME_HIDE`
 (its argument an `Enum.PlayerInteractionType`: MailInfo 17, Merchant 5,
 Trainer 7, Auctioneer 21) without the old close event, so that event
 undocks too. Every event is registered inside a pcall.
+
+## Item links name their colour (2026-11-24, the owner's screenshot)
+
+Worn item links come as `|cnIQ2:|Hitem:...|h[Name]|h|r`: the colour by
+name, not `|cff1eff00`. Code that takes a link's colour with
+`|c(%x%x%x%x%x%x%x%x)` finds none and shows the name white (My Gear's
+worn names did). `FinderUI.ItemText` now colours by the item's quality
+when the link has no hex colour, else keeps the named colour.
+
+## Model frames and inspect (2026-11-26, `/beq probe looks`)
+
+Model frames work. `CreateFrame("DressUpModel")` has SetUnit, TryOn,
+Undress, Dress, SetRotation and the rest; `SetUnit("player")` loads a body
+(a model file ID comes back) and `TryOn(link)` returns 0. `PlayerModel`
+loads too but has no TryOn. A `ModelScene` actor has SetModelByUnit and
+TryOn and loads the same body. The character sheet uses
+`CharacterModelScene`; `DressUpFrame` is there.
+
+Inspect answers but gave no gear: on a warlock beside the owner, outside
+an instance, CanInspect was true, NotifyInspect raised nothing,
+INSPECT_READY came with the GUID and GetInspectSpecialization read 1490,
+yet `GetInventoryItemLink("target", 1..19)` gave 0 of 19, 2 seconds after.
+The probe now also reads item IDs and icons, and reads at INSPECT_READY
+itself, in case another addon lets go of the inspect first.
+
+Second run (same day, same warlock): inspect gives gear. At INSPECT_READY
+`GetInventoryItemID` and `GetInventoryItemTexture` gave 17 of 19 but no
+links; 2 seconds later `GetInventoryItemLink` gave all 17, their stats
+read, and `C_PaperDollInfo.GetInspectItemLevel` gave 61. So read IDs at
+INSPECT_READY and wait for links (or ask the item data to load).

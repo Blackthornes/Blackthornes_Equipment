@@ -136,3 +136,30 @@ Check: `local x, y = thing and Call()` keeps only the first value, so `y` is
   always nil. Declare the locals, then `if thing then x, y = Call() end`.
 Why: The trip line never drew on the world map: y was nil and the draw
   raised inside its pcall, in all five addons (2026-11-20).
+
+## Something new a verdict reads
+Files: ^Logic/(Compare|ItemSets|Weights)\.lua$
+Lines: Items:Equipped|CurrentHit|PlayerLevel
+Check: A verdict that reads worn gear outside its own slot, or anything
+  else that can change in play, must be in what the finder's kept verdicts
+  lean on (`Entry`, `Stamp` and `Finder:VerdictKey` in Logic/Finder.lua),
+  with a count for it in tools/test_engine.lua.
+Why: Verdicts are kept across gear swaps since 2026-11-23; one that reads
+  something new and is not dropped when it changes would show a stale
+  upgrade.
+
+## Something hung under a panel
+Lines: "BOTTOMLEFT", 0, 1\)|CreateSizeGrip|\.Hang\b|Hang = function
+Check: A box hung under a window's bottom edge, as wide as it, covers a
+  size grip hung under its bottom right corner. Hang the grip beside the
+  corner (`CreateSizeGrip(frame, { beside = true })`) or leave room for it.
+Why: The step box hid the small panel's size grip (2026-11-25).
+
+## A reason to keep gear
+Files: ^UI/BagIcons\.lua$
+Lines: Sells|sell =
+Check: A reason to keep gear goes in `BagIcons:Sells`, not only where the
+  coin is drawn (`BagIcons:UpdateButton`). Butler asks `Sells` through
+  `Butler:Advise` and must give the same answer as the bags.
+Why: Butler said to sell the Off Spec's pieces while the bags kept them
+  (2026-11-26).

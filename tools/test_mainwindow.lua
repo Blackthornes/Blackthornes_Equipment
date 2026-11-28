@@ -1,6 +1,6 @@
--- The gear window: since 2026-10-22 one window with Where to get upgrades.
--- What is worn shows down the left, and the upgrades you own come first in
--- a slot's list, under IN YOUR BAGS.
+-- The Equipment window by its old names (UI:Show, UI:Hide, /beq window),
+-- its tabs and the keys the old tabs had, and UI:ReadBags, the read of the
+-- upgrades you own.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("mainwindow")
@@ -34,21 +34,30 @@ local function Owned(slot)
     return table.concat(links, ",")
 end
 
+-- The window opens on My Gear (UI/GearWindow.lua). Every tab is a page of
+-- it; a key an old tab had opens the page that took its place.
+local Gear = ns.GearWindow
 UI:Show()
-suite.check("it opens", UI.frame:IsShown())
-suite.check("one window: the gear window is the finder's", UI.frame == Finder.frame)
-suite.check("named on its plate", Finder.frame ~= nil)
-suite.check("a line for every slot down the left", #Finder.slotButtons == #Finder.SLOT_GROUPS,
-    #Finder.slotButtons)
-suite.check("its tabs hang under it", Finder.tabStrip ~= nil
-    and Finder.tabStrip.selected == "upgrades", Finder.tabStrip and Finder.tabStrip.selected)
-suite.check("the header has Training and Upgrade quest",
-    UI.trainingButton ~= nil and UI.questButton ~= nil)
-suite.check("Dungeon Loot is a tab now, not a header button", UI.lootButton == nil)
+suite.check("it opens", UI:IsShown() and Gear.frame:IsShown())
+suite.check("on My Gear", Gear.tab == "gear" and ns.MyGear:IsShown())
 local tabKeys = {}
-for _, tab in ipairs(Finder.tabStrip.tabs) do tabKeys[#tabKeys + 1] = tab.key end
-suite.check("the tabs are Upgrades, Enchants, Dungeon Quests, Dungeon Loot and Settings",
-    table.concat(tabKeys, ",") == "upgrades,enchant,dungeons,loot,settings", table.concat(tabKeys, ","))
+for _, tab in ipairs(Gear.strip.tabs) do tabKeys[#tabKeys + 1] = tab.key end
+suite.check("the tabs are My Gear, Find Upgrades, Upgrade Quest, Dungeons, Training and Settings",
+    table.concat(tabKeys, ",") == "gear,find,quest,instances,training,settings", table.concat(tabKeys, ","))
+Gear:ShowTab("upgrades")
+suite.check("the old gear list's key opens Find Upgrades", Gear.tab == "find" and ns.FindUpgrades:IsShown()
+    and not ns.MyGear:IsShown() and Gear.strip.selected == "find", Gear.tab)
+Gear:ShowTab("enchant")
+suite.check("the old Enchants tab's key opens My Gear", Gear.tab == "gear" and ns.MyGear:IsShown())
+Gear:ShowTab("dungeons")
+suite.check("the old Dungeon Quests key opens Dungeons", Gear.tab == "instances" and ns.DungeonsTab:IsShown())
+Gear:ShowTab("loot")
+suite.check("and so does Dungeon Loot's", Gear.tab == "instances" and ns.DungeonsTab:IsShown())
+Gear:ShowTab("nothing-by-this-name")
+suite.check("a key nobody knows opens My Gear", Gear.tab == "gear")
+suite.check("the old windows are gone", ns.DungeonQuestsUI == nil and ns.DungeonLootUI == nil
+    and ns.IgnoredUI == nil and ns.TrainingDrawer == nil and ns.QuestPanel == nil and ns.TrackerPanel == nil
+    and ns.WeightsUI == nil)
 
 suite.check("the bigger of two chest upgrades", Owned(5) == "item:2", Owned(5))
 suite.check("an item above your level is not offered", not Owned(5):find("item:8", 1, true))
@@ -57,79 +66,40 @@ suite.check("a new ring goes against the weaker ring", Owned(12) == "item:7", Ow
 suite.check("not the stronger one", Owned(11) == "", Owned(11))
 suite.check("three upgrades in the bags", UI.upgrades == 3, UI.upgrades)
 
--- The chest's line on the left says what is worn there.
-local chestButton
-for _, button in ipairs(Finder.slotButtons) do
-    if button.group == 5 then chestButton = button end
-end
-Finder:PaintWorn(chestButton)
-suite.check("the slot's line names what you wear", chestButton.worn:GetText():find("item:1", 1, true) ~= nil,
-    chestButton.worn:GetText())
-
--- The list for a slot: IN YOUR BAGS, the piece, then what to go and get.
-local groups = Finder:Groups({ all = {} })
-suite.check("the chest's group holds the bag upgrade", #groups[5].owned == 1
-    and groups[5].owned[1].where == "bags")
-suite.check("both rings are one group", #groups[11].owned == 1 and groups[11].owned[1].link == "item:7")
-local row = Finder.rows[1]
-Finder:FillRow(row, { heading = "IN YOUR BAGS" })
-suite.check("a heading row says so", row.headingLabel:GetText() == "IN YOUR BAGS" and row.heading == true)
-Finder:FillRow(row, { owned = groups[5].owned[1] })
-suite.check("an owned row shows the item", row.item:GetText() ~= "" and row.owned ~= false)
-suite.check("in your bags", row.where:GetText() == "Your bags", row.where:GetText())
-suite.check("with how much better", row.gain:GetText() == "+50%", row.gain:GetText())
-suite.check("and Put it on", row.putOn:IsShown())
-Finder:FillRow(row, { owned = { link = "item:2", where = "bank", result = { percent = 50 } } })
-suite.check("one in the bank says so", row.where:GetText() == "Your bank", row.where:GetText())
-suite.check("and can't be put on from there", not row.putOn:IsShown())
-Finder:FillRow(row, nil)
-suite.check("an empty row hides", not row:IsShown())
-
 -- Putting the upgrade on moves it across.
 env.worn[5] = "item:2"
 env.bags[0][1] = "item:1"
 suite.check("wearing the upgrade empties the chest", Owned(5) == "", Owned(5))
 suite.check("and drops the count", UI.upgrades == 2, UI.upgrades)
 
--- The Settings tab shows Settings in its place, and Upgrades brings it back.
-Finder:ShowTab("settings")
-suite.check("Settings shows from its tab", ns.SettingsUI.frame:IsShown() and not Finder.frame:IsShown())
-suite.check("with the Settings tab lit", ns.SettingsUI.tabStrip.selected == "settings")
+-- Settings is a page of the window, last on the bar.
+Gear:ShowTab("settings")
+suite.check("Settings shows from its tab", ns.SettingsUI:IsShown() and not ns.MyGear:IsShown())
+suite.check("as a page laid into the window, with no frame of its own",
+    ns.SettingsUI.frame:GetParent() == Gear.area and Gear.pages.settings == ns.SettingsUI)
+suite.check("with the Settings tab lit", Gear.strip.selected == "settings")
 suite.check("and counts as the window being open", UI:IsShown())
-Finder:ShowTab("upgrades")
-suite.check("Upgrades brings the window back", Finder.frame:IsShown() and not ns.SettingsUI.frame:IsShown())
-Finder:ShowTab("enchant")
-suite.check("Enchants shows the enchants", Finder:ShowingEnchants() and Finder.tabStrip.selected == "enchant")
-Finder:ShowTab("upgrades")
-suite.check("and Upgrades the gear", not Finder:ShowingEnchants())
-
--- Dungeon Quests and Dungeon Loot show in its place the same way.
-Finder:ShowTab("dungeons")
-local dq, dl = ns.DungeonQuestsUI, ns.DungeonLootUI
-suite.check("Dungeon Quests shows from its tab", dq.frame:IsShown() and not Finder.frame:IsShown())
-suite.check("with the Dungeon Quests tab lit", dq.tabStrip ~= nil and dq.tabStrip.selected == "dungeons")
-suite.check("and counts as the window being open", UI:IsShown())
-Finder:ShowTab("loot")
-suite.check("Dungeon Loot takes its place", dl.frame:IsShown() and not dq.frame:IsShown())
-suite.check("with the Dungeon Loot tab lit", dl.tabStrip ~= nil and dl.tabStrip.selected == "loot")
-Finder:ShowTab("settings")
-suite.check("Settings takes Dungeon Loot's place", ns.SettingsUI.frame:IsShown() and not dl.frame:IsShown())
-Finder:ShowTab("upgrades")
-suite.check("and Upgrades brings the gear back", Finder.frame:IsShown() and not ns.SettingsUI.frame:IsShown())
+Gear:ShowTab("gear")
+suite.check("My Gear takes its place", ns.MyGear:IsShown() and not ns.SettingsUI:IsShown())
+ns.HandleSlash("settings")
+suite.check("/beq settings opens the window on Settings", Gear.tab == "settings" and ns.SettingsUI:IsShown())
+ns.HandleSlash("settings")
+suite.check("and again closes the window", not UI:IsShown() and not ns.SettingsUI:IsShown())
 ns.HandleSlash("dungeons")
-suite.check("/beq dungeons opens the tab in the gear window's place",
-    dq.frame:IsShown() and not Finder.frame:IsShown() and dq.tabStrip.selected == "dungeons")
+suite.check("/beq dungeons opens the Dungeons tab", ns.DungeonsTab:IsShown() and Gear.strip.selected == "instances")
+ns.HandleSlash("loot")
+suite.check("and so does /beq loot", ns.DungeonsTab:IsShown() and Gear.strip.selected == "instances")
+Gear:ShowTab("training")
+suite.check("Training has a tab of its own", ns.TrainingTab:IsShown() and not ns.DungeonsTab:IsShown())
 UI:Hide()
-suite.check("closing the window closes the tab", not dq.frame:IsShown())
-Finder:ShowTab("upgrades")
+suite.check("closing the window closes the page", not ns.TrainingTab:IsShown() and not UI:IsShown())
 
 -- /beq window.
 UI:Hide()
-suite.check("closing hides it", not UI.frame:IsShown())
+suite.check("closing hides it", not UI:IsShown())
 ns.HandleSlash("window")
-suite.check("/beq window opens it", UI.frame:IsShown())
+suite.check("/beq window opens it, on My Gear", UI:IsShown() and Gear.tab == "gear")
 UI:Hide()
-suite.check("a closed window does not refresh", UI:Refresh() == 0)
 
 -- A second copy of the ring already worn goes against the other ring.
 env.worn[11], env.worn[12] = "item:5", "item:6"
@@ -156,35 +126,31 @@ suite.check("and nothing there means not", not ns.Compare:IsUnique("item:10"))
 _G.GetItemUniqueness = nil
 suite.check("no answer: a ring is not taken to be unique", not ns.Compare:IsUnique("item:5"))
 
--- Every tab is one size, so the window never jumps as the tabs are clicked.
-local function SizeOf(frame) return frame:GetWidth() .. "x" .. frame:GetHeight() end
-local tabSizes = {}
-for _, key in ipairs({ "dungeons", "loot", "settings", "enchant", "upgrades" }) do
-    Finder:ShowTab(key)
-    local frame = Finder:ShownTabWindow()
-    tabSizes[#tabSizes + 1] = frame and SizeOf(frame) or "none"
+-- Every tab shares the one Equipment window, so it never jumps as the
+-- tabs are clicked: it holds the size the tabs share, under its tab bar.
+UI:Show()
+local pageWidth, pageHeight = Gear:PageSize()
+local wantWidth = pageWidth + Gear.CHROME_WIDTH
+local wantHeight = pageHeight + Gear.CHROME_HEIGHT
+suite.check("the pages share the old window's room, or more", pageWidth >= Gear.WIDTH and pageHeight == Gear.HEIGHT,
+    pageWidth .. "x" .. pageHeight)
+local sizes, same = {}, true
+for _, key in ipairs({ "find", "quest", "instances", "training", "settings", "gear" }) do
+    Gear:ShowTab(key)
+    local size = Gear.frame:GetWidth() .. "x" .. Gear.frame:GetHeight()
+    sizes[#sizes + 1] = size
+    same = same and size == wantWidth .. "x" .. wantHeight
 end
-local want = Finder.WIDTH .. "x" .. Finder.HEIGHT
-local same = true
-for _, size in ipairs(tabSizes) do same = same and size == want end
-suite.check("every tab is the gear window's size", same, table.concat(tabSizes, ", "))
-suite.check("the dungeon lists fill the taller window",
-    ns.DungeonQuestsUI.DUNGEON_ROWS >= 10 and ns.DungeonLootUI.LIST_ROWS >= 8,
-    ns.DungeonQuestsUI.DUNGEON_ROWS .. " " .. ns.DungeonLootUI.LIST_ROWS)
-for _, frame in ipairs({ ns.SettingsUI.frame, ns.DungeonLootUI.frame }) do
-    frame.SetScale = function(self, scale) self.scaleSet = scale end
-end
-ns.db.finderScale = 80
-Finder:ScaleChanged()
-suite.check("one size grip scales every tab", ns.SettingsUI.frame.scaleSet == 0.8
-    and ns.DungeonLootUI.frame.scaleSet == 0.8, ns.SettingsUI.frame.scaleSet)
-ns.db.finderScale = nil
-Finder:ScaleChanged()
-Finder:Need("settings", Finder.WIDTH, Finder.HEIGHT + 40)
-suite.check("a tab that needs more room makes them all taller",
-    Finder.frame:GetHeight() == Finder.HEIGHT + 40 and ns.DungeonQuestsUI.frame:GetHeight() == Finder.HEIGHT + 40,
-    Finder.frame:GetHeight())
-Finder:Need("settings", nil, nil)
+suite.check("every tab shows in a window of one size", same, table.concat(sizes, ", "))
+suite.check("the window has the one size grip", Gear.sizeGrip ~= nil)
+suite.check("Settings has no grip, rim or spot of its own", ns.SettingsUI.sizeGrip == nil
+    and ns.SettingsUI.RestorePosition == nil)
+Gear:Need("test", nil, pageHeight + 40)
+suite.check("a page that needs more room makes the window taller",
+    Gear.frame:GetHeight() == wantHeight + 40, Gear.frame:GetHeight())
+Gear:Need("test", nil, nil)
+suite.check("and it goes back when the need does", Gear.frame:GetHeight() == wantHeight, Gear.frame:GetHeight())
+UI:Hide()
 
 -- A class with no weights is offered nothing.
 _G.UnitClass = function() return "DEATHKNIGHT", "DEATHKNIGHT" end

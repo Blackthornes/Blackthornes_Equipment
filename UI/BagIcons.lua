@@ -37,6 +37,7 @@ local FALLBACK_TEXTURE = [[Interface\Buttons\UI-MicroStream-Green]]
 
 local arrows = setmetatable({}, { __mode = "k" })
 local coins = setmetatable({}, { __mode = "k" })
+local swords = setmetatable({}, { __mode = "k" })
 
 -- Items in the bags or worn whose details the client had not loaded at the
 -- last look, by item ID. Only one of these arriving is worth another look:
@@ -55,6 +56,12 @@ local function WaitIfUnknown(link)
     local id = ItemID(link)
     if id and not Items:Info(link) then waiting[id] = true end
 end
+
+-- The backup set's mark: crossed swords, tinted blue (the owner said build
+-- it from the mockup, 2026-11-27). The cursor's sword if the sheet is missing.
+local SWORDS_TEXTURE = [[Interface\WorldStateFrame\CombatSwords]]
+local SWORDS_FALLBACK = [[Interface\CURSOR\Attack]]
+BagIcons.SWORDS_COLOR = { 0.43, 0.7, 1 }
 
 -- The quest reward coin's look (UI/QuestRewards.lua).
 local COIN_TEXTURE = "Interface\\MoneyFrame\\UI-GoldIcon"
@@ -202,6 +209,39 @@ function BagIcons:Arrow(button)
 
     arrows[button] = texture
     return texture
+end
+
+--- The percent under an arrow ("+14%"), the same words and look as on a
+--- loot roll (LootRolls:FitLabel): written when `result` has one, taken
+--- off when not. Bags, the bank, a vendor's wares and the loot window
+--- use it, so one mark says the same thing everywhere.
+function BagIcons:Percent(button, result, tone)
+    local rolls = ns.LootRolls
+    if not (rolls and rolls.Label and rolls.FitLabel) then return false end
+    local words = type(result) == "table" and not result.empty and tonumber(result.percent)
+        and ("%+d%%"):format(math.floor(result.percent + 0.5)) or nil
+    if not words then
+        local label = rolls:ExistingLabel(button)
+        if label then label:Hide() end
+        return false
+    end
+    local label = rolls:Label(button)
+    if not label then return false end
+    local ok, shown = pcall(rolls.FitLabel, rolls, label, button, words, tone)
+    return ok and shown == true
+end
+
+--- The arrow in blue for an upgrade only for the Off Spec
+--- (Logic/OffSpec.lua), else back to its own green.
+function BagIcons:Tint(arrow, off)
+    if not arrow then return end
+    if off then
+        pcall(arrow.SetDesaturated, arrow, true)
+        pcall(arrow.SetVertexColor, arrow, ns.Theme.Unpack("offSpec"))
+    else
+        pcall(arrow.SetDesaturated, arrow, false)
+        pcall(arrow.SetVertexColor, arrow, 1, 1, 1)
+    end
 end
 
 --- The coin already made for a button, or nil; never makes one.
@@ -389,6 +429,14 @@ end
 function BagIcons:Sells(bag, slot, link, result)
     if not self:CoinsEnabled() then return false end
     if type(result) ~= "table" or result.verdict == "upgrade" then return false end
+    -- A piece of the Off Spec's outfit (Logic/OffSpec.lua) is kept to wear.
+    -- Asked here, not only where the coin is drawn, so Butler, which asks
+    -- this rule too (Logic/Butler.lua), never says Sell for it.
+    local OffSpec = ns.OffSpec
+    if OffSpec and OffSpec:On() and OffSpec:InOutfit(link) then return false end
+    -- A piece of the backup weapon set (Logic/BackupWeapons.lua) is kept too.
+    local Backup = ns.BackupWeapons
+    if Backup and Backup:InSet(link) then return false end
     -- On a character skipped for upgrades, gear one of the others would
     -- wear is kept for them, not sold (a crafting alt making gear for a main).
     -- The slot goes too, so a soulbound copy, which can't be mailed, still sells.
@@ -411,10 +459,47 @@ function BagIcons:Sells(bag, slot, link, result)
     local price = SellPrice(link)
     return type(price) == "number" and price > 0
 end
+--- The backup set's swords already made for a button, or nil.
+function BagIcons:ExistingSwords(button)
+    return swords[button]
+end
+
+--- The backup set's swords for a button, made the first time it is asked for.
+function BagIcons:Swords(button)
+    local mark = swords[button]
+    if mark then return mark end
+    local create = Field(button, "CreateTexture")
+    if type(create) ~= "function" then return nil end
+    local ok, texture = pcall(create, button, nil, "OVERLAY", nil, 7)
+    if not ok or not texture then return nil end
+    texture:SetSize(16, 16)
+    texture:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
+    local set = pcall(texture.SetTexture, texture, SWORDS_TEXTURE)
+    if set then
+        pcall(texture.SetTexCoord, texture, 0, 0.5, 0, 0.5)
+    else
+        texture:SetTexture(SWORDS_FALLBACK)
+    end
+    pcall(texture.SetDesaturated, texture, true)
+    local c = BagIcons.SWORDS_COLOR
+    pcall(texture.SetVertexColor, texture, c[1], c[2], c[3])
+    texture:Hide()
+    swords[button] = texture
+    return texture
+end
+
+--- Is this carried link a piece of the backup set to mark? Only while
+--- "Backup Weapon Set:" is ticked.
+function BagIcons.IsBackup(link)
+    local Backup = ns.BackupWeapons
+    if not (Backup and Backup.On() and link) then return false end
+    local ok, inSet = pcall(Backup.InSet, Backup, link)
+    return ok and inSet == true
+end
 
 --- Show or hide the arrow and the coin on one button.
 function BagIcons:UpdateButton(button, frame)
-    local show, sell = false, false
+    local show, sell, percentOf, off, backup = false, false, nil, false, false
     if self:IsEnabled() or self:CoinsEnabled() then
         local bag, slot = self:Location(button, frame)
         local link = bag and Items:InBag(bag, slot)
@@ -423,21 +508,40 @@ function BagIcons:UpdateButton(button, frame)
             local ok, result = pcall(Compare.JudgeCarried, Compare, link)
             if not ok then result = nil end
             show = self:IsEnabled() and Compare.WearableUpgrade(result)
-            if not show then sell = self:Sells(bag, slot, link, result) end
+            if show then percentOf = result end
+            -- An Off Spec piece (Logic/OffSpec.lua): the blue arrow, and
+            -- never the sell coin.
+            local OffSpec = ns.OffSpec
+            local offPiece = not show and OffSpec and OffSpec:On() and OffSpec:InOutfit(link)
+            if offPiece and self:IsEnabled() then
+                local offResult = OffSpec:OnlyUpgrade(link, true, result)
+                if offResult then show, off, percentOf = true, true, offResult end
+            end
+            if not show and not offPiece then sell = self:Sells(bag, slot, link, result) end
+            backup = not show and not sell and BagIcons.IsBackup(link)
         end
     end
 
     if show then
         local arrow = self:Arrow(button)
         if arrow then arrow:Show() end
+        self:Tint(arrow, off)
+        self:Percent(button, percentOf, off and "offSpec" or nil)
     elseif arrows[button] then
         arrows[button]:Hide()
+        self:Percent(button, nil)
     end
     if sell then
         local coin = self:Coin(button)
         if coin then coin:Show() end
     elseif coins[button] then
         coins[button]:Hide()
+    end
+    if backup then
+        local mark = self:Swords(button)
+        if mark then mark:Show() end
+    elseif swords[button] then
+        swords[button]:Hide()
     end
     return show
 end

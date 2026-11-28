@@ -110,6 +110,34 @@ function Compare:ScoreOf(link, weights)
     return score, hit, hitValue
 end
 
+--- A weapon in the off hand deals half its damage, as in classic. Its
+--- other stats count in full. Used wherever a pair of one-handers meets a
+--- two-hander (here and in Logic/BackupWeapons.lua, Logic/Finder.lua).
+Compare.OFF_HAND_DAMAGE = 0.5
+local OFF_HAND_WEAPONS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true }
+
+--- How much less a weapon is worth held in the off hand: the half of its
+--- damage the game does not deal. 0 for a shield, a book or an orb.
+function Compare:OffHandCut(link, weights)
+    if type(link) ~= "string" or type(weights) ~= "table" then return 0 end
+    local info = Items:Info(link)
+    if not (info and OFF_HAND_WEAPONS[info.equipLoc]) then return 0 end
+    local raw = Items:Stats(link)
+    if not raw then return 0 end
+    local dps = Weights:Normalize(raw).dps
+    local weight = Weights.WeightOf("dps", weights, false)
+    if type(dps) ~= "number" or type(weight) ~= "number" then return 0 end
+    local factor = Weights:FactorFor(weights, info.classID, info.subclassID) or 1
+    return dps * weight * factor * (1 - Compare.OFF_HAND_DAMAGE)
+end
+
+--- A piece's score held in the off hand (Compare:ScoreOf less the cut).
+function Compare:OffHandScore(link, weights)
+    local score = self:ScoreOf(link, weights)
+    if type(score) ~= "number" then return nil end
+    return score - self:OffHandCut(link, weights)
+end
+
 --- Forget every kept score: what rating gives moves with the level.
 function Compare:ForgetScores()
     scores = setmetatable({}, { __mode = "k" })
@@ -193,6 +221,37 @@ function Compare.HitThatCounts(hit, base, cap, dualCap, past)
     return Worth(base + hit) - Worth(base)
 end
 
+-- While gear is judged for the Off Spec (Logic/OffSpec.lua), Items:Equipped
+-- answers with its outfit (or, with the Off Spec's gear on, the Main
+-- Spec's pieces), but the client's hit is that of the gear really
+-- worn. How much more hit (less, when negative) the outfit has than that
+-- gear, for these weights; 0 when the Off Spec is not being judged. Kept
+-- for the outfit, the weights and the hit the client gave.
+local outfitHit = setmetatable({}, { __mode = "k" })
+
+local function OutfitHit(self, weights, current)
+    -- The Main Spec's pieces standing in for the Off Spec's gear worn count
+    -- the same way (OffSpec:MainStandIns).
+    local as = Items.wornAs or (Items.mainStandIns and Items.mainStandIns())
+    if type(as) ~= "table" then return 0 end
+    local kept = outfitHit[as]
+    if kept and kept.weights == weights and kept.current == current then return kept.more end
+    local more, whole = 0, true
+    for slot = 1, 19 do
+        local stand = as[slot]
+        local real = Items:WornNow(slot)
+        if stand ~= nil and (stand or nil) ~= real then
+            for sign, link in pairs({ [1] = stand or nil, [-1] = real }) do
+                local score, hit = self:ScoreOf(link, weights)
+                if score then more = more + sign * (hit or 0) else whole = false end
+            end
+        end
+    end
+    -- Only once every piece could be read.
+    if whole then outfitHit[as] = { weights = weights, current = current, more = more } end
+    return more
+end
+
 --- The hit cap, worked out for these weights: a function that takes an
 --- item's hit (percent) and what that hit added to its score, and the worn
 --- hit it would replace, and gives back how much to take off its score.
@@ -202,6 +261,7 @@ function Compare:HitCapFor(weights, wornHit)
     if not kind then return nil end
     local current = self:CurrentHit(kind)
     if not current then return nil end
+    current = math.max(0, current + OutfitHit(self, weights, current))
     local cap = self.HIT_CAP[kind]
     local dualCap = kind == "melee" and DualWielding() and self.DUAL_WIELD_CAP or nil
     local base = current - (wornHit or 0)
@@ -275,13 +335,15 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
         end
     end
 
-    -- A two-hander replaces the off hand too.
+    -- A two-hander replaces the off hand too. A weapon there deals half
+    -- its damage, so it counts for that much.
     if equipLoc == "INVTYPE_2HWEAPON" then
         local offHand = Items:Equipped(17)
         if offHand then
             empty = false
             local score, hit, value = self:ScoreOf(offHand, weights)
             if not score then return nil end
+            score = score - self:OffHandCut(offHand, weights)
             weakest = weakest + score
             wornHit, wornValue = wornHit + (hit or 0), wornValue + (value or 0)
         end
@@ -320,6 +382,16 @@ local function ReplacedSlots(equipLoc, slot, shieldTank)
     return slots
 end
 Compare.ReplacedSlots = ReplacedSlots
+
+--- What is worn in those slots now, as links (an empty slot leaves none).
+function Compare.WornLinks(slots)
+    local links = {}
+    for _, slot in ipairs(slots or {}) do
+        local worn = Items:Equipped(slot)
+        if worn then links[#links + 1] = worn end
+    end
+    return links
+end
 
 --- Fold in what the worn sets' bonuses gain or lose by the swap
 --- (Logic/ItemSets.lua). Nothing changes when no set is touched.
@@ -543,8 +615,11 @@ function Compare:Judge(link, only)
     score, against, result.hitCapped = Capped(self, weights, score, hit, hitValue, against, wornHit, wornValue)
     -- A set bonus the swap would finish counts for it, one it would break
     -- counts against it.
-    score, against = WithSets(link, ReplacedSlots(info.equipLoc, slot, shieldTank), weights, score, against, result)
+    local replaced = ReplacedSlots(info.equipLoc, slot, shieldTank)
+    score, against = WithSets(link, replaced, weights, score, against, result)
     result.score, result.against, result.empty = score, against, empty
+    -- Kept for Why It's Better (Compare:Why), worked out only when shown.
+    result.weights, result.replaced = weights, Compare.WornLinks(replaced)
 
     if empty then
         result.verdict = "upgrade"
@@ -570,6 +645,8 @@ end
 
 -- Rings and trinkets come in pairs: the slot that is not the weaker one.
 local PAIRED = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
+-- The two hands a one-handed weapon can go in.
+local HANDS = { [16] = 17, [17] = 16 }
 
 local function IDOf(link)
     return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
@@ -602,7 +679,27 @@ end
 -- or trinket slot, so it is measured against that one instead.
 function Compare:JudgeCarried(link)
     local result = self:Judge(link)
-    if not (result and result.verdict == "equipped" and PAIRED[result.slot]) then return result end
+    if not (result and result.verdict == "equipped") then return result end
+    -- Not really worn: it stands in for what is worn (the Main Spec's
+    -- piece over the Off Spec's gear, or the outfit's piece), so this is
+    -- that piece, not a second copy (a Discord report on 2.1.1: the Feral
+    -- ring standing in was offered over the other ring, round and round).
+    if Items:WornNow(result.slot) ~= link then return result end
+
+    -- A second copy of the one-hander held in one hand can go in the other,
+    -- for a character holding two weapons. Judged for that hand alone;
+    -- where it does not fit there (a shield, no dual wield) the answer is
+    -- "equipped" again and stands.
+    local otherHand = HANDS[result.slot]
+    if otherHand then
+        local info = Items:Info(link)
+        if info and info.equipLoc == "INVTYPE_WEAPON" and not self:IsUnique(link) then
+            local again = self:Judge(link, otherHand)
+            if again and again.verdict ~= "equipped" then return again end
+        end
+        return result
+    end
+    if not PAIRED[result.slot] then return result end
 
     local weights = Weights:ForPlayer()
     if not weights then return result end
@@ -623,6 +720,7 @@ function Compare:JudgeCarried(link)
     local judged = {
         className = result.className, specName = result.specName, slot = other,
         score = score, against = against, empty = not worn,
+        weights = weights, replaced = { worn },
     }
     if not worn then
         judged.verdict = "upgrade"
@@ -776,6 +874,162 @@ local CLASS_NAMES = {
     PRIEST = L["Priests"], SHAMAN = L["Shamans"], MAGE = L["Mages"], WARLOCK = L["Warlocks"],
     DRUID = L["Druids"],
 }
+
+--------------------------------------------------------------------------------
+-- Why It's Better (the owner said build it, 2026-11-26)
+--------------------------------------------------------------------------------
+
+-- Plain crit and hit rating count with crit and hit, so each shows as one row.
+local WHY_SAME = { anyCrit = "crit", anyHit = "hit" }
+-- Stats counted per 1%, shown with a percent sign.
+local WHY_PER = { crit = true, hit = true, haste = true, spellCrit = true, spellHit = true,
+    dodge = true, parry = true, block = true }
+-- A stat worth less than this share of the biggest change is left out of
+-- the plain line (it still gets its bar).
+local WHY_SMALL = 0.1
+-- Losses no more than this share of the gains read "a little less".
+local WHY_LITTLE = 0.5
+-- The gain one stat must hold to be "most of the gain".
+local WHY_MOST = 0.5
+
+local whyNames
+local function WhyName(key, ranged)
+    if key == "dps" then return Weights.Label(ranged and "Ranged weapon dps" or "Melee weapon dps") end
+    if not whyNames then
+        whyNames = {}
+        for _, entry in ipairs(Weights.STAT_ORDER or {}) do whyNames[entry.key] = entry.name end
+    end
+    return Weights.Label(whyNames[key] or key)
+end
+
+local function StatsOf(link)
+    local raw = Items:Stats(link)
+    if not raw then return nil end
+    local stats = Weights:Normalize(raw)
+    Weights:AddSchools(stats, Items:SchoolDamage(link))
+    return stats
+end
+
+--- What changes when the item goes on, for the spec it was judged for:
+--- each stat that spec weighs and that goes up or down, with what the
+--- change is worth to it. Gains first, then losses, each biggest first.
+--- Read from the verdict's kept weights and the pieces it replaces, so it
+--- costs nothing until it is shown. Nil when it can't be told yet.
+-- Each change: { key, name, amount, worth, per }
+function Compare:Why(link, result)
+    if type(result) ~= "table" or type(result.weights) ~= "table" or type(link) ~= "string" then return nil end
+    local mine = StatsOf(link)
+    if not mine then return nil end
+    local info = Items:Info(link)
+    local ranged = info and RANGED[info.equipLoc] or false
+    local weights = result.weights
+    local by = {}
+    local function Add(stats, sign)
+        for name, value in pairs(stats) do
+            local weight = type(value) == "number" and Weights.WeightOf(name, weights, ranged)
+            if type(weight) == "number" and weight > 0 then
+                local key = WHY_SAME[name] or name
+                local change = by[key] or { key = key, amount = 0, worth = 0 }
+                change.amount = change.amount + sign * value
+                change.worth = change.worth + sign * value * weight
+                by[key] = change
+            end
+        end
+    end
+    Add(mine, 1)
+    -- A partner it is weighed with goes on too (Logic/BackupWeapons.lua).
+    for _, other in ipairs(result.added or {}) do
+        local stats = StatsOf(other)
+        if not stats then return nil end
+        Add(stats, 1)
+    end
+    for _, worn in ipairs(result.replaced or {}) do
+        local stats = StatsOf(worn)
+        if not stats then return nil end
+        Add(stats, -1)
+    end
+    local changes = {}
+    for key, change in pairs(by) do
+        if math.abs(change.amount) > 1e-6 and math.abs(change.worth) > 1e-6 then
+            change.name = WhyName(key, ranged)
+            change.per = WHY_PER[key] or false
+            changes[#changes + 1] = change
+        end
+    end
+    table.sort(changes, function(a, b)
+        if (a.worth > 0) ~= (b.worth > 0) then return a.worth > 0 end
+        if math.abs(a.worth) ~= math.abs(b.worth) then return math.abs(a.worth) > math.abs(b.worth) end
+        return a.key < b.key
+    end)
+    return changes
+end
+
+--- "+7", "+1%", "-0.5%": a change as its bar's number.
+function Compare.WhyAmount(change)
+    local amount = change.amount
+    local text
+    if math.abs(amount) >= 1 then
+        text = ("%+d"):format(amount >= 0 and math.floor(amount + 0.5) or -math.floor(-amount + 0.5))
+    else
+        text = ("%+.1f"):format(amount)
+    end
+    if change.per then text = text .. "%" end
+    return text
+end
+
+-- The gains and losses that count for the words, and what all of each add to.
+local function WhySides(changes)
+    local gains, losses, gainTotal, lossTotal, biggest = {}, {}, 0, 0, 0
+    for _, change in ipairs(changes or {}) do
+        biggest = math.max(biggest, math.abs(change.worth))
+        if change.worth > 0 then gainTotal = gainTotal + change.worth
+        else lossTotal = lossTotal - change.worth end
+    end
+    for _, change in ipairs(changes or {}) do
+        if math.abs(change.worth) >= biggest * WHY_SMALL then
+            local side = change.worth > 0 and gains or losses
+            side[#side + 1] = change
+        end
+    end
+    return gains, losses, gainTotal, lossTotal
+end
+
+--- The plain line: "More Strength and Crit. A little less Agility." Two
+--- gains and two losses at most. Nil when nothing changes.
+function Compare.WhyLine(changes)
+    local gains, losses, gainTotal, lossTotal = WhySides(changes)
+    local parts = {}
+    if #gains >= 2 then
+        parts[#parts + 1] = L.Format("More %s and %s.", gains[1].name, gains[2].name)
+    elseif #gains == 1 then
+        parts[#parts + 1] = L.Format("More %s.", gains[1].name)
+    end
+    local little = gainTotal > 0 and lossTotal <= gainTotal * WHY_LITTLE
+    if #losses >= 2 then
+        parts[#parts + 1] = little and L.Format("A little less %s and %s.", losses[1].name, losses[2].name)
+            or L.Format("Less %s and %s.", losses[1].name, losses[2].name)
+    elseif #losses == 1 then
+        parts[#parts + 1] = little and L.Format("A little less %s.", losses[1].name)
+            or L.Format("Less %s.", losses[1].name)
+    end
+    if #parts == 0 then return nil end
+    return table.concat(parts, " ")
+end
+
+--- What the gain is worth, said plainly: "Most of the gain is Strength.
+--- Agility takes a little back." Nil when there is nothing to say.
+function Compare.WhyWorth(changes)
+    local gains, losses, gainTotal, lossTotal = WhySides(changes)
+    local parts = {}
+    if gains[1] and gainTotal > 0 and gains[1].worth >= gainTotal * WHY_MOST then
+        parts[#parts + 1] = L.Format("Most of the gain is %s.", gains[1].name)
+    end
+    if losses[1] and gainTotal > 0 and lossTotal <= gainTotal * WHY_LITTLE then
+        parts[#parts + 1] = L.Format("%s takes a little back.", losses[1].name)
+    end
+    if #parts == 0 then return nil end
+    return table.concat(parts, " ")
+end
 
 --- The line a tooltip shows for a verdict, and the colour to show it in, or
 --- nil when there is nothing worth saying (the item is the one worn).

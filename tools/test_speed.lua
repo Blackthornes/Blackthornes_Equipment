@@ -224,6 +224,30 @@ suite.check("and then the quest is picked", not Finder:Scanning() and Quest:Curr
 local slice = ns.Perf.rows["Finder:background slice"]
 suite.check("no frame's slice ran long", slice and slice.worst <= 12, slice and slice.worst)
 
+-- A bag or quest log change looks at the quests again. Each tab's item is
+-- judged once a look, not once for every question asked about it.
+do
+    local quests, links = 0, {}
+    for _, quest in pairs(Quest:Quests()) do
+        if type(quest) == "table" and quest.link and not links[quest.link] then
+            links[quest.link] = true
+            quests = quests + 1
+        end
+    end
+    local asked = {}
+    local counting = Compare.Judge
+    Compare.Judge = function(self, link, ...)
+        if links[link] then asked[link] = (asked[link] or 0) + 1 end
+        return counting(self, link, ...)
+    end
+    Quest:Update()
+    Compare.Judge = counting
+    local most = 0
+    for _, count in pairs(asked) do most = math.max(most, count) end
+    suite.check("a look judges each quest's item once", quests > 0 and most == 1, most)
+    suite.check("and the quest stays", Quest:Current() ~= nil and Quest.state == "active", Quest.state)
+end
+
 -- Gear changing mid-scan makes the result stale; the quest looks again.
 frames = {}
 Quest.rescan = true
@@ -235,6 +259,57 @@ ns.Finder:MarkStale()
 while #frames > 0 do table.remove(frames, 1)() end
 suite.check("a scan made stale mid-way is not used", Quest:Current() == nil and not Finder:Scanning(),
     Quest:Current() and Quest:Current().itemID)
+
+-- Two scans at once (the upgrade quest's and the finder window's own, after
+-- new gear with the window open) share one frame's slice: each used to take
+-- a whole slice of its own, and every frame was twice as long.
+do
+    frames = {}
+    env.worn[5] = "item:900"
+    ns.Perf:Reset()
+    ns.Finder:MarkStale()
+    local shared, own
+    Finder:ScanInBackground(function(found) shared = found end)
+    Finder:ScanSliced(nil, 0, function(found) own = found end)
+    suite.check("both scans are under way", Finder.SlicedNow() == 2, Finder.SlicedNow())
+    local most, turns = 0, 0
+    while #frames > 0 and turns < 500 do
+        local due = frames
+        frames = {}
+        suite.check("one look a frame, however many scans run", #due == 1, #due)
+        local before = tick
+        for _, fn in ipairs(due) do fn() end
+        most = math.max(most, tick - before)
+        turns = turns + 1
+    end
+    suite.check("both scans finish", shared ~= nil and own ~= nil and Finder.SlicedNow() == 0)
+    suite.check("and find the same upgrades", shared.count == own.count and shared.count > 0, shared.count)
+    suite.check("no frame took more than one scan's share", most <= 12, most)
+    local row = ns.Perf.rows["Finder:background slice"]
+    suite.check("the slices are still timed", row and row.worst <= 12, row and row.worst)
+end
+
+-- A scan's last step, sorting each slot's picks, is spread over frames too.
+do
+    frames = {}
+    ns.Finder:MarkStale()
+    local pauses, realBuild = 0, Finder.Build
+    Finder.Build = function(self, only, ahead, pause)
+        return realBuild(self, only, ahead, pause and function() pauses = pauses + 1 return pause() end)
+    end
+    local candidates = #Finder:Candidates(Finder:Player())
+    local found
+    Finder:ScanInBackground(function(result) found = result end)
+    while #frames > 0 do table.remove(frames, 1)() end
+    Finder.Build = realBuild
+    local slots = 0
+    for _ in pairs(found.slots) do slots = slots + 1 end
+    suite.check("the scan may rest before each slot is sorted", slots > 0 and pauses >= candidates + slots,
+        pauses .. " of " .. candidates + slots)
+    local plain = Finder:Scan()
+    suite.check("and finds what a scan made in one go finds", plain.count == found.count
+        and plain.slots[5][1].itemID == found.slots[5][1].itemID, found.count)
+end
 
 _G.C_Timer.After = realAfter
 _G.debugprofilestop = nil
@@ -448,9 +523,16 @@ do
     Answer()
     suite.check("the window hears once, when all are in", looks == 1 and #requests == 0 and scans == 0,
         looks .. " " .. #requests .. " " .. scans)
+    -- The pages read the finder's last scan when it is up to date. Items
+    -- answered after it began are not in it, so it is out of date now: My
+    -- Gear showed a short list until Judge Gear As made a new scan.
+    suite.check("and the scan made before them is out of date", Finder:Fresh() == nil)
     found = Finder:Scan()
     suite.check("the scan after that waits on nothing", found.waiting == 0, found.waiting)
     suite.check("and asks for nothing", #requests == 0, #requests)
+    suite.check("that scan is up to date", Finder:Fresh() == found)
+    Finder:AnswersSettled()
+    suite.check("and a settle with no new answers keeps it so", Finder:Fresh() == found)
 
     -- With nothing showing the list, the rest is left unasked.
     for id = 2001, 2100 do unseen[id] = true end
@@ -553,6 +635,37 @@ do
     ArrowUI.state = { mode = "arrow" }
     for _ = 1, 10 do ArrowUI:Step(0.03) end
     suite.check("pointing somewhere it keeps up every step", draws == 10, draws)
+
+    -- Standing still, facing the same way: nothing on the dial can move, so
+    -- it is read about twice a second (each read made new tables).
+    local moving, facing = false, 1.25
+    local realMoving, realFacing = rawget(_G, "IsPlayerMoving"), rawget(_G, "GetPlayerFacing")
+    _G.IsPlayerMoving = function() return moving end
+    _G.GetPlayerFacing = function() return facing end
+    ArrowUI.settled, ArrowUI.restFor = false, 0
+    draws = 0
+    for _ = 1, 100 do ArrowUI:Step(0.03) end
+    suite.check("standing still it looks about twice a second", draws >= 4 and draws <= 9, draws)
+    draws = 0
+    facing = 2.5
+    ArrowUI:Step(0.03)
+    suite.check("turning shows at once", draws == 1, draws)
+    draws = 0
+    moving = true
+    for _ = 1, 10 do ArrowUI:Step(0.03) end
+    suite.check("walking keeps up every step", draws == 10, draws)
+    draws = 0
+    moving = false
+    ArrowUI.Draw = function(self) draws = draws + 1; self.drawnKey = tostring(draws) end
+    for _ = 1, 10 do ArrowUI:Step(0.03) end
+    suite.check("words still changing keep up every step", draws == 10, draws)
+    draws = 0
+    _G.IsPlayerMoving = function() error("secret") end
+    ArrowUI.Draw = function(self) draws = draws + 1 end
+    for _ = 1, 10 do ArrowUI:Step(0.03) end
+    suite.check("a client that won't say keeps up every step", draws == 10, draws)
+    _G.IsPlayerMoving, _G.GetPlayerFacing = realMoving, realFacing
+    ArrowUI.settled, ArrowUI.drawnKey = nil, nil
     ArrowUI.Draw, ArrowUI.frame, ArrowUI.state = realDraw, frame, nil
 end
 
@@ -581,6 +694,34 @@ do
         (Finder.judgeGeneration or 0) == generation + 1, Finder.judgeGeneration)
     _G.IsPlayerSpell = realSpell
     Skills.kept = nil
+end
+
+--------------------------------------------------------------------------------
+-- Money moving many times in a row draws the Find Upgrades list once
+--------------------------------------------------------------------------------
+
+do
+    local Find = ns.FindUpgrades
+    ns.GearWindow:Open("find")
+    -- What the tab does when the game says the money moved.
+    local function fire() Find:RedrawSoon() end
+    local held, realAfter = {}, _G.C_Timer.After
+    _G.C_Timer.After = function(_, fn) held[#held + 1] = fn end
+    local realDraw, draws = Find.Draw, 0
+    Find.Draw = function(...) draws = draws + 1 return realDraw(...) end
+    for _ = 1, 12 do fire() end
+    suite.check("twelve coins looted draw nothing yet", draws == 0 and #held == 1, #held)
+    while #held > 0 do table.remove(held, 1)() end
+    suite.check("and then the list is drawn once", draws == 1, draws)
+    fire()
+    while #held > 0 do table.remove(held, 1)() end
+    suite.check("money moving later draws it again", draws == 2, draws)
+    ns.GearWindow:Close()
+    fire()
+    while #held > 0 do table.remove(held, 1)() end
+    suite.check("a closed window is not drawn", draws == 2 and not Find.redrawPending, draws)
+    Find.Draw = realDraw
+    _G.C_Timer.After = realAfter
 end
 
 suite.done()

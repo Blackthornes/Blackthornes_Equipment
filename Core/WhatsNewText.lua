@@ -5,20 +5,21 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
-    { version = "1.13.0", lines = {
-        "Every window has a gold gem on its title bar. Click it to switch between the one window and separate windows.",
-        "The Weights window lists Spirit and Health every 5 sec for every class. Both start at 0.",
+    { version = "2.2.0", lines = {
+        "My Gear shows your backup weapon set in a strip under the figure or the list. It is off unless ticked.",
+        "Backup set pieces wear blue crossed swords in your bags.",
+        "Butler keeps backup pieces and does not suggest selling them.",
     } },
-    { version = "1.12.0", lines = {
-        "A one-handed weapon that beats your main hand now shows under Main hand too.",
-        "Spell power scores fairer for casters.",
-        "The Drowned City is in Dungeon Loot.",
-        "Settings pages sit in the same order in every Blackthornes addon.",
-        "Various bug fixes for Equipment.",
+    { version = "2.1.1", lines = {
+        "Off hand damage counts at half when a pair of one-handers is weighed against a two-hander.",
+        "Hunters and warriors always keep their best pair of one-handers for the backup set.",
     } },
-    { version = "1.11.0", lines = {
-        "Settings has one grid for what shows on screen, and an All Addons page.",
-        "You can scroll the Upgrade Tracker past eight hunts.",
-        "The window can dock in more places and you can resize it by hand.",
+    { version = "2.1.0", lines = {
+        "Backup Weapon Set shows the best one-hander and off hand beside a worn two-hander.",
+        "Show My Character puts your character in My Gear and lets you try an upgrade on.",
+        "A new Gear Road view shows the best gear each level opens from now to 60.",
+        "A Level Up card shows what to wear and train after each level.",
+        "One button switches to your Off Spec's gear and back.",
+        "Find Upgrades shows auction house gear and says why a piece is better.",
     } },
 }

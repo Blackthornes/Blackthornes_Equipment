@@ -28,7 +28,7 @@ end
 -- section changes this line too, and tools/check_release.py refuses a tag it
 -- does not match. Played straight from the repository there is no packager
 -- to fill in the TOC's version, so this is the one shown.
-ns.RELEASED_VERSION = "1.13.4"
+ns.RELEASED_VERSION = "2.2.1"
 
 -- The TOC carries @project-version@, which the release packager rewrites to
 -- the tag it is building, "v0.2.0" say. Running straight from the repository
@@ -60,9 +60,10 @@ ns.COLORS = {
     accent    = "ffc8a44d",
     upgrade   = "ff4fd18b",
     downgrade = "ffe5604f",
-    muted     = "ff7a8089",
+    muted     = "ff857c68",
     warn      = "ffe8c15a",
-    text      = "ffe6e8ec",
+    offspec   = "ff58a6ff",
+    text      = "ffffffff",
 }
 
 local PREFIX = "|c" .. ns.COLORS.accent .. "Equipment|r "
@@ -303,15 +304,21 @@ function Perf:Add(label, ms)
     if ms > row.worst then row.worst = ms end
 end
 
+-- The end of a timed run: note how long it took and pass on what it
+-- returned (or its error), with no table made to hold the returns. Some of
+-- what is timed is asked about every bag slot.
+local function Timed(label, started, ok, ...)
+    local finished = Perf.Clock()
+    if finished then Perf:Add(label, finished - started) end
+    if not ok then error((...), 0) end
+    return ...
+end
+
 --- Run fn, timing it under `label`. Errors are passed on unchanged.
 function Perf:Run(label, fn, ...)
     local started = self.Clock()
     if not started then return fn(...) end
-    local result = { pcall(fn, ...) }
-    local finished = self.Clock()
-    if finished then Perf:Add(label, finished - started) end
-    if not result[1] then error(result[2], 0) end
-    return unpack(result, 2)
+    return Timed(label, started, pcall(fn, ...))
 end
 
 --- Time `module[method]` from now on, under "Module:Method".
@@ -329,8 +336,8 @@ Perf.WATCH = {
     { "Finder", "Scan" }, { "UpgradeQuest", "Update" }, { "UpgradeQuest", "LookForBetter" },
     { "Tracking", "Check" }, { "BagIcons", "Refresh" }, { "BagIcons", "RefreshFrame" },
     { "UpgradeChat", "Scan" }, { "Tooltip", "OnTooltip" }, { "Compare", "BestInBags" },
-    { "UI", "Refresh" }, { "FinderUI", "Refresh" }, { "QuestPanel", "Refresh" },
-    { "TrackerPanel", "Refresh" }, { "MapPins", "Draw" }, { "SlotUpgrades", "Fill" },
+    { "UI", "Refresh" }, { "SmallPanel", "Refresh" },
+    { "MapPins", "Draw" }, { "SlotUpgrades", "Mark" },
     { "QuestRewards", "Refresh" }, { "LootRolls", "Refresh" },
     { "MoreMarks", "RefreshMerchant" }, { "MoreMarks", "RefreshLoot" },
     { "Crafting", "Known" }, { "Butler", "Advise" }, { "Compare", "IsUpgrade" },
@@ -460,6 +467,12 @@ local DEFAULTS = {
 
     -- A line in chat when an upgrade you can wear now lands in the bags.
     upgradeChat = true,
+    -- Try It On: your character in the middle of My Gear (UI/MyGear.lua).
+    -- Off unless ticked; never rename it.
+    showMyCharacter = false,
+    -- Another Player's Gear: upgrades in an inspected player's gear
+    -- (UI/InspectGear.lua). Off unless ticked; never rename it.
+    otherPlayersGear = false,
     -- Put an upgrade on by itself when it lands in the bags
     -- (Logic/Wear.lua, asked 2026-10-15). Off unless ticked.
     autoEquip = false,
@@ -521,6 +534,8 @@ local DEFAULTS = {
     -- tooltips. All on unless switched off. What is tracked is kept per
     -- character (`tracked`, `trackedDone`; Logic/Tracking.lua).
     upgradeToast = true,
+    -- The Level Up card after each level (UI/LevelUpCard.lua).
+    levelUpCard = true,
     showTracker = true,
     mapPins = true,
     slotUpgrades = true,
@@ -586,6 +601,13 @@ local function LoadSavedVariables()
         BlackthornesEquipmentCharDB = {}
     end
 
+    -- First Time Setup (UI/Welcome.lua): only a save with nothing in it
+    -- yet is a new player. Anyone who already used the addon is marked as
+    -- having seen the card, so it never shows for them. Never rename it.
+    if BlackthornesEquipmentDB.welcomeSeen == nil then
+        BlackthornesEquipmentDB.welcomeSeen = next(BlackthornesEquipmentDB) ~= nil
+    end
+
     ApplyDefaults(BlackthornesEquipmentDB, DEFAULTS)
     ApplyDefaults(BlackthornesEquipmentCharDB, CHAR_DEFAULTS)
 
@@ -597,6 +619,7 @@ ns.LoadSavedVariables = LoadSavedVariables
 
 -- Read-only: a settings page can put window positions back from here.
 ns.DEFAULTS = DEFAULTS
+ns.CHAR_DEFAULTS = CHAR_DEFAULTS
 
 local bootstrap = ns.NewModule("Bootstrap")
 
@@ -719,8 +742,8 @@ function ns.HandleSlash(input)
     if ns.UI then
         pcall(ns.UI.Refresh, ns.UI)
     end
-    if ns.WeightsUI then
-        pcall(ns.WeightsUI.Refresh, ns.WeightsUI)
+    if ns.WeightsPage then
+        pcall(ns.WeightsPage.Refresh, ns.WeightsPage)
     end
 
     if not ok then

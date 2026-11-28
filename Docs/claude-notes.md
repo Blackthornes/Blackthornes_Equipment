@@ -92,6 +92,10 @@ otherwise a table:
   dual wield ever); never for mail or plate learned later, Best Armor
   Only or a hidden untrained weapon. Butler sells soulbound green gear
   on it (2026-11-10, a player's report). Tested in `tools/test_butler.lua`.
+- `backup`: true for a piece of the backup weapon set (`Backup:InSet`,
+  the owner, 2026-11-27: Butler said Disenchant for his backup off hand).
+  Butler keeps it: never sell, auction, disenchant or mail, and `alt` is
+  never set with it. Also `sell` is false.
 - `tool`: true for gathering and profession tools (`BagIcons.IsTool`,
   `BagIcons.TOOLS`) and fishing poles; a tool is never `sell`.
   Gear that is a tool only by its tooltip counts while this class
@@ -155,6 +159,18 @@ character wants. `Alts:BestFor` never names a skipped character. Settings,
 Gear page, YOUR CHARACTERS (a picker by whole name and a tick), and `/beq
 skip [on|off|list]`. Tested in `tools/test_skipupgrades.lua`.
 
+Forget a character (a player's deleted alt kept being offered gear; the
+owner said build it 2026-11-22): `Alts:Forget(guid)` drops that one
+character's `characterGear[guid]` and `skipUpgrades[guid]`, then judges
+everything again (`Weights.Changed`). Nothing else is touched (class
+training notes stay). `Alts:CanForget` refuses the character playing and
+every character while `Alts.PlayerGUID()` can't be read. One that logs in
+again writes a new note. Settings, Gear page, YOUR CHARACTERS, "Forget
+Character:" under Skip Upgrades: the first click turns Forget to Confirm
+for `SettingsUI.FORGET_ARMED` (4) seconds, a second click on the same
+character forgets it, and chat says "Equipment forgot NAME." Greyed for
+the one playing. No slash command. Tested in `tools/test_forgetalt.lua`.
+
 
 Advise never raises, scans no bags and, past the notes above, keeps nothing new: scores, sell prices
 and tools are the per-link caches the bag icons already keep, since Butler
@@ -162,6 +178,19 @@ asks a hundred times in a burst. Keep the global, `Butler:Advise` and these
 fields stable; if one has to change, change Butler's `Logic/Sisters.lua`
 too.
 
+
+Butler's search that knows words (2026-11-26) also asks, once each time
+its All Characters list is built, inside a pcall and read only:
+
+```lua
+_G.BlackthornesEquipment.Butler:Worn()
+  -- { { key (GUID), worn = { [itemID] = count }, at } } from each
+  --   character's note (Alts, characterGear), or nil on an error
+```
+
+Butler keeps only the characters on its realm and side and counts the
+pieces as "worn". Tested in `tools/test_butler.lua`. Keep it stable; if
+it changes, change Butler's `Logic/Everyone.lua` too.
 ## What this addon calls in Tradeskills
 
 When a player changes a stat weight or picks a spec (`Weights:Changed` in
@@ -247,8 +276,16 @@ ts.LearnNext:WhereFor(recipeID)       -- { kind, name, zone, x, y, price }, or n
 ts.LearnNext:ShowTheWayFor(recipeID)  -- the Level Up tab's pin and chat line; true when set
 ```
 
-If these change in Tradeskills, change `Logic/Enchants.lua` too. Nothing
-else here calls the other addons, apart from the shared arrow table (see
+If these change in Tradeskills, change `Logic/Enchants.lua` too.
+
+Auction house upgrades (2026-11-26, see "More in Find Upgrades"):
+`Logic/AuctionGear.lua` reads, inside a pcall and read only,
+`ts.Prices:OnSale()` (`{ [itemID] = { price, count, seen, rolls } }` and
+the last scan's time) and listens with `ts.Prices:WatchScans(fn)`; Find
+Upgrades' Search the Auction House calls the existing
+`ts.Butler:SearchAuctions({ { itemID, count } })`. If these change in
+Tradeskills, change `Logic/AuctionGear.lua` and `UI/FindUpgrades.lua` too.
+Nothing else here calls the other addons, apart from the shared arrow table (see
 the quest arrow below) and the whispers of "Sending vendors and quests to
 Blackthornes", which only talk to Equipment.
 
@@ -376,6 +413,27 @@ bounded. The quest arrow reads its state every `REST_STEP` (0.5 s) while
 it has nowhere to point ("nowhere", "blind"); the glow still breathes every
 step. Tested in `tools/test_speed.lua` and `tools/test_upgradequest.lua`.
 
+One frame's share for every scan (the owner, 2026-11-21: stalls while it
+checked for upgrades). Timed in the fake game with the real data
+(`tools/testenv.lua`, every item answered): with the finder window open,
+new gear or a level started the upgrade quest's scan and the window's own
+at once, each taking a whole slice of every frame, and the frame a scan
+ended in also sorted every slot and drew the window. Now every sliced scan
+shares one `SLICE_MS` (4) a frame (`Pump` in `Logic/Finder.lua`, the scans
+in turn; `Finder.SlicedNow()` for the tests), a scan's first slice waits
+for the next frame, and a finished scan is handed to whoever asked at the
+start of the frame after, with no slice on top. `Build` rests before each
+slot is sorted and keeps each pick's percent on it (`shown`, `shownFor`;
+`Finder.Order` reads them). `Items:Info` keeps a link's kind once the
+client has the whole item and `LinkFor` an item's whole link (both read
+only, both for the session). `UpgradeQuest:JudgeQuest` judges each tab's
+item once per look (`judgedThisLook`, set by `Update`), where a look
+asked four or five times, on every bag and quest log change.
+`FinderUI:DrawSoon` draws once for a burst of `PLAYER_MONEY`. No verdict,
+pick or order changed: a dump of every scan, quest pick, slot list and
+bag verdict on the real data matched `main` byte for byte. Tested in
+`tools/test_speed.lua`.
+
 Asking for the rest (a player's report, 2026-11-13: "Still querying the
 server" went up and down and never finished, with stutters, since the
 window scanned again after every burst of answers): a scan asks about
@@ -442,7 +500,12 @@ Solo quests (a player asked, the owner agreed 2026-10-06): a quest's
 11th field in `Sources.QUESTS` says what it needs besides the player
 ("group", "dungeon", "raid", "battleground", or nothing), worked out by
 `make_sources.py` from Classic's quest type, suggested players, and
-objectives inside an instance or on an elite. "Solo quests only"
+objectives inside an instance or on an elite. A quest with no mark there
+that is on `DUNGEON_QUESTS` or `FOREVER_DUNGEON_QUESTS` needs a dungeon
+(a raid when its place is one): `Finder.QuestNeed` (2026-11-23, after the
+owner saw a dungeon quest line's reward with Solo Quests Only ticked; most
+of Forever's own dungeon quests are learned in game with no mark).
+"Solo quests only"
 (`soloQuestsOnly`, account wide, off by default; `Finder:SetSoloOnly`) is a
 tick box in the finder and a Settings row; `Finder:SourcesFor` leaves out
 quests that need others or come after one, and the upgrade quest lets such
@@ -476,6 +539,11 @@ The finder has its own "This zone only" (a player asked, 2026-10-09;
 apart from the panel's so ticking it never lets a quest go:
 `FinderUI:Groups` then reads `found.all` through `UpgradeQuest.InZone`, and
 `ZONE_CHANGED_NEW_AREA` refreshes the window.
+Dungeon and raid drops pass `UpgradeQuest.InZone` from any zone (Trent,
+2026-11-22: "dungeons should show no matter where you are if you have it
+enabled as an option"). Before, a drop counted only in its door's zone or
+inside, so a player rarely saw one. The Dungeons and Raids boxes still
+hide them. Tested in `tools/test_zonequest.lua`.
 The upgrade quest follows the window's filters too (a player's report,
 2026-11-13: the window kept to the zone and the quest did not):
 `UpgradeQuest:KeepsToZone` is true while either zone box is ticked, and
@@ -546,6 +614,15 @@ dungeon's levels, and a door its place lacks, from that row. Hall of
 Thanes' door is Ironforge and City of Dalaran's Alterac Mountains
 (`FOREVER_DUNGEONS`). Tested in `tools/test_forever_drops.py`,
 `tools/test_forever_dungeon_quests.py` and `tools/test_dungeonquests.lua`.
+
+Crafted gear is never a fact's drop (a player found 2026-11-24): 91 pieces
+made by Forever's new Blacksmithing, Leatherworking and Tailoring recipes
+(the ones sold for Merchant's Favor) had been typed in as boss loot, so
+Find Upgrades sent players to The Deadmines and other dungeons for them.
+They were taken out of `forever_facts.json`, and `--tables` now also leaves
+out any fact item a recipe in the client's tables makes (`table_crafted`:
+SpellEffect effect 24 on a SkillLineAbility spell). Run the import with
+`--tables` so the check holds. Tested in `tools/test_forever_drops.py`.
 
 Forever's own dungeons and raids (the owner asked 2026-10-14, after
 "can equipment learn drops inside a new dungeon?"): Classic's list in
@@ -658,7 +735,7 @@ and `.trackedDone` (never rename them): `Logic/Tracking.lua`,
 client in another language, Classic's map IDs in `Waypoints.ZONE_MAPS`,
 and `Waypoints:DataZone` turns the client's zone name into the data's for
 every "zone you are in" check),
-`UI/SlotUpgrades.lua` (character sheet; its Alt-click list wears the gold rim, the slot on the plate and the red close gem, 2026-10-27) and `UI/MoreMarks.lua` (vendor and
+`UI/SlotUpgrades.lua` (character sheet; Alt-click opens My Gear on the slot since rework step 7) and `UI/MoreMarks.lua` (vendor and
 loot arrows). None of it has been seen in game yet; `/beq probe` reports the
 calls they need.
 
@@ -709,6 +786,17 @@ Before a release, `tools/forever_quests.py <save>` reads only
 `Data/ForeverQuests.lua` (never by hand; no names, IDs of players or
 characters), keeping what is there and dropping what Classic already has.
 Tested in `tools/test_questlearn.lua` and `tools/test_forever_quests.py`.
+
+Quests Forever asks for first (2026-11-22, the owner at Faldir's Cove):
+Professor Phizzlethorpe offers Sunken Treasure (665) only after Land Ho!
+(663) is handed in, which Classic's data does not say, so the upgrade
+quest for the Gnomish Zapper sent a level 39 warlock to the Professor
+first. A shipped or learned record's `prev` now also sets the quest before
+a Classic quest that names none (`QuestLearn:Lay`; one Classic names is
+kept), and `tools/forever_quests.py` keeps a record whose `prev` Classic
+lacks. 665's `prev` is in the facts' `rewards` part. The same change let
+the facts' Broken Tears (1369) and Stealing Supplies (1370) chains into
+the shipped file. Tested in `tools/test_faldirscove.lua`.
 
 Learning more (the owner said build it, 2026-10-14, for Zephras Isle,
 where Classic's data has nothing): `QuestLearn:LearnLog` reads every quest
@@ -878,6 +966,18 @@ on; a line it can't match (another language) counts as not done. The
 quest log tab's `QuestLog.Place` uses the same. An item objective prefers
 a source in the quest's own zone, Forever's before Classic's. Tested in
 `tools/test_questobjectives.lua`.
+Items traded for a quest item (the owner asked 2026-11-24, Warsong Boots):
+`UpgradeQuest.TRADES[questID]` is a hand-checked list of quest items a
+person gives only for another item (Pixel gives the Warsong Saw Blades
+for a Deadly Blunderbuss, her quest 6581). The data has no list of what a
+side quest asks for, so a quest like it takes one line there. Each entry
+joins the quest's places last (`Ender`, "bring a X to Pixel ... for the
+Warsong Saw Blades"), and `UpgradeQuest:TradeStep` adds a step to get the
+item: make it when the recipe is known (`Crafts.ITEMS`, `Crafting:Knows`),
+else buy it or ask the crafter (`CRAFTERS` by skill line), with the
+auction price as its note. That step is `aside`: never the step to do now,
+never marking the steps before it done. Done once the item or the quest
+item is in hand. Tested in `tools/test_questobjectives.lua`.
 A hand-in step whose quest is ready (`QuestReady`) carries `turnIn`, and
 the panel then shows the game's yellow ? (`ActiveQuestIcon`) on that step
 and in its header instead of the ! (the owner asked 2026-10-10), read on
@@ -932,6 +1032,25 @@ draws `Ring.tga` once and the blade with its shadow at 64 headings in
 glow in `BladeGlow.tga`; the dial shows the nearest frame with
 SetTexCoord (`ArrowUI.FrameFor`), only when the frame changes. The blade
 carries its own gold, so only its glow is tinted.
+
+The slim pill (the owner picked "A. Slim Pill" 2026-11-25 from
+`Docs/mockups/arrow-redesign/index.html` in the project files, in place of
+the dial above, in all five addons): one thin dark glass pill, 26 tall at
+100% Arrow Size and 140 to 300 wide by its words (taller only when a long
+name wraps), a gold hairline edge, a round dark well at the left end, the
+red close gem inside the right end. The name on top in gilt, the distance
+under it in white; the place and note lines are gone. The chevron is flat,
+so it turns with SetRotation in 180 steps (`ArrowUI.FrameFor`, `TURNS`),
+touched only on a new step. There: a green check in the well, the edge and
+rim green, "You're there". Can't point (a boat, a Hearthstone, far away):
+a gold dot that pulses on Full only, and the second line says "Step N of
+M" (`ArrowUI.StepText`) on a trip. `make_arrow_art.py` now draws
+`Pill`/`PillEdge` (white, three slices), `Well`, `WellEdge` (white),
+`Chevron`, `ChevronGlow` (white), `Dot` (white) and `Check`; Ring, Blade
+and BladeGlow are gone, and the step box's small dial (`UI/TravelCard.lua`)
+uses the same Well, Chevron and Dot. `ArrowUI.dial` is the pill itself, so
+the step box hangs under it. No clicks, no hover card, as before. The
+build code is the same in all five arrow files apart from names.
 
 TomTom (a player asked, the owner agreed 2026-10-09, then asked for it in
 every addon with an arrow): with TomTom installed, each arrow hands its
@@ -996,6 +1115,17 @@ saved by `WindowFiltersChanged`). With every box unticked every tab shows.
 `QuestPanel:LayoutTabs` lays out only the tabs shown, and `FillTabs` lays
 the row out again only when one came or went. Tested in
 `tools/test_questtabs.lua`.
+
+The dial rests while you stand still (the owner saw memory climb while idle
+in town, 2026-11-23). Each read of the dial makes new tables, 33 a second.
+While `IsPlayerMoving()` says no, `GetPlayerFacing()` is the same as at the
+last read and that read changed nothing on the dial (`ArrowUI:Quiet`,
+`settled`, `aimFrame` for a swing still under way), it is read only every
+`REST_STEP` (0.5 s). A client that won't say keeps up every step. In
+Farmer's `UI/Arrow.lua`, Equipment's `UI/QuestArrow.lua`, Pets'
+`UI/BeastArrow.lua` and Tradeskills' `UI/WayArrow.lua`; a fix to one
+belongs in all four. Strings cost nothing here: Lua 5.1 keeps one copy of
+each, so text that comes out the same each tick makes no garbage.
 
 ## Dungeon Quests
 
@@ -1329,6 +1459,13 @@ whose tooltip adds to Mining, Skinning, Herbalism or Fishing; the owner
 asked 2026-10-10) get none. "Sell coins" in Settings (`bagSellCoins`, account wide, on unless
 unticked).
 
+A second copy of the one-hander held in one hand (2026-11-22): its link is
+the worn one's, so `Judge` said "equipped" and a white copy got the coin
+and no arrow. `Compare:JudgeCarried` now judges it for the other hand
+(`Judge(link, otherHand)`), as it does a ring or trinket, where the
+character holds two weapons and the weapon is not unique. Tested in
+`tools/test_secondweapon.lua`.
+
 ## The controller bag button (taken out)
 
 Forever's beta client drew a controller bag button (`GamepadBackpackButton`)
@@ -1654,6 +1791,15 @@ Farmer's `middle` (brings back its panels). The tooltip reuses the shared
 button's lines, no new words. Never name the bar addon that asked. Tested in
 `tools/test_sharedminimap.lua` (part 7).
 
+Left where a button drawer puts it (FILE_VERSION 5, 2026-11-27; a player's
+button went missing in a minimap button drawer, the owner said build it):
+a drawer takes a button by giving it a new parent. `SharedMinimap.TakenAway(button)`
+is true once a button's parent is no longer the minimap; then
+`SharedMinimap.Reposition` and each addon's own `UpdatePosition` leave it
+alone instead of pinning it back on the ring, where it ended up out of
+sight. Show and Hide still follow "Combine Addon Buttons:". Tested in
+`tools/test_sharedminimap.lua` (and Farmer's `tools/test_minimap.lua`).
+
 ## The settings pages (from Tradeskills)
 
 **The shared layout (the owner said build it, 2026-11-17, all five
@@ -1838,6 +1984,57 @@ over a button the game guards. With the Blizzard style it is the game's
 own minimize and maximize art when the client has it. Tooltips "Collapse
 this window" and "Expand this window"; nothing is saved. Here: the gear window and its stand-in tabs (`UI/FinderWindow.lua`, `UI/DungeonQuestsWindow.lua`, `UI/DungeonLootWindow.lua`, `UI/Settings.lua`); the upgrade quest panel keeps its own fold button.
 
+
+The round button (the owner tapped Build it on the mockup, 2026-11-22, in
+all five): the fold gem now folds a window into a round button, the
+addon's `Media/Frame/Portrait.tga` ring with its `Emblem.tga` inside
+(`FoldWindow.SIZE` 46), on the window's top right corner where the
+fold gem is (`FoldWindow.OUT` 8 past it; the owner, 2026-11-22). Opened
+from a dragged button, the window's top right corner meets it. The strip and `FoldWindow.HEIGHT` are gone.
+Folded, the window stays shown but empty: every region and child hides
+(kept hidden by the same hooks as before), it takes no clicks or wheel,
+and its name leaves `UISpecialFrames` so Escape leaves it alone. A click
+on the button opens it (`Unfold`), at the same size; dragged, the window
+opens where the button is and hears its own `OnDragStop`, so it keeps that
+spot. The button stays on screen, and a newer one steps down off an older
+one it would cover (`FoldWindow.Unstack`, across all five through
+`_G.BlackthornesFoldHub`). Saved account wide as `foldedWindows[key] =
+true` and the button's spot as `windowSpots["fold:" .. key]` (screen
+pixels, like `KeepSpot`; never rename either), through
+`SharedWindow.ReadSave`/`WriteSave` (FILE_VERSION 16). Keys are the
+addon's folder name, ":" and the `key` given (else the frame's name); the
+one window's is `BlackthornesOneWindow` (shared). After a /reload a window
+up at login folds again with its button where it was left (the first show
+since login only); one not up comes back as a button `RESTORE_AFTER` (2)
+seconds after login when an opener was given with `FoldWindow:Opener(key,
+{ open })` at load time, else it opens full next time. Opened by a command
+while that button waits, it opens full and the button goes. Closing a
+folded window (a `Hide` call) opens it full next time. Panels that stay up
+(HouseKit `CreatePanelGems`) pass `round = { frame, key, title, pill,
+line, onToggle }` and fold the same way (`FoldWindow:Join`). Tooltip: the
+window's name in gold (the plate's words or `title`), its own `line`,
+"Click to open it again." and grey "Drag to move it."; `pill` is the small
+number under it, `FoldWindow:Refresh(frame)` updates both. The one window
+uses `MinimapBadge.tga` and "Opens to %s." (the addon picked last); only
+the copy that draws it brings its button back. While it folds,
+`state.folding` is true and `SharedWindow.Close` does nothing: hiding the
+one window's area made each addon's page ask for a close, so the one
+window shut and never came back from its button (2026-11-22). A window
+closed anyway as it folds opens full instead. Tested in
+`tools/test_foldwindow.lua` (the same in all five).
+
+Folded, the window hears no mouse at all (a player, 2026-11-25: the
+game's ping said "Can't ping this." over the whole empty one window).
+`Deafen` turns off `EnableMouse`, `SetMouseClickEnabled`,
+`SetMouseMotionEnabled` and the wheel, and sets `SetHitRectInsets` so no
+part of the frame hears the mouse; `Hear` puts each back as it was when it
+opens. SharedWindow went to FILE_VERSION 17 so a fixed copy draws the one
+window. Tested in `tools/test_foldwindow.lua` (`Catches`).
+
+Here, the gear window (`Finder`), Settings, Dungeon Loot, Dungeon Quests
+(each with an opener), the quest panel (`Quest`) and Upgrade Hunts
+(`round` key `Hunts`).
+
 ## The Blizzard window style
 
 The owner asked (2026-10-10) for a choice of the game's own look beside
@@ -1873,6 +2070,14 @@ adds "Saved for Claude, /reload to write it." It wraps `/bts probe`
 has no probe). None has a Settings button (the owner, 2026-10-23: checks and debug are typed only, so players never see them; `RegisterHiddenCommand` keeps them out of help, Tradeskills' short help leaves them out). Never rename `lastProbe`; a new
 check that players run for a report goes through `ns.KeepCheck` too, and a
 fix to it belongs in all four.
+
+`/beq probe looks` (2026-11-26, before Try It On and Another Player's
+Gear are built): makes a hidden DressUpModel, PlayerModel and ModelScene
+actor once, dresses them with a worn item, asks to inspect the target,
+waits `Probe.LOOKS_WAIT` (2) seconds and saves the report as `probe looks`.
+"model file" with a number means a body loaded; "links after" counts the
+target's gear links. Target a player of your class first. Tested in
+`tools/test_probe.lua`.
 
 When the owner says "read the probe": he has run the check and typed
 `/reload` (or logged out). Read the addon's account save, read only, from
@@ -2090,6 +2295,17 @@ alone (no shield). No new words. Tested in `tools/test_tanktwohand.lua`.
 Moved here word for word from CLAUDE.md (2026-11-16), which keeps a short
 form of each. These are the same in every addon's notes; keep them the same.
 
+### No red gems on a rim's ends
+
+The owner (2026-11-22, on the Farmer unlock placard mockup): "Get rid of
+the red circles on the left and right of the windows. Never use them again
+in any addon." The gold plaque (`UI/Plaque.lua`, the same file in Farmer,
+Pets, Equipment and Tradeskills) lost its two end gems that day; its
+`button.gems` stays as an empty list. The red close gem (the X) and the
+house frame's corner gems are not end gems and stay. Tested in
+`tools/test_housekit.lua`. This rule is in every addon's notes; keep them
+the same.
+
 ### One key per character
 
 The owner asked (2026-10-11) that a character can never be mistaken for
@@ -2279,6 +2495,29 @@ Chat says "Every window is back in its first spot." Tested in
 `tools/test_sharedwindow.lua` and each addon's settings test
 (Tradeskills: `tools/test_resetwindows.lua`).
 
+### Plain prose everywhere (the owner, 2026-11-21)
+
+The owner shared these six rules for writing and asked that they be kept
+from now on, in every addon's notes. They cover every piece of prose:
+player words, notes, commits, PR text, release notes, Discord drafts and
+replies to him.
+
+1. Say plainly what you mean, without stock metaphors, similes or other
+   figures of speech.
+2. Use a short word wherever a short one will do.
+3. Cut every word you can, but keep the context the reader needs.
+4. Use the active voice wherever you can: say who did what.
+5. Use an everyday English word, or the reader's own term, instead of a
+   foreign phrase, a scientific word, jargon, or a word or abbreviation
+   you made up during the work.
+6. These are defaults, not hard limits. Break any of them sooner than say
+   anything outright barbarous.
+
+Review every prose output against these rules before delivering. They sit
+beside "Writing for players" (sixth grade, warm, no em-dashes), which still
+holds for every word a player reads.
+
+
 ## Shelves, dock places and the All Addons page (2026-11-16)
 
 The owner said "build them all" for the UI cleanup ideas (2026-11-16). What
@@ -2402,7 +2641,7 @@ shows two panes and splits ("Split Into Own Windows"); on an own window it
 shows one pane with a rail line and joins ("Join Into One Window"). Floating
 arrows, bars, trackers, the Zone Board and similar pieces get none.
 
-- `UI/SharedWindow.lua` (FILE_VERSION 14, the same in all five):
+- `UI/SharedWindow.lua` (FILE_VERSION 17 since the fold stopped catching the mouse, the same in all five):
   `SharedWindow.AddSwap(frame, key)` puts the gem on a dressed window's
   trim (so it hides with the trim inside the one window); `key` nil is the
   one window. `SharedWindow.Swap(key, join)` is its click. Split: the
@@ -2427,3 +2666,1131 @@ arrows, bars, trackers, the Zone Board and similar pieces get none.
 ## An empty realm name (Forever 1.60.1)
 
 Forever 1.60.1 (a hotfix, announced 2026-11-20) makes GetRealmName, GetRealmID and the C_BattleNet realm fields hand back "" or 0, and scrambles the realm, server and spawn parts of Creature, Vehicle, Pet and GameObject GUIDs (player GUIDs are not named). Every reader of a mob, vendor or trainer ID from a GUID takes any text in parts 2 to 5 (`[^%-]+`), never `%d+`; a new one must too. The gear note and the class training note are rewritten at each login, so a blank realm would have wiped the saved one: `Alts.Realm()` and `ClassTraining`'s `CT.Player()` fall back on this character's saved note. `Logic/ClassTraining.lua` is the same in Butler. Tested in `tools/test_alts.lua` and `tools/test_classtraining.lua`.
+
+Old records (a player's report, 2026-11-22): a player's save held notes from the beta realm ("Classic Beta PvE", copied over with the save) and an older note of the character playing under another key. Once the realm read empty, and the playing note had kept no realm, every note passed the realm test, and the old note of the one playing was judged as an alt ("Upgrade for Agnes at level 12" while playing her at 21). Now `Alts.Realm()` falls back on the newest note of an alt sharing the key's server part (`Player-<server>-`), never a beta realm's; `Alts.SameRealm(note, realm)` is the one realm test and, when either side is unknown, still leaves out a beta realm's note; and `Alts:IsPlaying(key)` is the one test for "the one playing": the GUID, or a note with the same name, class, side and realm (unless Tradeskills knows both by whole names that differ). `BestFor` and `BetterElsewhere` skip it. Nothing is deleted: the Settings picker shows a note's realm when it is not this one ("Blaina (Classic Beta PvE)"), and Forget clears old notes (it still refuses only the GUID playing). Tested in `tools/test_alts.lua`.
+
+## The tooltip block (shared item tooltip lines)
+
+The owner said build it (2026-11-21, from the UI pass mockup), in Farmer, Tradeskills, Equipment and Butler. Every Blackthornes line on an item tooltip goes on in one block: a blank row with a thin gold line of our own on it (a texture, hidden when the tooltip clears), then each line as a yellow name ending ":" on the left and a white answer on the right, no blank rows between addons, "Hold Shift for more." last and once. `UI/TooltipBlock.lua` is the same file in the four (FILE_VERSION 2; a fix belongs in all four). `_G.BlackthornesTooltipBlock` holds the parts and the one hook (the item post call, else OnTooltipSetItem on GameTooltip, ItemRefTooltip and the shopping tooltips); the newest copy's writer wins. Each addon works out its own lines and hands them over with `TooltipBlock:Provide(part, section, order, fn)`, `fn(tooltip, data)` returning lines and whether one was held for Shift; it no longer writes item lines itself.
+
+Order: price (Tradeskills `Tradeskills:price` 1, Butler vendor prices `Butler:price` 2), source (Farmer `Farmer:source` 1 "Farm At:", Equipment `Equipment:source` 2 "Drops From:"), advice (Equipment `Equipment:advice` 1 "For <spec>:", "For <alt>:", "Best Enchant:", "Weapon Master:", the suffix name or "Random Roll:", "Crafting:"; Butler `Butler:advice` 2 "Butler Says:"), holders (Butler `Butler:holders` 1 "You Have:", "Your Characters:"). Tradeskills maps its line names to the block's at write time (`ItemTooltip.BLOCK_LABELS`), so other windows keep "Demand" and the like; the stack count is read from the tooltip owner's bag slot. Pets' taming lines, Farmer's kill lines and Tradeskills' enchant spell lines are not item tooltips and are left alone. Tested in each addon's `tools/test_tooltipblock.lua`.
+
+Shift lines open at the bottom (the owner said build it, 2026-11-26, Tradeskills idea 8, a player asked). A line that shows only because Shift is held carries `shift = true`; the board writes every other line first, then a second blank row with its own thin gold line (`shared.shiftRules`, hidden on clear and at each write), then the Shift lines, each group in the block's order. Holding Shift adds to the bottom and nothing above moves. Each line keeps its Off, Shift or Always choice; a line on Always never gets `shift`. Detail lines that show only while Shift is held whatever the choice (Tradeskills' crate extras, Average Paid, Used In recipes) are always `shift`. The hook on OnTooltipCleared calls the newest copy's `Forget` (`shared.handlers.Forget`). No setting of its own: the hint shows only while a line is on Shift, so setting every line to Off or Always on the Tooltips page takes it away.
+## The window key (2026-11-21)
+
+The owner said build it (UI pass, keys and Options line): every addon has
+one entry on the game's Key Bindings page, "Open or close the window", under
+its own header. It is the first binding in `Bindings.xml`
+(`<ADDON>_TOGGLE`, the header moved onto it) and runs `UI:Toggle()`, the
+same call as the slash command on its own, so with the one window on it
+opens or closes this addon's tab. No key is set for the player. The words
+are Tradeskills' (`BLACKTHORNESTS_TOGGLE`), the same in six languages.
+Tested in `tools/test_windowkey.lua`.
+## Warm glass (2026-11-21)
+
+The owner said build it from the UI pass mockup (ui-pass-1-warm-glass): the
+house palette moved from blue-black to warm brown-black in every addon's
+`UI/Theme.lua`, the same values in all five. `panel` #1A1611, `glass`
+#17130E, `glassAlt` and `well` #0F0C08, `glassHover` #201A12, `border`
+#4A3C24 (row lines at 0.6), `borderLit` #6B5A3A, `window`, `header` and
+the old `row` keys warmed to match; `glassActive` #241F14 is unchanged.
+Plain text (`text`) is white, `muted` #9B927C and `dim` #7A715E, and
+`ns.COLORS.muted` and `text` follow. A new key, `heading` (#FFD100, the
+game's yellow), colours column headings; the heading that sorts the list
+is `text` (white) with its arrow. Gold rim, buttons and gems are untouched,
+and so are the Blizzard window style (`UI/BlizzardLook.lua`) and the shared
+files' fallback palettes. New lists use these keys, never numbers.
+## Item rows answer the game's clicks
+
+The owner said build it (2026-11-21, from the UI pass mockup 5): every item
+row in all five addons answers the clicks the game's bags do.
+`Widgets.ItemClick(itemID, link)` in `UI/Widgets.lua` (the same helper as
+the sisters): Shift-click (`IsModifiedClick("CHATLINK")`) puts the link in
+the chat box only while one is open (`Widgets.ChatBoxOpen`); Ctrl-click
+(`DRESSUP`) tries gear on, by `item:ID` while it loads. The game's
+`HandleModifiedItemClick` does the work where it is there, else
+`ChatEdit_InsertLink` / `DressUpItemLink`, in pcall. `Widgets.ItemTryOn`
+is Ctrl alone, for rows that already linked with Shift (the Finder's owned
+and upgrade rows, the hunts panel, the ignored list); `ItemClick` is used
+where rows had neither (the Finder's slot buttons for the worn piece,
+dungeon loot rows, the upgrade quest's offer, its other picks and the slot
+upgrades list). Quest rows still link the quest. Tested in
+`tools/test_itemclicks.lua`.
+
+## The speed engine (rework step 1, 2026-11-23)
+
+The owner approved a full rework of this addon (2026-11-22) in seven
+steps, engine first. This is the engine. Nothing a player sees changed;
+the old windows read it through the same finder calls as before.
+
+- **The frame worker** (`Core/Worker.lua`, `ns.Worker:Run(build, finish,
+  calm)`): `build(pause)` runs a few milliseconds a frame
+  (`Worker.SLICE_MS`, 4) and rests at `pause()` once the frame's share is
+  used. Every job shares the one share. A `calm` job rests while the
+  character fights and goes on at PLAYER_REGEN_ENABLED. It is the
+  finder's old slicing moved out. Only the gear list's login job is calm.
+  The finder's scans still run in a fight: the upgrade quest's panel says
+  "Looking for your next upgrade..." and looks again every few seconds
+  until its scan is in, and that must not last a whole fight. Making
+  scans calm belongs with the new panel (step 4). `/beq perf` still
+  times the worker as "Finder:background slice".
+- **The gear list** (`Logic/GearList.lua`): each item is sorted once a
+  session as never for this character (`false`: the data's class or race
+  limit, armor the class can't wear, not gear), `"skill"` (a weapon or
+  off-hand piece with no skill for it; sorted again on
+  `Finder:ForgetVerdicts`) or its slot kind (`"INVTYPE_HEAD"`). Only the
+  data and the client's instant item table are read (`Items:Kind`), so
+  nothing is asked of the server. At login `GearList:Make` sorts every
+  row on the worker; a row met earlier or learned in play is sorted when a
+  scan reaches it. `GearList:ForSlot(slot)` lists the usable gear for a
+  slot, for the new screens. Level, sources, quests done and a tooltip's
+  "Classes:" line stay the finder's to check, so the list never hides
+  gear the finder would show. Not saved.
+- **Verdicts kept by slot** (`Logic/Finder.lua`): a kept verdict records
+  the slots it leans on (its own; both hands for anything held; both
+  rings; both trinkets) and whether it leans on hit or on a set.
+  `Finder:LookAtWorn` compares the worn gear with the last look, slot by
+  slot, read from the gear and not from an event. A changed slot bumps
+  `slotLooks[slot]` and sets `toLook[slot]` (`Finder:NeedsLook(slot)`,
+  cleared when a whole scan finishes). A piece with hit taken off or put
+  on, or any change to a hand, bumps `hitLooks`; a set piece bumps
+  `setLooks`. `Finder:Kept` drops a verdict whose stamp (the sum of what
+  it leans on) moved. So a helm swap judges the heads again and nothing
+  else. Level, weights, talents, weapon skills, the skip setting and
+  dual wield (`Finder:VerdictKey`) still start every verdict afresh.
+  `Finder:JudgeKey` is unchanged: it still says when a scan is out of
+  date.
+- **Sources only for upgrades**: `Finder:Build` passes by an item whose
+  kept verdict is no upgrade without working out where it comes from
+  (`Finder:Candidate` does that for the rest). `found.checked` may count
+  such an item whose sources have since closed; nothing reads it.
+- **Clocks**: the minimap button hooks the minimap's OnSizeChanged in
+  place of a look every 5 seconds (the ticker stays as the fallback when
+  the hook fails). Two tickers were left on purpose: the upgrade quest's
+  landing watch runs only during a flight that crossed a zone and covers
+  a client that sends no PLAYER_CONTROL_GAINED (a player was sent to the
+  wrong zone, 2026-10-09), and the dungeon door note every 2 seconds is
+  what learns a door's spot on Forever (a zone event is too far from the
+  door, and the loading screen noted nothing, 2026-10-23). Both are a
+  read or two, not a scan. Replacing them needs an event seen in game
+  first (`/beq probe`).
+- **Not done yet**: a level still judges everything again (in slices);
+  the plan's "only the gear that level opens" waits for a later step.
+  Tooltips and bag arrows still judge through `Compare:JudgeCarried`.
+- Tested in `tools/test_engine.lua`, which counts items sorted, items
+  judged, sources worked out and timers made for a set of events. A
+  change that brings the old cost back fails there.
+
+## The Equipment window and My Gear (rework step 2, 2026-11-23)
+
+Step 2 of the rework: the new window, its tab bar and the My Gear tab.
+The mockup the owner approved is the plan's `my-gear.html`.
+
+- **The window** (`UI/GearWindow.lua`, `ns.GearWindow`, the frame
+  "BlackthornesEquipmentWindow"): one frame with a tab bar along its top
+  and a page area under it. `Gear.TABS` is gear (My Gear), upgrades,
+  enchant, dungeons, loot and settings (on the right, through the tab
+  strip's new `spread` choice in `UI/Widgets.lua`). A tab is either a new
+  page (`Gear:AddPage(key, module)`: the module has `Build(area)`, `Show`,
+  `Hide`, and may have `Refresh`) or an old window. The old windows are
+  laid into the page area the way they were laid into the one window
+  (`FinderUI.oneArea`, `LayIn`), so every old tab works as before until
+  its step replaces it. The old keys keep their names; steps 3 to 6 swap
+  each for a page.
+- **Who opens what**: `ns.UI:Show/Hide/IsShown` (`UI/MainWindow.lua`),
+  `FinderUI:ShowTab`, `FinderUI:Route` and the minimap button all go
+  through `Gear:Open(key)` and `Gear:Close()`. `Gear:Open()` with no key
+  opens My Gear. `Gear.driving` is set while the window itself asks the
+  old finder for a tab, so the two never call each other in a ring.
+- **The one window**: Equipment's host is now `ns.GearWindow.host`
+  (`enter`, `leave`, `tab`, `show`, `hide`), joined in `UI/Minimap.lua`.
+  Inside the one window the frame is laid bare over the area and keeps
+  its tab bar. `UI/SharedWindow.lua` did not change.
+- **Saved keys**: the window reuses `finderPoint`, `finderRelativePoint`,
+  `finderX`, `finderY`, `finderScale` and `finderMoved`, so it opens
+  where the old window stood. New: `myGearView` ("figure" or "list") and
+  the fold key "Gear" in `foldedWindows`. Nothing was renamed or removed.
+- **My Gear** (`UI/MyGear.lua`, `ns.MyGear`): `MyGear:Read(found)` turns
+  one whole scan into what the page shows: per slot the worn piece, the
+  bag pieces that beat it, the best enchant (`Enchants:Line`) and up to
+  three pieces to go and get (those to wear now before those for later:
+  `MyGear.Later` is a level, a reputation or a far crafter), then the
+  three cards (ready in the bags, next to go and get, at the trainer).
+  Every draw reads that state. A click on a slot, a sort or a view change
+  judges nothing. The bag pieces are judged once for each scan
+  (`bagsFor`), so opening the page again judges nothing either.
+- **When it looks**: `MyGear:Refresh` takes `Finder:Fresh()`, else asks
+  `Finder:ScanInBackground` and draws when it is in. If the scan went out
+  of date while it ran (gear changed, or the item answers settled), it
+  looks once more; each scan clears the mark, so that stops. Events go
+  through `RefreshSoon` (once per half second), and nothing runs while
+  the page is hidden or the window is folded.
+- **Buttons**: Put Them On hands every ready bag piece to
+  `Wear:PutOnAll(links)` (new, `Logic/Wear.lua`): pieces the player asked
+  for go on whatever "Put on upgrades" says, one at a time, after the
+  fight when in one. Show Me How follows the next piece as the upgrade
+  quest. See All opens the Upgrades tab on the slot.
+- The "next to go and get" card takes the piece the finder shows first
+  among those wearable now; an empty slot's piece comes first.
+- Tested in `tools/test_mygear.lua`, `tools/test_mainwindow.lua`,
+  `tools/test_onewindow.lua` and `tools/test_swapwindows.lua`. Not yet
+  seen in game.
+- Follows Find Upgrades' filters (a player's report on 1.18.0, 2026-11-24):
+  `MyGear.Picks` keeps only picks with a source that
+  `FinderUI:SourceFilter` lets through (From boxes, Only What I Can Get
+  Now, This Zone Only), with only those sources, so the figure, the list,
+  the cards and the sheet's arrows (`GreenSlots`) show what that list
+  shows. Bag pieces still show. Tested in `tools/test_mygear.lua` (9).
+- One more scan once every item answer is in (same report: My Gear showed
+  4 upgrades, then 14 after Judge Gear As changed). While a page asks for
+  more (`Finder:KeepsAsking`), the batches come in with no scan between;
+  when the last settles, `Finder:AnswersSettled` marks the scan stale if
+  any answer came after it began (`latestAnswers`), so the page looks
+  again. The scan after that asks for nothing, so it stops. Tested in
+  `tools/test_speed.lua`.
+
+
+### Try It On (2026-11-26)
+
+The owner said build it (improvement 7, from the mockup). "Show My
+Character:" on the Gear page (`showMyCharacter`, off unless ticked; never
+rename it) puts a `DressUpModel` of the player in the middle of My Gear in
+place of the big ring (`MyGear:BuildModel`, `PlaceMiddle`). Under it Now
+and With Upgrade, and "Drag to turn" (OnUpdate only while the mouse is
+held). The rating moves to a small ring under the level, and the colour
+key moves to the top row in place of "Click a slot". With Upgrade puts on
+`MyGear:TryLink()`: the side row last clicked (a click still follows or
+puts on as before), else the slot's bag piece, else its best pick.
+`DressModel` dresses only when the scan or the link changed, never while
+hidden or in List. `/beq probe looks` found the model works on Forever.
+Tested in `tools/test_mygear.lua` (10).
+
+Bigger (the owner, 2026-11-26, the figure and "Fair" ring were too small):
+with the character on, the name, level and rating (large word in an
+11-pixel ring) sit at the top, the figure takes 262 high and reaches 24
+past the middle on each side under the slot buttons (`MODEL_REACH`,
+frame level of the figure), and Main Spec and Off Spec sit side by side
+on a row under the foot slots. Unticked, everything goes back.
+Still too small (the owner, same day, "it used to be very clear"): the
+ring is back to a big one, 34 across the radius with the rating word
+inside in the title font and the upgrade count under it, at the top of
+the middle. The name and level sit under the ring, over the empty top of
+the figure (`MODEL_TOP` 96, 234 high).
+
+### Another Player's Gear (2026-11-26)
+
+The owner said build it (improvement 8, from the mockup). `UI/InspectGear.lua`:
+inspect a player of your class and a house window beside `InspectFrame`
+(hooked on `ADDON_LOADED` Blizzard_InspectUI) lists what they wear that
+`Compare:Judge` calls an upgrade for you and that you can get (the
+finder's scan pick, else `Finder:SourcesFor`; none means left out, so
+other faction quest gear goes), biggest gain first, with the source line
+and Track (`FinderUI:Follow`). Green arrows (`BagIcons:Arrow`) on those
+`Inspect*Slot` buttons. The foot puts their rating
+(`InspectGear.TheirRating`, your weights, each slot against the best you
+know of) beside yours. Forever sends item IDs at INSPECT_READY and links
+about a second later, so `Look` reads again up to `TRIES` (6) times,
+`WAIT` (1) second apart, while an ID has no link. Nothing about the other
+player is saved; all goes when the inspect window shuts. "Other Players'
+Gear:" on the Gear page (`otherPlayersGear`, off unless ticked; never
+rename it). Tested in `tools/test_inspectgear.lua`.
+## Find Upgrades (rework step 3, 2026-11-23)
+
+Step 3 of the rework: the Find Upgrades tab and its side sheet. The mockup
+the owner approved is the plan's `find-upgrades.html`.
+
+- **The tab** (`UI/FindUpgrades.lua`, `ns.FindUpgrades`, the page key
+  "find"): every slot's upgrades in one list, the biggest gain first. The
+  filters stay down the left (FROM, SLOT, NARROW IT DOWN), Judge Gear As
+  and Find run along the top, and the sheet on the right shows the row
+  picked. It took the tab bar's place of the old Upgrades tab.
+- **The old gear list** (`UI/FinderWindow.lua`) has no tab any more. Its
+  window still holds the Enchants tab, so the code stays until step 6, and
+  the key "upgrades" still shows the old list when code asks
+  (`Gear:ShowTab("upgrades")`, `FinderUI:Show()`): the old suites test the
+  filters through it. Nothing a player clicks opens it. What used to open
+  it (the upgrade banner, the quest panel's Change, the slot pop-up's All
+  Upgrades, `/beq find`, an old folded "Finder" button) calls
+  `FinderUI.OpenFind()`. My Gear's See All calls `Find:SetSlot`.
+- **One set of filters.** The page sets the old list's saved choices
+  through the old list's own calls (`FinderUI:SetSource`, `SetZoneOnly`,
+  `SetGetNowOnly`, `Finder:SetSoloOnly`, `SetQuestLevelsAbove`,
+  `finderAhead`), so `FinderUI:SourceFilter`, the upgrade quest and the
+  character sheet still agree with it. "Only What I Can Get Now" is not
+  on the mockup; it stays, under NARROW IT DOWN, since the upgrade quest
+  reads it. New saved key: `findSlot` (a slot group's first slot, nil for
+  All Slots). Nothing was renamed or removed.
+- **How it reads**: `Find:Read(found)` lays a scan out as one line an
+  upgrade (ignored ones left out; a one-hander under both hands keeps a
+  line for each). `Find:Filtered` applies the filters and counts each
+  kind of source (the count ignores the source boxes, the slot and Find,
+  so an unticked source still shows what it holds). `Find:Sorted` sorts.
+  `Find:Narrow` runs those and draws; every tick box, slot, heading and
+  letter typed calls it. None of them judges gear or starts a scan.
+- **When it looks**: for now it takes `Finder:Fresh()`, else
+  `Finder:ScanInBackground`, as My Gear does. Planning ahead needs a scan
+  of its own (`Finder:ScanSliced`), kept as `aheadFound` until
+  `Find:AheadKey` moves (the plan, `Finder:JudgeKey()` or
+  `Finder.changes`). It never calls `Finder:Scan`: the old list scanned
+  in one go on every click, which was the hitch. Events go through
+  `RefreshSoon`; nothing runs while the page is hidden or folded.
+- **Rows** are pooled (22) and only those in view are filled
+  (`Find:Draw`); a row grows to wrap its words. The wheel moves three
+  lines and stops at the last row. The upgrade quest says it changed
+  often, so `Find:OnUpgradeQuestChanged` moves only when the quests
+  followed or the ignored count did.
+- **The sheet** (`Find:PaintSheet`): the item, its slot and kind, its
+  gain, what you wear there, what it waits on, then WHERE TO GET IT:
+  every place (`Find.Places`, the ones in your zone first, whatever the
+  tick boxes say), as many as fit above the buttons, then "and N more".
+  Buttons (`Find:Actions`): Make It My Quest (the old Follow; greyed with
+  "Not a quest yet: ..." when it can't be), Track or Stop Tracking, Show
+  on Map, Queue It, Ignore. They share one width, the longest label's.
+- **Ignore for any item**: `UpgradeQuest:Ignore(itemID)` (new) adds to
+  the same `upgradeQuestSkipped` list the quest panel's Ignore fills, and
+  a tab whose quest it was picks another. Settings' Ignored list brings
+  it back.
+- A row's click picks it for the sheet (it used to follow it). Shift,
+  Ctrl and Alt clicks and the right-click menu are as before.
+- `Tracking:Changed`, `UpgradeQuest:Changed` and
+  `Finder:QuestFilterChanged` now tell `FindUpgrades` (and the first two
+  `MyGear`, whose handlers were never called).
+- Tested in `tools/test_findupgrades.lua` (it counts judging, sources and
+  scans for clicks, filters, typing, sorting and opening again). Not yet
+  seen in game.
+
+## Upgrade Quest tab and the small panel (rework step 4, 2026-11-23)
+
+Step 4 of the rework. The mockups the owner approved are the plan's
+`upgrade-quest.html` and `mini-panel.html`.
+
+- **The tab** (`UI/UpgradeQuestTab.lua`, `ns.QuestTab`, the page key
+  "quest", third on the tab bar). Four views as chips: Quest, Tracking,
+  Done and Ignored (`Tab.view`, kept for the session). Quest shows each
+  source's own pick down the left (a click runs `UpgradeQuest:SelectTab`)
+  and the one being worked on at the right: gain, what it asks, steps,
+  Also Good with Switch. The boxes along the top write the same saved
+  choices Settings and the old panel wrote. `QuestTab:Open(view)` opens the
+  window on a view; `/beq quest ignored` and Settings' Ignored button open
+  the Ignored view.
+- **The small panel** (`UI/SmallPanel.lua`, `ns.SmallPanel`, the frame
+  `BlackthornesEquipmentPanel`): one thin bar with the tabs Quest,
+  Tracking and Log. Quest shows the upgrade, the step to do now and five
+  marks; a click on the step opens every step. The fold gem makes it one
+  line (right-click: the round button, FoldWindow key "Panel"). The red gem
+  turns the upgrade quest off and keeps its quests. Right-click opens the
+  menu the old panel's buttons and Options held. The New Upgrade Unlocked
+  pop-up (`BlackthornesEquipmentOffer`) sits above it and needs the panel
+  on screen.
+- **It stands in for the old panels.** While `SmallPanel.standsIn` is true,
+  `QuestPanel:IsEnabled` and `TrackerPanel:IsEnabled` answer false, so the
+  old quest panel and Tracking panel never show. Their code, the old
+  Ignored window and their tests stay until step 6. A suite that tests
+  them sets `env.OLD_PANELS = true` before `env.Load()`. Many helpers still
+  live in `UI/QuestPanel.lua` (`ScaleOf`, `PositionFactor`, `OptionLines`,
+  `ShowOnMap`, the size words); step 6 must move them before it removes
+  that file. `QuestPanel:Unfold`, `ShowLog` and `SetPanelScale` pass on to
+  the small panel.
+- **The Log** reads `ns.QuestLog` and uses the quest log tab's secure item
+  buttons: `QuestLogUI:PlaceItems` asks `SmallPanel:ItemSpots` where its
+  rows are, and `WantsTrackerHidden` looks at the small panel's frame.
+- **Saved keys, added only.** Account: `questPanelOff` ("Panel: Show"
+  unticked), `questPanelLine` (one line), `questPanelSteps` (every step
+  open). Character: `panelTab` ("tracking"), `upgradeQuestDoneList` (the
+  newest 30 finished quests, written by `UpgradeQuest:NoteDone`). The panel
+  reuses `questPoint`, `questRelativePoint`, `questX`, `questY`,
+  `questScaleAt`, `questScale`, `questPanelSeeThrough` (SeeThrough id
+  "panel" shares the key), `questLogTab` and `showTracker`. Never rename
+  any of them. `upgradeQuestStepOnly` (Current Step Only) is not read by
+  the new panel.
+- **Scans rest in a fight.** The shared scan (`Finder:ScanInBackground`) is
+  a calm job on the frame worker now: it waits out a fight and goes on when
+  it ends, and the panel says "Your next upgrade comes after the fight."
+  `UpgradeQuest:RetrySoon` puts its look off the same way
+  (`retryAfterFight`). A window's own scan (`Finder:ScanSliced`) still
+  runs, since the player opened that window. Counted in
+  `tools/test_engine.lua`.
+- A click on a source looks at the kept picks again (a judge each, as
+  `SelectTab` always did) and starts no scan. Other clicks judge nothing.
+- Tested in `tools/test_smallpanel.lua` and `tools/test_questtab.lua`.
+- Not yet seen in game: dragging, the round button, the see-through level,
+  the Log's item buttons, the pop-up's place, and how the right side fits
+  a quest with many steps.
+
+The small gold button after the tabs (the owner said build it, 2026-11-23,
+from a mockup): `Panel.openTab`, 18 by 18, a scroll icon on a gold rim,
+placed right after the last tab in `Panel:FillBar`, so it moves with
+"Tracking N" and longer words. A click runs `Panel:OpenTab()` (the
+Upgrade Quest tab). Tooltip: "Upgrade Quest" and "Opens the Upgrade Quest
+tab." Hidden with the bar when folded. Tested in `tools/test_smallpanel.lua`.
+
+The Search Again glass (the owner said build it, 2026-11-23, from a
+mockup): `Panel.searchButton`, the same 18 by 18 gold button with the
+game's `UI-Searchbox-Icon`, 4 pixels right of the scroll. A click runs
+`UpgradeQuest:SearchAgain()`: `Finder:ForgetVerdicts()`, `rescan`, then
+`Update()`, which starts a background scan when a tab wants a pick.
+With a quest on every tab, or with the upgrade quest off, `Update()`
+starts none, so `SearchAgain` starts the scan itself
+(`Finder:ScanInBackground`) and calls `Changed()` when it ends, so the
+glass lights again (fixed 2026-11-24). Nothing happens while
+`Finder:Scanning()`; the glass dims then (`search.dimmed`). Tooltip:
+"Search Again" and "Looks for upgrades again now." Tested in
+`tools/test_smallpanel.lua`.
+
+An empty source never hides an upgrade (the owner's report, 2026-11-24:
+Quest was the picked source and had nothing, while Crafted held
+Shadoweave Pants, so the panel and the tab said "No quest reward is an
+upgrade right now."). `UpgradeQuest:Tab()` is the source on show: the
+picked one (`PickedTab()`, the old `Tab()`), unless it has no quest, is
+not still looking, and another shown source has one; then the first such
+source shows. The saved `upgradeQuestTab` is not changed, so the pick
+comes back once it has an upgrade. A source picked by hand this session
+(`SelectTab` sets `handPicked`, `Follow` clears it) shows even when
+empty. Tested in `tools/test_emptytab.lua`.
+
+## Dungeons and Training tabs (rework step 5, 2026-11-23)
+
+Step 5 of the rework. The mockups the owner approved are the plan's
+`dungeons.html` and `training.html`. The tab bar is now My Gear, Find
+Upgrades, Upgrade Quest, Dungeons, Training, Enchants, then Settings.
+
+- **Dungeons** (`UI/DungeonsTab.lua`, `ns.DungeonsTab`, the page key
+  "instances"). It took the bar's place of Dungeon Quests and Dungeon
+  Loot. The left lists every dungeon and raid for this side (those with
+  drops from `DungeonLoot:Dungeons`, those with only quests from
+  `DungeonQuests:Build(true)`), with levels, upgrades and quests done; a
+  heading sorts, a second click flips, a third goes back to levels. The
+  right shows the one picked: each boss with its drops, the drop chance
+  and the gain, then QUESTS INSIDE with where each starts, its reward and
+  Show the Way. A wing ("189Library") shows the quests of its dungeon
+  ("189").
+- **Its counts cost nothing.** UPGRADES beside each dungeon is read from
+  the finder's last whole scan (`Dungeons.Counts`: every upgrade to wear
+  now whose places name a boss there). Only the dungeon picked has its
+  drops judged (`DungeonLoot:Rows`, through the kept verdicts), and once
+  they are all in its count is the list's own. A dungeon whose lowest
+  level is above the character's reads Later. The wheel lays the same
+  lines out again and reads nothing. Nothing runs while the page is
+  hidden.
+- **This Zone Only does not touch it.** The page reads the shared scan,
+  which no zone box narrows, so dungeon and raid gear from any zone shows.
+- **The old keys stay.** "dungeons" and "loot" still show the old windows
+  when code asks (`Gear:ShowTab("loot")`), as "upgrades" does; nothing a
+  player clicks opens them. `/beq loot`, `/beq dungeons` and Settings' two
+  Open buttons open the new tab while `DungeonsTab.standsIn`. A suite
+  that tests the old tabs sets `env.OLD_PANELS`, which clears it.
+- **Saved keys.** None new. The dungeon picked is the old tab's
+  `dungeonLootPick`, Hide Finished Quests is `dungeonQuestsHideDone`.
+  Upgrades Only is for the session. The old tab's My Level Only
+  (`dungeonQuestsMyLevel`) is passed by: `DungeonQuests:Build(true)`
+  counts every quest the character can ever take. The old tab's armor and
+  stat chips have no place on the new page.
+- A click on a drop the finder holds a line for opens the upgrade lists'
+  menu (`FinderUI.PickMenu`: Follow, Track, Show on Map, Queue It). Shift
+  and Ctrl clicks are the game's own.
+- **Training** (`UI/TrainingTab.lua`, `ns.TrainingTab`, the page key
+  "training"). TRAIN NOW and COMING SOON are class training's plan
+  (`ClassTraining:Plan`: the next level with spells, as the drawer showed
+  it; `Logic/ClassTraining.lua` is shared with Butler and did not change).
+  A right-click skips a spell; Show Skipped lists the skipped ones.
+  Character: shows what another character has waiting, from its noted
+  spell IDs (`TrainingTab.OtherPlan`); nothing there can be skipped or
+  shown the way. The tab's name carries the count ("Training (4)",
+  `Gear:SetTabText`; the tab is built wide enough for it).
+- **Weapon skills.** `WeaponSkills:All()` (new) lists every skill the
+  class can learn, known ones first, each with this side's cities;
+  `WeaponSkills:MasterOf(subclassID)` and `ShowMasterOf` point the arrow
+  at a weapon master without an item in hand. A skill an upgrade waits on
+  (the bags' `ns.UI.untrained`, or a pick in the last scan with
+  `result.skill`) says so. Skill names are the client's own spell names,
+  else the data's English.
+- **It stands in for the drawer.** While `TrainingTab.standsIn` the old
+  header's Training button (it shows only on the Enchants tab) opens the
+  tab and `TrainingDrawer:WindowShown` no longer brings the drawer back.
+  The drawer's code and `tools/test_classtraining.lua` stay until step 6.
+  `TrainingDrawer.Guide` and its `ClassTraining.OnChanged` hook still
+  live in `UI/TrainingDrawer.lua` (the hook now also tells the tab): step
+  6 must move both before it removes that file.
+- The tab hears of a spell learned, a price or a skip through class
+  training's own change call, and of a weapon skill through
+  `WeaponSkills:Look`; it listens to no spell event itself. Nothing on it
+  judges gear or starts a scan.
+- Tested in `tools/test_dungeonstab.lua`, `tools/test_trainingtab.lua`
+  and `tools/test_engine.lua` (the tabs start no scan and no ticker).
+- Not yet seen in game: how the columns fit long names in other
+  languages, the weapon masters' spots on Forever, the spell icons, and
+  the Training tab's width with a two-digit count.
+
+## Settings pages and the old windows removed (rework step 6, 2026-11-23)
+
+Step 6 of the rework. The mockup the owner approved is the plan's
+`settings.html`.
+
+- **Settings is a tab of the Equipment window** (`UI/Settings.lua`,
+  `ns.SettingsUI`, the page key "settings"). It has no window, rim or
+  saved spot of its own. `SettingsUI:Show(page)` opens the window on the
+  tab and then the page; `Toggle` closes the window when Settings shows.
+  `/beq settings` and the game's Options panel go through them.
+- **The page list** runs down the left, 150 px of dark glass under the
+  Find a Setting bar: GEAR, STAT WEIGHTS, UPGRADE QUEST, CHARACTERS,
+  TOOLTIPS, WINDOWS, ALL ADDONS, ABOUT. Keys: `gear`, `weights`, `quest`,
+  `characters`, `tooltips`, `general`, `all`, `about` (`settingsPage`
+  keeps its old values). `UI/SettingsPages.lua` is shared and was not
+  changed: `SettingsUI:Rail(pages)` overrides `LayoutSwitch`, `BarWidth`,
+  `Paint` and `Show` on Equipment's own pages object. Change the shared
+  file in all addons together, or keep changes in `Rail`.
+- Settings asks the window for width only. A tall page scrolls.
+- **Stat Weights** (`UI/WeightsPage.lua`, `ns.WeightsPage`, `/beq
+  weights`) is the old weights window as a page: Class and Spec
+  drop-downs, the Every stat box, Use the Built-in Weights, stats and
+  weapon types as dark glass rows. It saves what the window saved
+  (`customWeights`, `weaponTypeWeights`). Tested in
+  `tools/test_weightspage.lua` and `tools/test_weapontypes.lua`.
+- **Characters** (`UI/CharactersPage.lua`, `ns.CharactersPage`): every
+  character with its whole name, level and class, a Skip tick
+  (`Alts:SetSkipped`) and Forget. Forget turns into "Forget this one" with
+  Confirm for 4 seconds. The character playing has no Forget. Headings
+  sort. Tested in `tools/test_forgetalt.lua`.
+- **Tooltips** holds the five Off, Shift or Always rows that were on Gear.
+  Gear keeps Show on Screen (12 boxes, Class Training and Auto Equip
+  joined it) and Judging Gear.
+- **Left out on purpose:** the OPEN buttons (the tabs do that), the Stat
+  Weights row, Your Characters, and Current Step Only (its saved value
+  stays; the small panel opens steps by a click).
+- **Removed files:** `UI/FinderWindow.lua`, `QuestPanel.lua`,
+  `QuestPanelMore.lua`, `TrackerPanel.lua`, `WeightsWindow.lua`,
+  `IgnoredWindow.lua`, `TrainingDrawer.lua`, `DungeonQuestsWindow.lua`,
+  `DungeonLootWindow.lua`. What the tabs still use from the old Upgrades
+  list lives in `UI/FinderShared.lua` (still `ns.FinderUI`: source lines,
+  row menus, the source and zone choices, `Follow`). `UI/MainWindow.lua`
+  is a small `ns.UI` kept for callers (`Show`, `Toggle`, `RefreshSoon`,
+  `ReadBags`, `/beq window`). `UI/QuestLogTab.lua` keeps only what the
+  small panel's Log needs (menu, item buttons, the game's tracker). The
+  Enchants tab is gone; its old key opens My Gear (`Gear.FORMER`).
+- `Panel:ForgetGone` in `UI/SmallPanel.lua` lets the arrow go when its
+  quest has left the log, as the old Quest log tab did.
+- No saved key was renamed or dropped. Old spots (`settingsX`, the
+  weights window's) are no longer read; Window Spots' Set Default still
+  clears them, as before.
+- `env.OLD_PANELS` and `standsIn` are gone from the tests and the code.
+- Translations no code reads any more were taken out of the five
+  language files (`tools/check_locale.py` lists them).
+- **Left for step 7:** the sheet's arrows, docking, the banner stack.
+
+## Out in the world (rework step 7, 2026-11-23)
+
+Step 7, the last of the rework. The mockup the owner approved is the
+plan's `in-the-world.html`.
+
+- **Arrows on the character sheet** (`UI/SlotUpgrades.lua`): with the
+  sheet open, a slot wears the bags' green arrow (`BagIcons:Arrow`) when
+  My Gear's figure marks it green: a better piece you own, or one to get
+  and wear now (`MyGear:GreenSlots(found)`, built on `MyGear:Owned`,
+  `MyGear.Picks` and `MyGear.Mark`, which `MyGear:Read` uses too, so the
+  two cannot differ). `SlotUpgrades:Mark` reads `Finder:Fresh()`, else
+  shows the last scan and asks for one in the background.
+  `MarkSoon` folds a burst into one look half a second later. Nothing
+  runs while the sheet is shut (`SlotUpgrades.SheetShown`, read only).
+  "Character Sheet:" (`slotUpgrades`) switches the arrows and the
+  tooltip lines together.
+- **Alt-click a slot** opens My Gear on that slot beside the sheet
+  (`Gear:OpenBeside(slot, sheet)`, `MyGear:Ask(slot)`). The small
+  floating slot panel is gone (its frame, rows, Track and Map buttons;
+  My Gear's side has them). The window stands right of the sheet, or
+  left when the right has no room (`Gear:PlaceBeside`), clear of its
+  gold rim. A window already open stays put and only turns to the slot.
+  In the one window, that window stands by the sheet itself (its
+  `character` dock place). While `Gear.beside`, a drag or a resize saves
+  the new key `gearSheetSpot = { left, top }` (UIParent units) and
+  leaves `finderPoint` and `finderMoved` alone, so the window opened by
+  itself stands where it always did. `Gear:Closed` ends `beside`.
+  Window Spots' Set Default clears `gearSheetSpot`.
+- **The percent under an arrow**: `BagIcons:Percent(button, result)`
+  writes "+14%" under the arrow on bags, the bank, a vendor's wares and
+  the loot window, with the loot roll's label (`LootRolls:Label`,
+  `FitLabel`, `ExistingLabel`). An empty slot or a piece with no percent
+  shows the arrow alone. Quest rewards keep the arrow alone: their
+  button is the whole row, not an icon.
+- **One stack at the top**: the banner, Upgrade Done! and note cards
+  already took places on the shared top shelf (`UI/SharedWindow.lua`,
+  2026-11-16). The gap found: Upgrade Done! joined the shelf after its
+  first `Show`, so the shelf never heard the first plaque come and it
+  stood on the banner. `Done.Join` now runs before the frame shows. A
+  dragged banner keeps its spot (`toastSpot`) and takes no room. No
+  shared file changed.
+- Words: "Alt-click to see this slot in My Gear" replaces "Alt-click for
+  upgrades you can track". Gone with the panel: "All upgrades", "Map",
+  "Upgrades: %s", "this slot".
+- Tested in `tools/test_sheet.lua` (counts scans and judging) and
+  `tools/test_hunts.lua`. `tools/test_listlight.lua` went with the last
+  window it checked. Not yet seen in game.
+
+## Biggest Upgrade First (2026-11-23)
+
+The owner asked for a setting that makes the Upgrade Quest pick the
+biggest % gain first. "Biggest Upgrade First:" on the Upgrade Quest page
+of Settings, under How You Gear Up, off unless ticked; saved account wide
+as `upgradeQuestBiggest` (never rename it). While ticked, `Worth` in
+`Logic/UpgradeQuest.lua` scores a pick by `UpgradeQuest.PercentWorth`
+(the whole percent the player sees; an empty slot above all, gain over a
+worn piece worth nothing next) plus ease / 10, so ease only breaks a tie.
+Each tab still picks on its own, and every filter and gear rule stays
+(This Zone Only, Solo, How You Gear Up, levels, reputation, Ignored). The
+level-up offer (`LookForBetter`) uses the same score. Ticking or unticking
+(`UpgradeQuest:SetBiggestFirst`) lets go of each tab's quest the player
+did not follow by hand, so the tabs pick again in the new order; the
+pick's why line reads "Biggest gain on this tab". Tested in
+`tools/test_biggestfirst.lua`.
+
+## Restore Defaults (Equipment Settings: Set Default)
+
+The owner said build it, 2026-11-23 (a player asked how to reset settings),
+in all five addons, from `Docs/mockups/restore-defaults.html` in the project
+files. A row on the ALL ADDONS page under Window Locations (renamed from
+Window Spots the same day): "Equipment Settings:" with Set Default. The
+first click turns the words red and says Confirm; a second within
+`SettingsUI.CONFIRM_WAIT` (4 s) runs `SettingsUI:RestoreDefaults()`: every
+key in `SettingsUI.SETTING_KEYS` back to `ns.DEFAULTS` (else nil), every key
+in `CHAR_SETTING_KEYS` back to `ns.CHAR_DEFAULTS` for the character playing,
+then `settingsRestored` is set and the interface reloads;
+`SettingsUI:SayRestored()` at login says "Every Equipment setting is back to
+how it started." once. Never touched: gear, alts, stat weights, quests on
+the Upgrade Quest tabs, window spots and the ALL ADDONS choices (text size,
+window style, effects, mute, combined buttons, One Window, sister note).
+`tools/test_restoredefaults.lua` clicks every Settings control twice and
+fails if one writes a key that is in neither list nor its kept list: a new
+setting must join the list.
+
+## The step box (Your Way There, 2026-11-24)
+
+The owner said build it, from the mockup `Docs/mockups/way-there-step-box.html`
+(project files). `UI/TravelCard.lua` (the same file in all five) is no longer
+a window of every step: it is one small row with the step you are on, its
+small line with how far (the arrow's `state.note`), and "Step 2 of 4 · About
+10 minutes". A small dial at the row's end uses the arrow's own art
+(`Media/Arrow/Blade`, frame by `state.turn`); with no way to point (mode
+`trip`: a Hearthstone or a ride) it shows a still gold dot. Stop and Show on
+Map show while the mouse is on it.
+
+It hangs under `Travel.Host.Hang()` when that frame shows (Equipment's small
+panel, as wide as it, no gem of its own), else under `Travel.Host.Dial()`'s
+`dial` (the arrow module: `frame` and `dial`), else where it was dragged
+(`travelCardX`/`travelCardY`, never rename) or on the right shelf; the red
+close gem sits in its corner whenever it is not under a panel (the owner
+asked). The gem hides it for this place only. Always see-through (the owner
+asked): glass at `GLASS_CLEAR`, solid on the mouse, every word outlined and
+shadowed. While it shows, each arrow's `ArrowUI.Words` asks
+`TravelCard:Words(state)` and keeps only its name. `travelCardScale` is no
+longer read (left in saves). Tested in `tools/test_stepbox.lua` (the same in
+all five). Not yet seen in game.
+
+## Main Spec and Off Spec (2026-11-25)
+
+The owner said build it from the mockup (`Docs/mockups/equipment-dual-spec.html`
+in the project files). A player picks a Main Spec and an Off Spec, and the
+lists show upgrades for both.
+
+- **Saved keys**: Main Spec is the old pick, `charDB.spec` (never rename).
+  Off Spec is `charDB.offSpec` (never rename), per character, nil for None,
+  the start. The same spec as Main counts as None (`OffSpec:Key`). Set
+  Default clears both (`CHAR_SETTING_KEYS`).
+- **Where it is picked**: Settings' Gear page ("Main Spec:" was "Judge Gear
+  As:", then "Off Spec:"), and the two drop-downs on My Gear, Find Upgrades
+  and Dungeons (`FinderUI.MainSpecChoice`, `OffSpecChoice`,
+  `SyncSpecChoices`; `SettingsUI:SetOffSpec`, `OffSpecChoices`). Auto reads
+  "Auto (Retribution)" (`Weights:AutoSpec`). `/beq spec off <name|none>`.
+- **How it judges** (`Logic/OffSpec.lua`): `OffSpec:Enter` sets
+  `Weights.judgeAs` (so `Weights:CurrentSpec` answers the Off Spec, with
+  why "offspec") and `Items.wornAs`, which `Items:Equipped` answers with:
+  the best piece owned for the Off Spec in each slot, worn or in the bags
+  (the outfit; hands are the best two-hander or best main and off hand
+  pair, two-handers left out for a shield tank). So Off Spec gains are
+  measured against that, and a piece carried is never offered again.
+  `Weights:MainSpec` is the Main Spec whatever is judged. `Leave` puts all
+  back. `Run` wraps one call. The worker calls
+  `OffSpec:Settle` after every slice, so an error mid-scan leaves nothing
+  entered.
+- **The finder**: `Finder:SwapJudging` swaps the kept verdicts and what
+  they lean on (`OFF_STATE`) with the Off Spec's set while entered
+  (`Finder.offPass`). `VerdictKey` holds `judgeAs`. An Off Spec scan never
+  writes `latest`, `stale` or `queue`. `Finder:ScanOff(ahead, done)` runs
+  one on the worker (calm for now, not for Plan Ahead), kept per `ahead`
+  in `offKept` until `OffKey` moves (outfit, level, weights, pick,
+  `changes`). `OffFound`, `OffLatest`, `ScanningOff`. Nothing runs with
+  None.
+- **What shows it**: Find Upgrades gets MAIN and OFF columns (`LayColumns`,
+  sortable, key "off"), "Main only"/"Off only" tags, Show: Both, Main Spec,
+  Off Spec (session only, `Find.show`), the footer "%d upgrades for %s, %d
+  for %s.", and the sheet's "Main Spec:"/"Off Spec:" gains. My Gear marks
+  a slot blue when only the Off Spec has a piece to get, lists those under
+  OFF SPEC, and shows the blue key. Dungeons shows Off Spec gains in blue
+  after the Main Spec's. Tooltips say "Main Spec: +97%" and "Off Spec: +42%"
+  when either gains (`Tooltip.SpecLines`). Bags (outfit pieces), the bank,
+  vendors (`MoreMarks`) and loot rolls get the arrow in blue
+  (`BagIcons:Tint`, `OffSpec:OnlyUpgrade`); an outfit piece never gets the
+  sell coin. Colour key `offSpec` (#58A6FF) in `UI/Theme.lua`, `offspec` in
+  `ns.COLORS`.
+- **What stays on Main**: putting gear on (`Logic/Wear.lua`), the upgrade
+  quest, the small panel, Upgrade Done!, the character sheet's green
+  arrows, quest reward arrows, Tradeskills and Butler (`Logic/Butler.lua`).
+  Make It My Quest on an Off only row follows it like any pick.
+- **Fixed 2026-11-26** (a bug pass):
+  - The sell rule itself (`BagIcons:Sells`) leaves an outfit piece alone,
+    so `Butler:Advise` never says `sell` for it. Before, only the bag coin
+    skipped it and Butler said Sell for the tank set.
+  - The hit cap for the Off Spec counts the outfit's hit
+    (`OutfitHit` in Logic/Compare.lua): the client gives the hit of the
+    gear really worn, so the difference between that gear and the outfit
+    is added before the cap.
+  - A quest followed by hand for the Off Spec is kept
+    (`UpgradeQuest:OffWanted`, asked by `StillWanted` and `TankTwoHand`):
+    while its item is an Off Spec upgrade, or is carried as the outfit's
+    piece and not put on. Before, the next look dropped it with "you're
+    already wearing something as good", since the Main Spec had no use for
+    it. A quest the upgrade quest picks by itself is still the Main Spec's.
+- **Fixed 2026-11-27** (a Discord report on 2.0.2: "+186%" on Resto
+  shoulders in the bags over the Enhancement ones worn, and nine Main Spec
+  upgrades in the bags with the Off Spec's gear on):
+  - A carried outfit piece is judged against the outfit like anything
+    else, so the Off Spec's set in the bags shows no blue arrow and no
+    tooltip line (`RunReal` is gone). The mockup said so too: "a shield
+    you already carry is not shown again".
+  - With the Off Spec's gear on, the Main Spec is judged against its own
+    gear: `OffSpec:MainStandIns` gives, for each slot where an outfit piece
+    is worn and the Main Spec wants another, the piece Switch Gear noted
+    in `swapBack` (while carried), else the Main Spec outfit's.
+    `Items:Equipped` answers with it when `Items.wornAs` is not set, like
+    the weapons under a fishing pole, and `OutfitHit` counts its hit. The
+    finder sees it through `LookAtWorn`. Outfits and stand-ins are made
+    with `making` set, so they read the gear really worn. Without a note,
+    a better Main Spec piece that lands in the bags joins the Main Spec
+    outfit and shows no arrow until the Main Spec's gear is back on.
+  - Tested in `tools/test_offspecworn.lua`.
+- **Fixed 2026-11-27** (a Discord report on 2.1.1: a Feral druid in a
+  healing set put on by hand was told to swap the ring both sets share for
+  the Feral ring; that flipped the page to Feral and offered "Put On
+  Restoration Gear", which swapped it back, round and round; and My Gear
+  showed the Feral gear while the healing set was on):
+  - `Compare:JudgeCarried` no longer weighs a carried ring or one-hander
+    against the other ring or hand when it is only "equipped" as a stand-in
+    or outfit piece (not really worn in that slot): it is that piece, not a
+    second copy.
+  - `SwitchGear:State` calls the gear on the spec's whose gear is fewer
+    pieces away (a tie is the Main Spec's), so one piece swapped by hand
+    never flips it. With the Off Spec's gear on, `fill` holds the steps to
+    its last pieces, and `SwitchGear:Go("off")` puts them on.
+  - `OffSpec:MainStandIns` only stands in while the Off Spec's gear counts
+    as on. With the Main Spec's gear on, what is worn is what counts.
+  - My Gear follows the gear on (`MyGear.OffWorn`): with the Off Spec's on,
+    it reads the Off Spec's scan, slots show what is worn, no Main Spec
+    piece is offered, and Ready Now lists `fill`, put on through Switch
+    Gear (`MyGear.PutOnReady`, the Level Up card too).
+  - Tested in `tools/test_offspecloop.lua`.
+- The outfit counts an off-hand weapon less `Compare:OffHandCut`, as
+  Logic/BackupWeapons.lua does, so a pair of one-handers no longer beats a
+  better two-hander (bug pass, 2026-11-28; `tools/test_offspecdual.lua`).
+- Tested in `tools/test_offspec.lua` and `tools/test_ratingsandcap.lua`.
+  Not yet seen in game.
+
+## Quests needed first (2026-11-25)
+
+The owner found two Upgrade Quest gaps in Ashenvale: Tideress drops the
+Befouled Water Globe only while Stonetalon Standstill is in the log, and
+The Hunt Completed (Wildhunter Cloak) opens only once Sharptalon's Claw,
+Ursangous's Paw and Shadumbra's Head are all handed in. His rule: "If a
+quest has a prerequisite quest that needs to be said first."
+
+- `Data/QuestNeeds.lua`, written by `tools/quest_needs.py <spawn database>
+  <classicQuestDB.lua>` (run after make_sources.py and forever_quests.py,
+  before make_quest_starts.py): `Sources.NEEDS[quest]` every quest to hand
+  in first, `Sources.HOLD[quest]` a quest to keep in the log for its
+  starting item to drop, `Sources.NEEDED` rows for quests needed first
+  that Sources.QUESTS lacks or names no giver for. HOLD comes only from the
+  "needs" part of `tools/forever_facts.json`, checked by hand.
+- The quest file says which quests must all be done and which are "any
+  one of". Only a lone "any one of" quest open to the same races and
+  classes is kept. A quest with a `p` and one different quest before it
+  keeps its `p`.
+- `Finder:Chain` walks every quest needed (`Finder.QuestsFirst`, not
+  `Finder:Needs`, which is about gear), each once, and adds a HOLD quest
+  until it is in the log. `Finder.QuestRow` reads NEEDED where QUESTS has
+  no row or no giver. The globe's step says "It only drops while %s is in
+  your quest log." `make_quest_starts.py` covers NEEDED quests that start
+  from an item (the three beasts' drops).
+- `make_sources.py`'s `load_spawn_db` reads the spawn database as data
+  (`tools/lua_literal.py`) and never runs it.
+- Tested in `tools/test_questneeds.lua`. Not yet seen in game.
+- 2026-11-27: the "needs" part of `tools/forever_facts.json` also takes
+  `first`, every quest Forever asks to hand in first (lead-in quests that
+  aren't needed, and quests that stand in for each other, are left out).
+  `quest_needs.py` puts them in `Sources.NEEDS` with the quest database's
+  list when it names more than one or agrees; Sources.lua's `p` then counts
+  only when `first` names it too. A hand-checked `hold` is never given a
+  `first`.
+
+## Quests the game names (2026-11-27)
+
+The owner asked for every gear-reward quest the Forever client has that
+the data lacked (153 added to the "rewards" part of
+`tools/forever_facts.json`; event, profession and reputation quests left
+out, as `make_sources.py` does). Most have no title in any data we hold, so
+a record in `Data/ForeverQuests.lua` may leave `title` out (it then needs
+gear or a `prev`). `QuestLearn:Lay` gives such a quest the game's title
+(`QuestLearn.GameTitle`, `C_QuestLog.GetTitleForQuestID`) or "" and marks
+the row `fromGame`; `DQ:TitleOf` asks the game as the quest is shown and
+`QuestLearn.NameFromGame` fills the row once it answers, as does a reading
+of the quest in game. A record's `classes` and `races` (the game's bits)
+go on the row; `races` wins over `side`. Tested in
+`tools/test_questlearn.lua` and `tools/test_forever_quests.py`.
+
+## Owned gear is no upgrade to go get (2026-11-25)
+
+A player's report: the Dungeons tab listed drops already in their bags as
+upgrades. `Finder:Owned()` gives the gear the character playing owns
+(`{ [itemID] = "bags" or "bank" }`: carried bags, and its own bank note from
+`Alts:ReadBank`, by `Alts.PlayerGUID()`; no GUID means bags only). The
+finder scan (Find Upgrades, Upgrade Quest, the Dungeons count) leaves it
+out; before, only the bags were left out. `DL:Rows` marks such a drop
+`owned` and never an upgrade, so Upgrades Only hides it and its gain cell
+reads "in your bags" or "in your bank"; a quest reward you own says the
+same. A bank whose gear changed marks the finder stale. New word "in your
+bags" (six languages) waits for the owner's OK. Tested in
+`tools/test_dungeonstab.lua` section 9.
+
+## Look choices (Font, Colors, Fold Gem, 2026-11-26)
+
+The owner said build it (Equipment improvement idea 9, words from its
+mockup). Three rows on the All Addons page of every addon, picked once for
+all five: "Font:" House (the game's own, as before), Game (the game's plain
+chat font) or Clear (Liberation Sans, SIL Open Font License 1.1, shipped
+unchanged in `Media/Fonts` with its license; Chinese and Korean clients
+draw the house font for it, since it has no such letters); "Colors:" Warm
+(as before) or Darker (the warm tint taken out of the glass, gold kept);
+"Fold Gem:" Round Button (as before) or Small Bar (badge, title and the
+window's small number, along the window's top right corner).
+
+The logic is in `UI/SharedChoices.lua` (the same in all five): `Look`,
+`SetLook`, `Drawn`, `NeedsReload`, `FontPath`, `Recolor`. Picks are kept in
+every loaded addon's save as `lookChoices = { font, colors, fold, at }`
+(never rename it), the newest `at` winning, and Restore Defaults leaves it.
+Font and Colors are read once, the first time the addon draws after its
+save is in, so they wait for /reload (Settings shows Reload). `Theme.FONT`
+is looked up as read (`Theme.Font()`), and `Theme.Unpack`/`Theme.Font` put
+Darker into the palette in place, once. The fold pick counts from the next
+fold (`FoldWindow.Style`, `FoldWindow.Bar`, `FoldWindow.FitBar`). Font names
+use the keys `House##font`, `Game##font`, `Clear##font`, since "Clear" is a
+button's word elsewhere. Tested in `tools/test_housekit.lua` and
+`tools/test_foldwindow.lua`. Not yet seen in game.
+
+## Why It's Better (2026-11-26)
+
+The owner said build it (mockup equipment-improve-3-why-better). A percent says
+an item is better; this says why.
+
+- `Compare:Judge` keeps `result.weights` and `result.replaced` (links of what
+  the swap takes off, `Compare.WornLinks`), so nothing extra runs until the
+  answer is shown. `JudgeCarried` keeps them too.
+- `Compare:Why(link, result)` lists each stat the judged spec weighs that
+  changes: `{ key, name, amount, worth, per }`, gains first, biggest first.
+  Plain crit and hit rating fold into crit and hit. It does not count the
+  hit cap or set bonuses, so the bars can differ a little from the percent.
+- `Compare.WhyLine` ("More %s and %s. A little less %s.") and
+  `Compare.WhyWorth` ("Most of the gain is %s. %s takes a little back.").
+  Losses at or under half the gains read "a little less", else "less".
+  `Weights.WeightOf` is the one place a stat's weight is read (Score uses it).
+- The tooltip line sits under the verdict, key `why`, saved `whyTooltip`
+  (never rename), Settings "Why It's Better:" on the Tooltips page, Always by
+  default. Only on better or worse gear; with an Off Spec it speaks for the
+  Main Spec unless only the Off Spec gains.
+- The Find Upgrades sheet shows the line, WHAT CHANGES with up to five bars
+  (gains right of the middle, losses left, the biggest the longest) and the
+  worth line (`Find:BuildWhy`, `Find:PaintWhy`). My Gear shows it through the
+  row tooltip. The mockup's stacked worth bar was left out for room.
+- Tested in `tools/test_whybetter.lua`. Not yet seen in game.
+## Gear Road (My Gear's third view, 2026-11-26)
+
+The owner said build it from the mockup `equipment-improve-4-gear-road`
+(2026-11-26; his yes covers the mockup's words). My Gear's View row has
+Figure, List and Road; `myGearView` (never rename) now also takes "road".
+
+- **The view** (`UI/GearRoad.lua`, `ns.GearRoad`): built into My Gear's
+  body under the View row. In Road the cards and the slot side step aside
+  and the road takes the whole body. Levels ahead sit on one gold line:
+  Now, at most `GearRoad.MIDDLE` (4) stops, then the goal at 60. Each card
+  shows its best two pieces and "%d more pieces"; a click lists every piece
+  under the line in dark glass rows with a gain bar and Make It My Quest
+  (dimmed for gear that waits, with "Not a quest yet: ..." in chat). The
+  goal card says "Best gear before raids", "%d of %d slots done" and a bar.
+  Alt-click on a sheet slot (`MyGear:Ask`) goes back to the figure.
+- **The scan**: one `Finder:Build(nil, 60 - level, pause, true)` on the
+  frame worker. The new `wide` argument keeps the candidate floor at today's
+  level (`Finder:CandidateIDs(player, from)`), so gear from now to 60 is
+  seen, not only gear near 60. Kept by `GearRoad:Key` (the key Plan Ahead
+  uses) until gear, level or a setting changes. Verdicts are the finder's
+  kept ones; the gear list passes by what the class can never use.
+- **Reading** (`GearRoad.Read`, pure): per slot, pieces lowest level first,
+  kept only when they beat every piece before them (`GearRoad.Steps`). The
+  middle stops are the levels whose steps add up to the most percent, the
+  level a heavier armor opens always among them when it has steps
+  (`GearRoad.ArmorAhead` from `Weights:CanUse`). A step joins the first
+  stop at or after its level, one per slot. Heads: "NOW", "%s OPENS" (the
+  armor), the dungeon of the best piece, else "LEVEL %d", and "YOUR GOAL".
+  A slot with no step at all counts as done. A level 60 character sees Now
+  alone.
+- **Filters**: only Find Upgrades' From boxes (`FinderUI:KindFilter`, new);
+  Only What I Can Get Now and This Zone Only don't apply, since the road is
+  gear for later. Ignored pieces (`UpgradeQuest:Skipped`) stay out. Main
+  Spec only.
+- Gear that would be plate or mail for a class that learns it later is
+  still "cantuse" until two levels before (see "Mail and plate from 38"),
+  so a "PLATE OPENS" stop shows only once that gear counts.
+- Tested in `tools/test_gearroad.lua`. Not seen in game: the look, card
+  heights, wide-scan time on a real data set.
+
+## First Time Setup (2026-11-26)
+
+The owner said build it, from the mockup
+`Docs/mockups/equipment-improve-6-first-time.html` (project files); his yes
+covers its words. `UI/Welcome.lua` (`ns.Welcome`): the first time a new
+player opens the Equipment window, a card lies over its page area
+(`Welcome:Offer`, called at the end of `Gear:ShowTab`, so it shows over any
+tab and inside the one window too). Three parts: the Main Spec and Off Spec
+drop-downs every page shows (`FinderUI.MainSpecChoice`, they set the spec at
+once), then Upgrade Quest, Quest Arrow and Put On Upgrades (unticked, as they
+start), then Green Arrows (`bagArrows`) and Tooltip Lines (`tooltipLine`,
+ticked, as they start). The boxes change nothing until Done; Done sets each
+box that moved through the same calls Settings uses (`UpgradeQuest:TurnOn`
+or `SetEnabled`, `QuestArrow:SetOn`, `SettingsUI.RedrawArrows`,
+`TooltipShift:Apply`, which keeps the Shift or Always choice). Skip changes
+nothing more. Both set `welcomeSeen`.
+
+- **Saved key**: `welcomeSeen`, account wide (never rename). Set in
+  `LoadSavedVariables` before the defaults: false for an empty save (a new
+  player), true for any save that already held something, so current players
+  never see it. Not in `SETTING_KEYS`, so Set Default leaves it.
+  `tools/testenv.lua` sets it true so other suites see their pages bare.
+- Closing the window without Skip or Done leaves it for the next open.
+- `/beq welcome` opens it again (typed only).
+- Tested in `tools/test_welcome.lua`. Not yet seen in game.
+
+## Switch Gear (2026-11-26)
+
+The owner said build it from the mockup (`equipment-improve-2-switch-gear`).
+One button on My Gear puts the Off Spec's gear on and the Main Spec's back.
+`Logic/SwitchGear.lua` (new file, so a full restart).
+
+- Shows only while an Off Spec is picked (Off Spec starts on None). The row
+  sits above My Gear's cards (`MyGear:BuildSwitch`, `PaintSwitch`,
+  `SwitchRoom`): "Wearing:" with both specs, the count of pieces and the
+  button. The list of pieces is the button's tooltip, since the page has no
+  room for it under the cards and the figure.
+- The Off Spec's pieces are `OffSpec:Outfit()`. On the way there what came
+  off is noted per character in `charDB.swapBack` (`{ [slot] = link }`,
+  never rename it); the way back puts those on again and lets the note go.
+  Without a note the way back is `OffSpec:MainOutfit()` (the same outfit
+  maker, judged as the Main Spec; outfits are now kept by spec).
+- Which gear is on is worked out, never saved (`SwitchGear:State`).
+- One piece at a time through EquipItemByName, `SETTLE` seconds apart. In a
+  fight nothing is tried: it waits for PLAYER_REGEN_ENABLED, and a fight
+  that starts mid-swap holds the rest (`waiting`, `FightOver`). A slot is
+  never emptied; rings and trinkets count as pairs; a fishing pole keeps the
+  hands. Only the carried bags, never the bank or the game's gear sets.
+- Also `/beq swap` and a key (`BLACKTHORNESEQUIPMENT_SWITCHGEAR` in
+  Bindings.xml).
+- The dungeon door card: "Ask at Dungeon Doors:" (`swapAtDoors`, account
+  wide, off unless ticked; never rename it). `DungeonDoors:Note` hands each
+  spot outside to `SwitchGear:NoteSpot`; within `DOOR_NEAR` of a door with
+  the Main Spec's gear on, a banner asks once (Put It On, Not Now; Not Now
+  keeps that door quiet `QUIET` seconds). The banner takes `line`, `icon`
+  and `always` (shows with the upgrade banner switched off).
+- Tested in `tools/test_switchgear.lua`. Not yet seen in game.
+- Bug pass fixes (2026-11-28):
+  - A two-hander pushes the off hand into the bags with no step of its
+    own, so `SwitchGear:Go` notes the worn off hand in `swapBack[17]`
+    too; the way back puts the shield on again
+    (`tools/test_switchgearshield.lua`).
+  - Put On Upgrades waits while the Off Spec's gear is on or a swap runs:
+    `Wear:CanAuto` answers false, "offspec", and the upgrade gets the
+    usual line and banner (`tools/test_autoequipoffspec.lua`).
+
+## The Level Up card (2026-11-26)
+
+The owner said build it from the mockup `equipment-improve-5-level-up`
+(2026-11-26; his yes covers the mockup's words).
+
+- `UI/LevelUpCard.lua` (`ns.LevelUpCard`): once per level, after the fight
+  ends, one card: "LEVEL UP", "Level %d", "You can wear %s now." when a
+  heavier armor opens (`Weights:CanUse`'s level), then numbered lines, each
+  only when it has something to say: bag upgrades (`MyGear:Read`'s ready,
+  Put It On / Put Them On through `Wear:PutOnAll`), the upgrades the new
+  level opened ("%d new upgrades to go and get.", "Best: %s", Show Me opens
+  Find Upgrades), and spells to train (the Training tab's plan, Show the
+  Way). Nothing to say, no card.
+- New upgrades are picks you can wear now whose required level
+  (`FinderUI.LevelOf`) is in the levels just gained, through Find Upgrades'
+  filters and never an ignored piece. Best is an empty slot first, then
+  the biggest percent.
+- Waits: `PLAYER_LEVEL_UP` sets `pending` (levels gained before it shows
+  add up), looks after `Card.SETTLE` (1 s), and in a fight waits for
+  `PLAYER_REGEN_ENABLED`. Reads `Finder:Fresh`, else `ScanInBackground`.
+- Saved: `levelUpCard` (account, on unless switched off; "Level Up Card:"
+  on the Gear page's grid, in `SETTING_KEYS`), `levelUpCardShown` (per
+  character, the last level it looked at; never shows twice, even after a
+  reload), and its spot `windowSpots["equipment.levelup"]` via
+  `SharedWindow.KeepSpot`. Until dragged it stands on the top shelf as
+  "upgrade.levelup". Never rename these.
+- A click anywhere else fades it (`GLOBAL_MOUSE_DOWN`, asked only while it
+  shows); the red close gem shuts it. No sound. Effects: Full fades in
+  slower, Subtle quicker, Off just shows.
+- Tested in `tools/test_levelupcard.lua` and `tools/test_settings.lua`.
+  Not seen in game: the look, the drag, and the event on Forever.
+## More in Find Upgrades (2026-11-26)
+
+The owner said "build 1-9" on the improvement mockups (2026-11-26); this is
+#1, `equipment-improve-1-find-upgrades`. His yes covers the mockup's words.
+
+- **Reputation box** (FROM, after Crafted): ticked until unticked, saved
+  as `finderSourcesOff.rep` (`FinderUI.REP`; the same table as the source
+  boxes, nothing renamed). It is a kind of gear, not of place, so it hides
+  whole rows (`pick.rep`). Its count is the rows a faction sells. While it
+  hides any, a strip under the list says "N upgrades from reputation
+  vendors are hidden." with "Show them" (`Find:PaintRepStrip`,
+  `Find:ShowReputation`). `FinderUI:SourceFilter`,
+  `UpgradeQuest.WindowAllows` and `UpgradeQuest:Choose` leave such gear out
+  too, so the old list, the character sheet and the upgrade quest agree.
+  Show All ticks it again (it clears `finderSourcesOff`).
+- **Gear only a crafter can wear** (goggles): `Crafting:SourceFor` used to
+  drop it when the skill was short. Now it stays, and every pick carries
+  `wear = { profession, rank, have, met }` (`Crafting:Wear`, from
+  `Data/Crafts.lua`'s `w`). The row and sheet say "Needs Engineering 245 to
+  wear" (`Crafting.WearText`), amber while `Crafting.WearWaits(pick)`,
+  muted once met. Waiting gear is amber gear: not a quest yet
+  (`UpgradeQuest.CanFollow` gives the same words), hidden by Only What I
+  Can Get Now (`FinderUI.GetsNow`), skipped by `Choose` and My Gear's
+  "later". A bind on pickup piece still needs the profession to be listed.
+- **Find on the Dungeons tab**: a search box after Off Spec. It narrows the
+  picked dungeon's lines (`Dungeons.Match`: a drop's item, slot and boss, a
+  quest's title and reward; a boss's name keeps all its drops; notes drop
+  out) and the foot adds "N of M shown." Typing reads the kept lines
+  (`allLines`), so it judges nothing. Session only; it stays while another
+  dungeon is picked.
+- **A pair against a worn two-hander**: before, only a two-hander was
+  weighed against both hands. Now, while the main hand holds a two-hander,
+  the Main Spec's scan of today notes every one-hander and off-hand piece
+  it judges (`Finder.NotePair`; main: one-hand and main-hand weapons; off:
+  shields, held items, off-hand weapons, and one-handers for a class that
+  dual wields) and `Finder:MakePairs` keeps up to `PAIRS_KEPT` (3): each
+  strong main hand with its best partner, each item in one pair at most,
+  only when the two scores beat the two-hander's by 1% or more. Pieces that
+  wait on a level, training or a weapon skill, and gear owned or ignored,
+  are left out. Sources are worked out for those few only. `found.pairs`
+  holds them (a pick of the main hand with `pair = { itemID, link,
+  sources, result }`); nothing else reads it, so the upgrade quest, My
+  Gear and the small panel are unchanged. Find Upgrades shows each as one
+  line, "A + B", tagged Pair, slot Both Hands, under the Main Hand slot
+  filter, with where each comes from; the partner needs a source the
+  filters let through too. The sheet lists both items' places; its buttons
+  act on the main hand. Off-hand weapons count at their full score, as the
+  two-hander check already did.
+- **Auction house gear** (`Logic/AuctionGear.lua`, a new file): read from
+  Tradeskills' recent scans, never a scan of its own (see "What this addon
+  calls in Tradeskills"). Kept until Tradeskills says a scan finished,
+  which marks the finder stale and refreshes the page. `CandidateIDs` adds
+  gear on sale that no other place offers (client class 2 or 4, a worn
+  slot); `SourcesFor` adds `{ kind = "auction", price, count, seen, at }`.
+  Random suffix gear is left out: the best roll the finder judges is not
+  the roll on sale. The upgrade quest never picks an auction source
+  (`UpgradeQuest.BestSource` skips it), so a piece only on sale has no
+  Make It My Quest; Search the Auction House leads its sheet. FROM gets
+  an Auction House box (`finderSourcesOff.auction`; only while Tradeskills
+  answers), and AUCTION PRICE a stepper (Any, Up to 1g, 5g, 20g; saved as
+  `findAuctionMost`, copper, nil for Any; Show All clears it) with "Prices
+  are from your last scan, N ago." A source shows only within that price
+  and the gold carried (`AuctionGear:Affords`). The sheet says the lowest
+  price, how many and when, and the gold you have. The footer adds "N are
+  on the auction house."
+- **Gain bars**: a thin bar under each row's gain, its length the gain
+  against the biggest shown (`Find.BarShare`; an empty slot fills it).
+- Tested in `tools/test_findmore.lua`, `tools/test_finderpairs.lua` and
+  `tools/test_auctiongear.lua`. Not yet seen in game. Full restart (a new
+  file and the TOC).
+
+## The note stack's own spot (2026-11-26)
+
+`UI/Notice.lua` (shared by all five) reads `windowSpots["shared.notice"]`
+through `Notice.Spot`: the middle of the stack's top, in screen pixels.
+Farmer's Move Windows writes it when the player drags the Notes box. While
+it is set, every addon's notes stack there and leave the top shelf free.
+Window Locations: Set Default clears it with the other window spots. Never
+rename it.
+
+## Backup Weapon Set (2026-11-26)
+
+The owner said build it from `equipment-weapon-set` (his tap covers the
+mockup's words). Casters keep a one-hander and off hand in case the pair
+beats their staff. `Logic/BackupWeapons.lua` (a new file, full restart).
+
+- **The backup set** is worked out, never saved: while a two-hander is worn,
+  the best main hand plus the best off hand owned (bags, and the bank as
+  last seen, `Alts:Notes()[guid].bank`); while a pair is worn, the best
+  two-hander owned. Only gear that can go on now (no level, training or
+  skill). Main Spec only; none for a shield tank or with a fishing pole in
+  hand. `Backup:Pieces(weights)` keeps the top three of each kind, dropped
+  by `Backup:Forget` on gear, bag, level and talent events.
+- **Fixed for everyone, no switch:** `Backup:WithPartner(link, result)`
+  weighs a new main hand or off hand with the best owned partner against
+  the two-hander. Only the tooltip uses it ("Main Spec: +5% with X", then
+  "Your backup set beats your two-hander."); `Compare:Judge` is unchanged,
+  so bag arrows, auto-equip, the upgrade quest and kept verdicts still act
+  on one piece. `Compare:Why` adds `result.added` (the partner's stats).
+  `Finder:MakePairs` pairs new pieces with owned ones first
+  (`pair.owned` = "bags" or "bank", up to `PAIRS_KEPT`), listed under the
+  new piece's hand with "with X, in your bags".
+- **Never sold:** `BagIcons:Sells` asks `Backup:InSet(link)`, true while
+  the switch is on or the set beats what is worn.
+- **Behind "Backup Weapon Set:"** (Gear page grid, `backupWeapons`, account
+  wide, off unless ticked; never rename it): My Gear's card at the foot of
+  the slot side while a hand is picked (`MyGear:PaintBackup`; the rows stop
+  above it), with both bars, the "now beats ... by" line and Put Them On
+  (both pieces carried, the set wins; waits for a fight's end); the banner
+  (`Backup:Check`, through `Toast:Show` with `always`) once when the set
+  starts to win, never on the first look after login, Not Now quiets that
+  set for the session; and the owner's follow-up (2026-11-26): a new main
+  hand or off hand that beats the backup set's piece for its hand, even
+  while the pair still loses (`Finder:BackupUps` into `found.backup`,
+  `BACKUP_KEPT` per hand, tagged Backup in Find Upgrades with "Beats X in
+  your backup set"; tooltip "Backup Set: +12% over X").
+- Words not on the mockup (need his yes): "Your pair:", "Your backup set
+  now beats your pair by %s", "Backup", "Beats %s in your backup set",
+  "Backup Set:", "%s over %s".
+- Tested in `tools/test_backupweapons.lua`. Not yet seen in game.
+- **Two weapons** (the owner said build it from `equipment-weapon-set-dual`,
+  2026-11-27). Hunters and warriors from level 20 already got the backup
+  set (`Weights:CanDualWield`); rogues can't use a two-hander, so have none.
+  A weapon in the off hand counts its damage at half
+  (`Compare.OFF_HAND_DAMAGE`, `Compare:OffHandCut`, `Compare:OffHandScore`),
+  wherever a pair meets a two-hander: `Backup:Pieces`' `offs`, the worn pair
+  (`Worn`), `Backup:WithPartner` (a one-hander goes in whichever hand makes
+  the better pair), `BeatsPiece`, `Finder.NotePair`'s `offs`
+  (`pairNotes.weights`), and `Compare:Against`'s two-hander against a worn
+  off hand. Its other stats count in full. `Backup:InSet` keeps the pair's
+  weapons for someone who swings two even with the switch off and the
+  two-hander winning (a shield still sells). Tooltip "Kept for your backup
+  set." (`Tooltip.KeptLine`, carried, no upgrade); card "Your two-hander
+  wins for now. The pair stays in your bags." Tested in
+  `tools/test_backupdual.lua`. Not yet seen in game; half is classic's rule,
+  not yet checked on Forever.
+- **Shown on My Gear and marked in the bags** (the owner said build it from
+  `equipment-backup-set-shown`, 2026-11-27; his tap covers the mockup's
+  words). With "Backup Weapon Set:" ticked: a strip under the figure or the
+  list whatever slot is picked (`MyGear:BuildStrip`, `PaintStrip`,
+  `StripTop`; hidden on the road or with no room under the figure), "Backup
+  Set:", "Your two-hander wins for now." or "Beats your two-hander by %s"
+  (pair words when a pair is worn), both scores or Put Them On, the pieces
+  with where they are; a click picks the main hand. With nothing to switch
+  to, `Backup:Missing` gives "You carry no main hand and off hand to switch
+  to yet." The game's bag squares of the pieces wear blue crossed swords
+  (`BagIcons:Swords`, `BagIcons.IsBackup`) when no arrow or coin shows.
+  Butler hears `backup = true` (see "What Butler calls here") and keeps
+  them, with its own swords mark. Tested in `tools/test_backupshown.lua`.
+  Not yet seen in game.
