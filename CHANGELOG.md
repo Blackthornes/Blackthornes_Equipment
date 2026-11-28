@@ -4,6 +4,20 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.2.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Off Spec counts the gear you keep in the bank.
+- **Fix.** Switch Gear puts your shield back on after a two-hander from the Off Spec.
+- **Fix.** Put On Upgrades waits for your click while your Off Spec gear is on, and no longer puts a Main Spec upgrade over an Off Spec piece.
+- **Fix.** The Off Spec counts an off-hand weapon at its real damage.
+- **Fix.** The quest Take button picks an upgrade that waits on a level, or one for your Off Spec, over the piece that sells for most.
+- **Fix.** Pointing at a slot on your character sheet no longer makes the tooltip lines refresh without end or lag the game.
+- **Fix.** The upgrade list on a slot tooltip shows at once. Tooltip Line: Off on the Tooltips page takes it off.
+- **Fix.** A fold gem on a window set to a round button no longer reads "Expand this window" at the wrong time.
+- **Fix.** The vendor window sits under the stack split pop-up and other buy pop-ups.
+
 ## 2.2.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

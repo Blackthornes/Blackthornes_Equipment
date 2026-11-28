@@ -23,6 +23,19 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.2.2
+
+Fixes and changes:
+- The Off Spec counts the gear you keep in the bank.
+- Switch Gear puts your shield back on after a two-hander from the Off Spec.
+- Put On Upgrades waits for your click while your Off Spec gear is on, and no longer puts a Main Spec upgrade over an Off Spec piece.
+- The Off Spec counts an off-hand weapon at its real damage.
+- The quest Take button picks an upgrade that waits on a level, or one for your Off Spec, over the piece that sells for most.
+- Pointing at a slot on your character sheet no longer makes the tooltip lines refresh without end or lag the game.
+- The upgrade list on a slot tooltip shows at once. Tooltip Line: Off on the Tooltips page takes it off.
+- A fold gem on a window set to a round button no longer reads "Expand this window" at the wrong time.
+- The vendor window sits under the stack split pop-up and other buy pop-ups.
+
 ## 2.2.1
 
 Fixes and changes:
