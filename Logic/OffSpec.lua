@@ -127,6 +127,25 @@ local function Better(a, b)
     return (a.score or 0) > (b.score or 0)
 end
 
+--- The gear in this character's bank, as its note kept it the last time
+--- the bank was open (Logic/Alts.lua). Never another character's.
+--- Inside a dungeon the GUID can be a secret value: then nothing is read.
+local function BankLinks()
+    local list = {}
+    pcall(function()
+        local Alts = ns.Alts
+        local me = Alts and Alts.PlayerGUID()
+        if type(me) ~= "string" then return end
+        local note = Alts:Notes()[me]
+        local bank = type(note) == "table" and type(note.bank) == "table" and note.bank or {}
+        for _, entry in ipairs(bank) do
+            local link = type(entry) == "table" and entry.link or entry
+            if type(link) == "string" then list[#list + 1] = link end
+        end
+    end)
+    return list
+end
+
 --- Work the outfit out. Must run with Weights.judgeAs set and Items.wornAs
 --- not set.
 local function MakeOutfit(weights)
@@ -147,6 +166,18 @@ local function MakeOutfit(weights)
         for bagSlot = 1, Items:BagSize(bag) do
             local link = Items:InBag(bag, bagSlot)
             if link then pieces[#pieces + 1] = { link = link, where = bag * 100 + bagSlot } end
+        end
+    end
+    -- And this character's bank (a Discord report on 2.1.1): a set kept
+    -- there to free bag space is still the set, so gear is measured against
+    -- it. Switch Gear only puts on what the bags carry. A piece already
+    -- worn or carried (taken out while the bank was open) counts once.
+    local have = {}
+    for _, piece in ipairs(pieces) do have[piece.link] = true end
+    for index, link in ipairs(BankLinks()) do
+        if not have[link] then
+            have[link] = true
+            pieces[#pieces + 1] = { link = link, where = 100000 + index, banked = true }
         end
     end
 
@@ -258,6 +289,8 @@ local function OutfitKey(spec)
             parts[#parts + 1] = Items.LinkKey(Items:InBag(bag, bagSlot)) or "-"
         end
     end
+    parts[#parts + 1] = "bank"
+    for _, link in ipairs(BankLinks()) do parts[#parts + 1] = Items.LinkKey(link) or link end
     return table.concat(parts, ";")
 end
 

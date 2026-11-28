@@ -626,7 +626,20 @@ function Alts:OnEnable()
     -- gear a moment after the bank opens (its slots come in after the event).
     ns.RegisterEvent(self, "PLAYER_LOGOUT", function() pcall(Alts.Record, Alts) end)
     ns.RegisterEvent(self, "BANKFRAME_OPENED", function()
-        C_Timer.After(0.5, function() pcall(Alts.ReadBank, Alts) end)
+        -- Bag events count only after this first read: the bank's slots
+        -- come in after the event, and an early read would find it empty.
+        Alts.bankShown = true
+        C_Timer.After(0.5, function()
+            Alts.bankOpen = Alts.bankShown
+            pcall(Alts.ReadBank, Alts)
+        end)
+    end)
+    ns.RegisterEvent(self, "BANKFRAME_CLOSED", function() Alts.bankShown, Alts.bankOpen = nil, nil end)
+    -- Gear moved in or out while the bank is open is kept too, so the Off
+    -- Spec's outfit (Logic/OffSpec.lua) follows a set put in the bank.
+    -- One read per burst of bag events.
+    ns.RegisterEvent(self, "BAG_UPDATE_DELAYED", function()
+        if Alts.bankOpen then pcall(Alts.ReadBank, Alts) end
     end)
 end
 

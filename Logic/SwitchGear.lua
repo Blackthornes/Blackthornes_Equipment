@@ -6,7 +6,8 @@
 -- Nothing is saved or set up by the player, and the game's own gear sets
 -- are never read or written. The Off Spec's pieces are the outfit
 -- Logic/OffSpec.lua already works out: the best piece the character owns
--- for the Off Spec in each slot, worn or in the bags. On the way there,
+-- for the Off Spec in each slot, worn, in the bags or in the bank. Only
+-- carried pieces are put on: a slot whose best piece is banked stays as it is. On the way there,
 -- what was worn in each slot that changes is noted per character in
 -- `charDB.swapBack` ({ [slot] = link }, never rename it), so the way back
 -- puts those very pieces on again. Without a note (the Off Spec gear was
