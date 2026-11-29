@@ -846,7 +846,7 @@ function SettingsPages.AfterUpdatesControl(row, x, getWhatsNew)
     for _, value in ipairs(SettingsPages.AFTER_UPDATES) do
         widest = math.max(widest, Theme.TextWidth("small", words[value]) or 0)
     end
-    local control = Widgets.CreateDropdown(row, options, function(value)
+    local control = (Widgets.CreatePickDropdown or Widgets.CreateDropdown)(row, options, function(value)
         local whatsNew = getWhatsNew()
         if not whatsNew then return end
         pcall(whatsNew.SetOn, whatsNew, value ~= "off")

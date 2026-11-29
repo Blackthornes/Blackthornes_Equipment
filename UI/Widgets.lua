@@ -616,7 +616,8 @@ function Widgets.CreateSwitch(parent, text, onToggle, initial)
         label = Theme.CreateLabel(switch, "small", "text")
         label:SetPoint("LEFT", track, "RIGHT", 6, 0)
         label:SetText(text)
-        switch:SetWidth(SWITCH_WIDTH + 6 + Theme.TextWidth("small", text) + 2)
+        local ok, width = pcall(Theme.TextWidth, "small", text)
+        switch:SetWidth(SWITCH_WIDTH + 6 + math.ceil(ok and tonumber(width) or 0) + 2)
     else
         switch:SetWidth(SWITCH_WIDTH)
     end
@@ -709,7 +710,8 @@ function Widgets.CreateToggleChip(parent, text, onToggle, initial)
     local label = Theme.CreateLabel(chip, "small", "text", "CENTER")
     label:SetPoint("CENTER", 0, 0)
     label:SetText(text or "")
-    chip:SetWidth(math.ceil(Theme.TextWidth("small", text or "")) + 22)
+    local ok, width = pcall(Theme.TextWidth, "small", text or "")
+    chip:SetWidth(math.ceil(ok and tonumber(width) or 0) + 22)
 
     chip.label = label
     chip.isSwitch = true
@@ -766,51 +768,37 @@ end
 
 -- How wide a pick bar may grow before it stays a drop-down.
 Widgets.PICK_BAR_MAX = 150
+local PICK_PAD = 8
 
---- Every choice shown side by side, the picked one in gold, for two to
---- four short choices (Off, Shift, Always). It takes CreateChoice's opts
---- (min, max, step, value, format, onChange, width) and answers its calls
---- (SetValue(value, silent), GetValue(), Pick(value), SetEnabled,
---- IsEnabled, .text, .options), so a row swaps one for the other. More
---- choices, or words too wide for `opts.maxWidth` (PICK_BAR_MAX), keep the
---- drop-down: CreateChoice is returned then.
-function Widgets.CreatePickBar(parent, opts)
-    opts = opts or {}
-    local step = opts.step or 1
-    local low = opts.min or 0
-    local high = opts.max or 100
-    local function Words(value)
-        return opts.format and opts.format(value) or tostring(value)
-    end
+local function PickWidth(text)
+    local ok, width = pcall(Theme.TextWidth, "small", text or "")
+    return math.ceil(ok and tonumber(width) or 0) + PICK_PAD * 2
+end
 
-    local values = {}
-    for value = low, high, step do values[#values + 1] = value end
-    local PAD = 8
-    local natural = 0
-    for _, value in ipairs(values) do
-        local ok, width = pcall(Theme.TextWidth, "small", Words(value))
-        natural = natural + math.ceil(ok and tonumber(width) or 0) + PAD * 2
-    end
-    if #values < 2 or #values > 4 or natural > (opts.maxWidth or Widgets.PICK_BAR_MAX) then
-        return Widgets.CreateChoice(parent, opts)
-    end
+--- Whether `words` fit a pick bar: two to four of them, no wider together
+--- than `room`.
+function Widgets.FitsPickBar(words, room)
+    if #words < 2 or #words > 4 then return false end
+    local total = 0
+    for _, text in ipairs(words) do total = total + PickWidth(text) end
+    return total <= (room or Widgets.PICK_BAR_MAX)
+end
 
-    local function Clamp(value)
-        value = low + math.floor((value - low) / step + 0.5) * step
-        return math.max(low, math.min(high, value))
-    end
-
+--- The bar itself: choices side by side, the picked one in gold. `onPick`
+--- runs on a click on a choice not already picked. bar:SetChoices(list of
+--- { text, value }) lays them out; bar:ShowPick(value) lights one (none
+--- when no choice has that value).
+local function NewPickBar(parent, onPick)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetHeight(20)
     bar.isPickBar = true
     local RealSetWidth = bar.SetWidth
     bar.options = {}
     bar.segments = {}
-    local frame = Theme.Fill(bar, "well")
-    bar.background = frame
+    bar.background = Theme.Fill(bar, "well")
     Theme.Border(bar, "metal")
 
-    -- What the drop-down showed, for code that reads the pick's words.
+    -- What a drop-down showed, for code that reads the pick's words.
     local words = bar:CreateFontString(nil, "OVERLAY")
     if words.SetFontObject and GameFontNormalSmall then pcall(words.SetFontObject, words, GameFontNormalSmall) end
     words:Hide()
@@ -820,42 +808,26 @@ function Widgets.CreatePickBar(parent, opts)
     local function Paint()
         local greyed = rawget(bar, "greyed")
         for _, segment in ipairs(bar.segments) do
-            local picked = segment.value == bar.value
-            local hover = greyed and 0 or Motion:Value(segment, "hover")
-            segment.fill:SetShown(picked or hover > 0)
-            if picked then
-                segment.fill:SetColorTexture(Theme.Unpack("accent", greyed and 0.45 or 1))
-                segment.label:SetTextColor(Theme.Unpack("ink"))
-            else
-                segment.fill:SetColorTexture(Theme.Unpack("accent", 0.15 * hover))
-                segment.label:SetTextColor(Motion.Mix(greyed and "dim" or "muted", "accentHi", hover))
+            if segment:IsShown() then
+                local picked = segment.value == bar.picked
+                local hover = greyed and 0 or Motion:Value(segment, "hover")
+                segment.fill:SetShown(picked or hover > 0)
+                if picked then
+                    segment.fill:SetColorTexture(Theme.Unpack("accent", greyed and 0.45 or 1))
+                    segment.label:SetTextColor(Theme.Unpack("ink"))
+                else
+                    segment.fill:SetColorTexture(Theme.Unpack("accent", 0.15 * hover))
+                    segment.label:SetTextColor(Motion.Mix(greyed and "dim" or "muted", "accentHi", hover))
+                end
             end
         end
     end
+    bar.Paint = Paint
 
-    local function Layout()
-        local left = 1
-        for index, segment in ipairs(bar.segments) do
-            local text = Words(segment.value)
-            bar.options[index] = { text = text, value = segment.value }
-            segment.label:SetText(text)
-            local ok, width = pcall(Theme.TextWidth, "small", text)
-            local w = math.ceil(ok and tonumber(width) or 0) + PAD * 2
-            segment:ClearAllPoints()
-            segment:SetPoint("TOPLEFT", bar, "TOPLEFT", left, -1)
-            segment:SetSize(w, 18)
-            if segment.line then
-                segment.line:SetShown(index > 1)
-            end
-            left = left + w
-        end
-        bar.naturalWidth = left + 1
-        RealSetWidth(bar, bar.naturalWidth)
-    end
-
-    for _, value in ipairs(values) do
-        local segment = CreateFrame("Button", nil, bar)
-        segment.value = value
+    local function Segment(index)
+        local segment = bar.segments[index]
+        if segment then return segment end
+        segment = CreateFrame("Button", nil, bar)
         segment.fill = segment:CreateTexture(nil, "BACKGROUND", nil, 1)
         segment.fill:SetAllPoints(segment)
         segment.line = segment:CreateTexture(nil, "BORDER")
@@ -866,36 +838,50 @@ function Widgets.CreatePickBar(parent, opts)
         segment.label = Theme.CreateLabel(segment, "small", "muted", "CENTER")
         segment.label:SetPoint("CENTER", 0, 0)
         segment:SetScript("OnClick", function(self)
-            if rawget(bar, "greyed") then return end
-            bar:Pick(self.value)
+            if rawget(bar, "greyed") or self.value == bar.picked then return end
+            onPick(self.value, self.option)
         end)
         segment:SetScript("OnEnter", function(self) Motion:Blend(self, "hover", 1, 0.12, Paint) end)
         segment:SetScript("OnLeave", function(self) Motion:Blend(self, "hover", 0, 0.18, Paint) end)
-        bar.segments[#bar.segments + 1] = segment
+        bar.segments[index] = segment
+        return segment
     end
 
-    --- The bar is as wide as its words; a caller's width (FitStepper)
-    --- is left alone so the choices never squeeze.
-    function bar:SetWidth()
-        Layout()
-    end
-
-    function bar:SetValue(value, silent)
-        self.value = Clamp(tonumber(value) or low)
-        -- The words are read again each time, since some follow the game.
-        Layout()
-        words:SetText(Words(self.value))
+    function bar:SetChoices(list)
+        self.options = list
+        local left = 1
+        for index, option in ipairs(list) do
+            local segment = Segment(index)
+            segment.value, segment.option = option.value, option
+            segment.label:SetText(option.text)
+            local width = PickWidth(option.text)
+            segment:ClearAllPoints()
+            segment:SetPoint("TOPLEFT", self, "TOPLEFT", left, -1)
+            segment:SetSize(width, 18)
+            segment.line:SetShown(index > 1)
+            segment:Show()
+            left = left + width
+        end
+        for index = #list + 1, #self.segments do self.segments[index]:Hide() end
+        self.naturalWidth = left + 1
+        RealSetWidth(self, self.naturalWidth)
         Paint()
-        if not silent and opts.onChange then opts.onChange(self.value) end
     end
 
-    function bar:GetValue()
-        return self.value
+    function bar:ShowPick(value)
+        self.picked = value
+        -- A value no choice has shows the drop-down's placeholder (Mixed).
+        local text = rawget(self, "placeholder") or ""
+        for _, option in ipairs(self.options) do
+            if option.value == value then text = option.text end
+        end
+        words:SetText(text)
+        Paint()
     end
 
-    function bar:Pick(value)
-        if Clamp(tonumber(value) or low) ~= self.value then self:SetValue(value) end
-    end
+    --- As wide as its words; a caller's width (FitStepper, EvenSteppers)
+    --- is left alone so the choices never squeeze.
+    function bar:SetWidth() end
 
     --- Greyed out: drawn dim in its place, and a click does nothing.
     function bar:SetEnabled(on)
@@ -907,7 +893,113 @@ function Widgets.CreatePickBar(parent, opts)
         return not rawget(self, "greyed")
     end
 
+    return bar
+end
+
+--- A pick bar for two to four short choices (Off, Shift, Always). It takes
+--- CreateChoice's opts (min, max, step, value, format, onChange) and answers
+--- its calls (SetValue(value, silent), GetValue(), Pick(value), SetEnabled,
+--- IsEnabled, .text, .options), so a row swaps one for the other. More
+--- choices, or words wider than `opts.maxWidth` (PICK_BAR_MAX), keep the
+--- drop-down.
+function Widgets.CreatePickBar(parent, opts)
+    opts = opts or {}
+    local step = opts.step or 1
+    local low = opts.min or 0
+    local high = opts.max or 100
+    local function Words(value)
+        return opts.format and opts.format(value) or tostring(value)
+    end
+
+    local list = {}
+    for value = low, high, step do list[#list + 1] = Words(value) end
+    if not Widgets.FitsPickBar(list, opts.maxWidth) then
+        if Widgets.CreateChoice then return Widgets.CreateChoice(parent, opts) end
+        local options = {}
+        for value = low, high, step do options[#options + 1] = { text = Words(value), value = value } end
+        local dropdown = Widgets.CreateDropdown(parent, options, function(value)
+            if opts.onChange then opts.onChange(value) end
+        end, { width = opts.width })
+        dropdown:SetValue(opts.value or low)
+        return dropdown
+    end
+
+    local function Clamp(value)
+        value = low + math.floor((value - low) / step + 0.5) * step
+        return math.max(low, math.min(high, value))
+    end
+
+    local bar
+    bar = NewPickBar(parent, function(value) bar:Pick(value) end)
+
+    function bar:SetValue(value, silent)
+        self.value = Clamp(tonumber(value) or low)
+        -- The words are read again each time, since some follow the game.
+        local choices = {}
+        for v = low, high, step do choices[#choices + 1] = { text = Words(v), value = v } end
+        self:SetChoices(choices)
+        self:ShowPick(self.value)
+        if not silent and opts.onChange then opts.onChange(self.value) end
+    end
+
+    function bar:GetValue()
+        return self.value
+    end
+
+    function bar:Pick(value)
+        if Clamp(tonumber(value) or low) ~= self.value then self:SetValue(value) end
+    end
+
     bar:SetValue(opts.value or low, true)
+    return bar
+end
+
+--- A pick bar in a drop-down's place: the same arguments as CreateDropdown
+--- (options of { text, value }, onSelect(value, option), opts) and its calls
+--- (SetValue(value) without onSelect, GetValue, SetOptions, SetEnabled,
+--- IsEnabled, .label, .options, .selected). A value no choice has lights
+--- none, as the drop-down showed its placeholder. More than four choices,
+--- words too wide, headers or a multi pick keep the drop-down.
+function Widgets.CreatePickDropdown(parent, options, onSelect, opts)
+    opts = opts or {}
+    local list = {}
+    local plain = not opts.multi
+    for _, option in ipairs(options or {}) do
+        if option.header then plain = false end
+        list[#list + 1] = option.text
+    end
+    if not (plain and Widgets.FitsPickBar(list, opts.maxWidth)) then
+        return Widgets.CreateDropdown(parent, options, onSelect, opts)
+    end
+
+    local bar
+    bar = NewPickBar(parent, function(value, option)
+        bar:SetValue(value)
+        if onSelect then onSelect(value, option) end
+    end)
+    bar.placeholder = opts.placeholder
+
+    function bar:SetValue(value)
+        self.selected = value
+        self:ShowPick(value)
+    end
+
+    function bar:GetValue()
+        return rawget(self, "selected")
+    end
+
+    --- New options; the choice stays when it is still one of them.
+    function bar:SetOptions(newOptions)
+        self:SetChoices(newOptions or {})
+        local value = self.options[1] and self.options[1].value
+        for _, option in ipairs(self.options) do
+            if option.value == self.selected then value = self.selected break end
+        end
+        self:SetValue(value)
+    end
+
+    bar:SetChoices(options)
+    bar:SetValue(nil)
     return bar
 end
 

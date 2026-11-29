@@ -72,6 +72,25 @@ local long = Widgets.CreatePickBar(parent, { min = 1, max = 2, step = 1, value =
     format = function(i) return ("A very long choice name number %d"):format(i) end })
 suite.check("words too wide keep the drop-down", not rawget(long, "isPickBar"))
 
+-- A pick bar in a drop-down's place takes CreateDropdown's arguments.
+local said
+local drop = Widgets.CreatePickDropdown(parent, {
+    { text = "Off", value = "off" }, { text = "Shift", value = "shift" }, { text = "Always", value = "always" },
+}, function(v) said = v end, { placeholder = "Mixed" })
+suite.check("short options make a pick bar", rawget(drop, "isPickBar") and drop:GetValue() == nil)
+suite.check("no pick shows the placeholder", drop.text:GetText() == "Mixed")
+Click(drop.segments[2])
+suite.check("a click picks and says so", drop:GetValue() == "shift" and said == "shift")
+drop:SetValue("always")
+suite.check("SetValue says nothing", drop:GetValue() == "always" and said == "shift")
+drop:SetOptions({ { text = "Shift", value = "shift" }, { text = "Always", value = "always" } })
+suite.check("new options keep the pick", drop:GetValue() == "always" and drop.segments[3]:IsShown() == false)
+local plain = Widgets.CreatePickDropdown(parent, {
+    { text = "One", value = 1 }, { text = "Two", value = 2 }, { text = "Three", value = 3 },
+    { text = "Four", value = 4 }, { text = "Five", value = 5 },
+}, nil, {})
+suite.check("five options keep the drop-down", not rawget(plain, "isPickBar"))
+
 --------------------------------------------------------------------------------
 -- Settings: switches everywhere, and a row click flips its switch
 --------------------------------------------------------------------------------
