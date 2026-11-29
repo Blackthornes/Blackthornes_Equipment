@@ -290,9 +290,12 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
     local slots = SLOTS[equipLoc]
 
     -- A one-handed weapon also fits the off hand, for a character who can
-    -- dual wield and is not holding a shield or book there or swinging a
+    -- dual wield and is not holding a shield there or swinging a
     -- two-hander. Otherwise an empty off hand would make every dagger look
-    -- like an upgrade.
+    -- like an upgrade. A held item there (a book, an orb, a fish) is up
+    -- against the weapon too (a Discord report: a rogue holding a fish got
+    -- no arrow for a dagger in the bags).
+    local heldInOffHand = false
     if equipLoc == "INVTYPE_WEAPON"
         and Weights:CanDualWield(Weights:PlayerClass(), Items:PlayerLevel()) then
         local offHand = Items:Equipped(17)
@@ -301,8 +304,9 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
         local mainInfo = mainHand and Items:Info(mainHand)
         local offIsWeapon = offInfo and (offInfo.equipLoc == "INVTYPE_WEAPON"
             or offInfo.equipLoc == "INVTYPE_WEAPONOFFHAND")
+        heldInOffHand = offInfo and offInfo.equipLoc == "INVTYPE_HOLDABLE" or false
         local mainIsTwoHand = mainInfo and mainInfo.equipLoc == "INVTYPE_2HWEAPON"
-        if offIsWeapon or (not offHand and mainHand and not mainIsTwoHand) then
+        if offIsWeapon or heldInOffHand or (not offHand and mainHand and not mainIsTwoHand) then
             slots = { 16, 17 }
         end
     end
@@ -329,6 +333,11 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
             -- item's stats go for a while). Scoring it as nothing made
             -- anything look like an upgrade, so there's no verdict yet.
             if not score then return nil end
+            -- Put in place of a held item, this weapon deals half its
+            -- damage, so the held item has that half to beat as well.
+            if slot == 17 and heldInOffHand then
+                score = score + self:OffHandCut(link, weights)
+            end
         end
         if not weakest or score < weakest then
             weakest, weakestSlot, wornHit, wornValue = score, slot, hit or 0, value or 0
