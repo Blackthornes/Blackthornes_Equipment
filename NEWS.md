@@ -23,6 +23,10 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.4.1
+
+- Nothing new to try in this one.
+
 ## 2.4.0
 
 - Better or Worse and the lines under it now sit at the bottom of an item's tooltip.

@@ -156,6 +156,7 @@ ns.ForeverQuests = {
     [630] = { title = "Message in a Bottle", min = 45, giver = "Princess Poobah", zone = "Stranglethorn Vale", x = 38.5, y = 80.6, side = "H", rewards = { { 270226, 0, 50, false } } },
     [635] = { title = "Crystal in the Mountains", level = 35, min = 39, side = "H", rewards = {}, money = 1800, xp = 1350 },
     [642] = { title = "The Princess Trapped", level = 37, min = 34, giver = "Shards of Myzrael", zone = "Arathi Highlands", x = 62.6, y = 33.7, side = "H", rewards = {}, money = 4000, xp = 2850 },
+    [648] = { title = "Rescue OOX-17/TN!", min = 48, giver = "Homing Robot OOX-17/TN", zone = "Tanaris", x = 60.2, y = 64.7, side = "H", rewards = { { 270102, 0, 51, false }, { 270103, 0, 51, false } } },
     [649] = { title = "Ripple Recovery", level = 48, min = 44, giver = "Dran Droffers", zone = "Orgrimmar", x = 59.3, y = 36.9, side = "H", rewards = {}, xp = 440 },
     [650] = { title = "Ripple Recovery", min = 44, giver = "Malton Droffers", zone = "Orgrimmar", x = 59.4, y = 37, side = "H", rewards = {}, money = 6600, xp = 4400 },
     [651] = { title = "Stones of Binding", min = 35, giver = "Iridescent Shards", zone = "Arathi Highlands", x = 84.4, y = 31, side = "H", rewards = {}, money = 4500, xp = 2850 },
