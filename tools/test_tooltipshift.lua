@@ -13,19 +13,20 @@ local ITEMS = {
 local shiftDown = false
 _G.IsShiftKeyDown = function() return shiftDown end
 
-local postCall
+local postCalls = {}
+local function postCall(...) for _, fn in ipairs(postCalls) do fn(...) end end
 local ns = env.Load()
 _G.UnitClass = function() return "HUNTER", "HUNTER" end
 env.InstallItems(ITEMS, { [5] = "item:1" })
 _G.Enum = { TooltipDataType = { Item = 0 } }
-_G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCall = fn end }
+_G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCalls[#postCalls + 1] = fn end }
 ns.Tooltip:OnEnable()
 -- Why It's Better is tested in tools/test_whybetter.lua.
 ns.db.whyTooltip = false
 
 local Shift = ns.TooltipShift
 suite.check("the shared file is loaded", type(Shift) == "table")
-suite.check("with this addon's lines", #Shift.KEYS == 6, #Shift.KEYS)
+suite.check("with this addon's lines", #Shift.KEYS == 5, #Shift.KEYS)
 
 -- A player who never touches it: every line reads as it does today.
 suite.check("an on line reads Always", Shift:Mode(ns.db.tooltipLine ~= false, "upgrade") == Shift.ALWAYS)
