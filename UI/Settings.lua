@@ -224,7 +224,7 @@ end
 --- if one writes a key missing here.
 SettingsUI.SETTING_KEYS = {
     "altTooltipLine", "arrowRoute", "autoEquip", "backupWeapons", "bagArrows", "bagSellCoins",
-    "classTraining", "dropsTooltip", "enchantTooltip", "finderAhead",
+    "classTraining", "enchantTooltip", "finderAhead",
     "finderGetNow", "finderScale", "finderShow", "finderZoneOnly",
     "hideQuestTracker", "levelUpCard", "mapPins", "otherPlayersGear", "questArrow", "questArrowSize",
     "questLevelsAbove", "questLogTrackedOnly", "questScale", "rewardButton",
@@ -669,8 +669,6 @@ function SettingsUI:BuildTooltips()
         L["Names the best enchant for a piece you wear."])
     controls.enchantTooltip = ShiftStepper(enchantRow, "enchantTooltip", "enchant")
 
-    local dropsRow = pages:Row("tooltips", 2, L["Boss Drops:"], nil)
-    controls.dropsTooltip = ShiftStepper(dropsRow, "dropsTooltip", "drops")
 end
 
 --- What the Untrained weapons row says: which types this character
@@ -1247,7 +1245,6 @@ function SettingsUI:Refresh()
     controls.whyTooltip:Sync()
     controls.altTooltipLine:Sync()
     controls.enchantTooltip:Sync()
-    controls.dropsTooltip:Sync()
     controls.classTraining:SetChecked(ns.ClassTraining:IsOn())
     for _, entry in ipairs(HUNTING) do
         controls[entry[1]]:SetChecked(ns.db[entry[1]] ~= false)

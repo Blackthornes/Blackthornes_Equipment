@@ -91,8 +91,9 @@ suite.check("nothing to say, no line", Compare.WhyLine({}) == nil and Compare.Wh
 
 -- 4.
 _G.Enum = { TooltipDataType = { Item = 0 } }
-local postCall
-_G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCall = fn end }
+local postCalls = {}
+local function postCall(...) for _, fn in ipairs(postCalls) do fn(...) end end
+_G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCalls[#postCalls + 1] = fn end }
 ns.Tooltip:OnEnable()
 local tip = _G.GameTooltip
 local function Hover(link)
