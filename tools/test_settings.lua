@@ -252,13 +252,11 @@ suite.check("the Window style's Reload sits the same way", controls.windowStyle.
 controls.textSize:Pick(controls.textSize:GetValue() - 1)
 suite.check("back to Normal needs no reload", ns.db.textSize == "normal"
     and not controls.textSize.reload:IsShown())
--- Word choices are drop-downs (the owner, 2026-10-23).
-controls.textSize:GetScript("OnMouseDown")(controls.textSize)
-suite.check("Text size opens a menu of its words", controls.textSize.menu:IsShown()
+-- Short word choices show every choice in a pick bar (the owner, 2026-11-29).
+suite.check("Text size shows its three words in a pick bar", controls.textSize.isPickBar
     and #controls.textSize.options == 3)
-controls.textSize.entries[1]:GetScript("OnClick")()
-suite.check("picking the one shown changes nothing", ns.db.textSize == "normal"
-    and not controls.textSize.menu:IsShown())
+controls.textSize.segments[1]:GetScript("OnClick")(controls.textSize.segments[1])
+suite.check("picking the one shown changes nothing", ns.db.textSize == "normal")
 suite.check("sizes read through the step", ns.Theme.sizes.small == ns.Theme.BASE_SIZES.small)
 
 -- Mute All Sounds: the box, the command and every sister agree.

@@ -543,6 +543,374 @@ function Widgets.CreateCheckbox(parent, text, onToggle, initial)
 end
 
 --------------------------------------------------------------------------------
+-- Switch, pick bar and toggle chips (Settings, the owner said yes 2026-11-29)
+--------------------------------------------------------------------------------
+
+-- The same in all five addons' Widgets.lua; a fix to one belongs in all.
+-- The art is the goal arrow's pill and the game's round mask, both already
+-- shipped, so no file is added.
+local SWITCH_ART = ([[Interface\AddOns\%s\Media\Arrow\]]):format(tostring((...) or ""))
+local SWITCH_ROUND = [[Interface\CharacterFrame\TempPortraitAlphaMask]]
+local SWITCH_WIDTH, SWITCH_HEIGHT, KNOB = 36, 18, 12
+
+Widgets.SWITCH_WIDTH = SWITCH_WIDTH
+
+--- A pill drawn in three slices, so it stretches to any width and keeps
+--- round ends `height` tall.
+local function PillSlices(frame, file, layer, sublevel, height)
+    local parts = {}
+    for index, coords in ipairs({ { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }) do
+        local texture = frame:CreateTexture(nil, layer, nil, sublevel)
+        texture:SetTexture(file)
+        pcall(texture.SetTexCoord, texture, coords[1], coords[2], 0, 1)
+        parts[index] = texture
+    end
+    local left, middle, right = parts[1], parts[2], parts[3]
+    local cap = math.floor(height / 2)
+    left:SetPoint("TOPLEFT")
+    left:SetPoint("BOTTOMLEFT")
+    left:SetWidth(cap)
+    right:SetPoint("TOPRIGHT")
+    right:SetPoint("BOTTOMRIGHT")
+    right:SetWidth(cap)
+    middle:SetPoint("TOPLEFT", left, "TOPRIGHT")
+    middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+    return parts
+end
+
+local function TintSlices(parts, r, g, b, a)
+    for _, texture in ipairs(parts) do texture:SetVertexColor(r, g, b, a or 1) end
+end
+
+--- A settings row (SettingsPages' Page:Row, Tradeskills' CreateRow) flips
+--- the first switch on it when clicked anywhere, so the switch is easy to
+--- hit. Only rows that ask for it (`flipsSwitch`) take one.
+local function JoinRow(parent, control)
+    if type(parent) == "table" and rawget(parent, "flipsSwitch") and not rawget(parent, "rowSwitch") then
+        parent.rowSwitch = control
+    end
+end
+
+--- An on and off switch: a small pill with a round knob, gold and to the
+--- right when on. It takes CreateCheckbox's calls (SetChecked, GetChecked,
+--- SetDisabled, .checked, onToggle(checked)), so a row swaps one for the
+--- other and nothing else changes. `text` is optional: the setting's own
+--- name says what it does, so Settings passes none.
+function Widgets.CreateSwitch(parent, text, onToggle, initial)
+    local switch = CreateFrame("Button", nil, parent)
+    switch:SetHeight(SWITCH_HEIGHT)
+
+    local track = CreateFrame("Frame", nil, switch)
+    track:SetSize(SWITCH_WIDTH, SWITCH_HEIGHT)
+    track:SetPoint("LEFT")
+    local fill = PillSlices(track, SWITCH_ART .. "Pill", "BACKGROUND", 0, SWITCH_HEIGHT)
+    local edge = PillSlices(track, SWITCH_ART .. "PillEdge", "BORDER", 0, SWITCH_HEIGHT)
+
+    local knob = track:CreateTexture(nil, "ARTWORK")
+    knob:SetTexture(SWITCH_ROUND)
+    knob:SetSize(KNOB, KNOB)
+
+    local label
+    if text and text ~= "" then
+        label = Theme.CreateLabel(switch, "small", "text")
+        label:SetPoint("LEFT", track, "RIGHT", 6, 0)
+        label:SetText(text)
+        switch:SetWidth(SWITCH_WIDTH + 6 + Theme.TextWidth("small", text) + 2)
+    else
+        switch:SetWidth(SWITCH_WIDTH)
+    end
+
+    switch.label = label
+    switch.box = track
+    switch.knob = knob
+    switch.isSwitch = true
+    switch.checked = initial and true or false
+    switch.disabled = false
+
+    local travel = SWITCH_WIDTH - KNOB - 6
+    local function PlaceKnob(p)
+        knob:ClearAllPoints()
+        knob:SetPoint("LEFT", track, "LEFT", 3 + travel * p, 0)
+    end
+
+    --- Off: a dark well with a metal edge and a grey knob. On: gold with a
+    --- bright edge and a pale gold knob. The mouse lifts the edge to gold.
+    local function Paint()
+        local hover = switch.disabled and 0 or Motion:Value(switch, "hover")
+        local fade = switch.disabled and 0.45 or 1
+        if switch.checked then
+            TintSlices(fill, Theme.Unpack("accent", fade))
+            TintSlices(edge, Theme.Unpack("accentHi", fade))
+            knob:SetVertexColor(Theme.Unpack("accentHi", fade))
+        else
+            TintSlices(fill, Theme.Unpack("well", fade))
+            local r, g, b = Motion.Mix("metal", "accent", hover)
+            TintSlices(edge, r, g, b, fade)
+            knob:SetVertexColor(Theme.Unpack("muted", fade))
+        end
+        if label then
+            label:SetTextColor(Motion.Mix(switch.disabled and "dim" or "text", "accent", hover))
+        end
+    end
+
+    function switch:SetChecked(value)
+        self.checked = value and true or false
+        Motion:Stop(self, "knob")
+        PlaceKnob(self.checked and 1 or 0)
+        Paint()
+    end
+
+    function switch:GetChecked()
+        return self.checked
+    end
+
+    --- Shows its state but ignores clicks, for a setting this client
+    --- cannot honour.
+    function switch:SetDisabled(disabled)
+        self.disabled = disabled and true or false
+        Paint()
+    end
+
+    switch:SetScript("OnClick", function(self)
+        if self.disabled then return end
+        self.checked = not self.checked
+        Paint()
+        -- The knob slides across rather than jumping.
+        local from, to = self.checked and 0 or 1, self.checked and 1 or 0
+        Motion:Run(self, "knob", 0.16, function(p) PlaceKnob(from + (to - from) * p) end)
+        if onToggle then onToggle(self.checked) end
+    end)
+
+    switch:SetScript("OnEnter", function(self)
+        Motion:Blend(self, "hover", 1, 0.12, Paint)
+    end)
+    switch:SetScript("OnLeave", function(self)
+        Motion:Blend(self, "hover", 0, 0.18, Paint)
+    end)
+
+    PlaceKnob(switch.checked and 1 or 0)
+    Paint()
+    JoinRow(parent, switch)
+    return switch
+end
+
+--- A chip that turns on and off, for a row that picks several things
+--- (Open Butler At: Vendors, Mailboxes, The Bank). Gold when on. It takes
+--- CreateCheckbox's calls too; set the chips side by side with
+--- Widgets.PlaceChips.
+function Widgets.CreateToggleChip(parent, text, onToggle, initial)
+    local chip = CreateFrame("Button", nil, parent)
+    chip:SetHeight(SWITCH_HEIGHT)
+
+    local fill = PillSlices(chip, SWITCH_ART .. "Pill", "BACKGROUND", 0, SWITCH_HEIGHT)
+    local edge = PillSlices(chip, SWITCH_ART .. "PillEdge", "BORDER", 0, SWITCH_HEIGHT)
+
+    local label = Theme.CreateLabel(chip, "small", "text", "CENTER")
+    label:SetPoint("CENTER", 0, 0)
+    label:SetText(text or "")
+    chip:SetWidth(math.ceil(Theme.TextWidth("small", text or "")) + 22)
+
+    chip.label = label
+    chip.isSwitch = true
+    chip.checked = initial and true or false
+    chip.disabled = false
+
+    local function Paint()
+        local hover = chip.disabled and 0 or Motion:Value(chip, "hover")
+        local fade = chip.disabled and 0.45 or 1
+        if chip.checked then
+            TintSlices(fill, Theme.Unpack("accent", fade))
+            TintSlices(edge, Theme.Unpack("accentHi", fade))
+            label:SetTextColor(Theme.Unpack("ink", fade))
+        else
+            TintSlices(fill, Theme.Unpack("well", fade))
+            local r, g, b = Motion.Mix("borderLit", "accent", hover)
+            TintSlices(edge, r, g, b, fade)
+            label:SetTextColor(Motion.Mix(chip.disabled and "dim" or "muted", "accent", hover))
+        end
+    end
+
+    function chip:SetChecked(value)
+        self.checked = value and true or false
+        Paint()
+    end
+    function chip:GetChecked() return self.checked end
+    function chip:SetDisabled(disabled)
+        self.disabled = disabled and true or false
+        Paint()
+    end
+
+    chip:SetScript("OnClick", function(self)
+        if self.disabled then return end
+        self:SetChecked(not self.checked)
+        if onToggle then onToggle(self.checked) end
+    end)
+    chip:SetScript("OnEnter", function(self) Motion:Blend(self, "hover", 1, 0.12, Paint) end)
+    chip:SetScript("OnLeave", function(self) Motion:Blend(self, "hover", 0, 0.18, Paint) end)
+
+    Paint()
+    return chip
+end
+
+--- Set chips in a line from `x`, `y` on `parent`, `gap` apart.
+function Widgets.PlaceChips(parent, chips, x, y, gap)
+    local left = x or 0
+    for _, chip in ipairs(chips) do
+        chip:ClearAllPoints()
+        chip:SetPoint("TOPLEFT", parent, "TOPLEFT", left, y or 0)
+        left = left + chip:GetWidth() + (gap or 6)
+    end
+    return left - (gap or 6)
+end
+
+-- How wide a pick bar may grow before it stays a drop-down.
+Widgets.PICK_BAR_MAX = 150
+
+--- Every choice shown side by side, the picked one in gold, for two to
+--- four short choices (Off, Shift, Always). It takes CreateChoice's opts
+--- (min, max, step, value, format, onChange, width) and answers its calls
+--- (SetValue(value, silent), GetValue(), Pick(value), SetEnabled,
+--- IsEnabled, .text, .options), so a row swaps one for the other. More
+--- choices, or words too wide for `opts.maxWidth` (PICK_BAR_MAX), keep the
+--- drop-down: CreateChoice is returned then.
+function Widgets.CreatePickBar(parent, opts)
+    opts = opts or {}
+    local step = opts.step or 1
+    local low = opts.min or 0
+    local high = opts.max or 100
+    local function Words(value)
+        return opts.format and opts.format(value) or tostring(value)
+    end
+
+    local values = {}
+    for value = low, high, step do values[#values + 1] = value end
+    local PAD = 8
+    local natural = 0
+    for _, value in ipairs(values) do
+        local ok, width = pcall(Theme.TextWidth, "small", Words(value))
+        natural = natural + math.ceil(ok and tonumber(width) or 0) + PAD * 2
+    end
+    if #values < 2 or #values > 4 or natural > (opts.maxWidth or Widgets.PICK_BAR_MAX) then
+        return Widgets.CreateChoice(parent, opts)
+    end
+
+    local function Clamp(value)
+        value = low + math.floor((value - low) / step + 0.5) * step
+        return math.max(low, math.min(high, value))
+    end
+
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetHeight(20)
+    bar.isPickBar = true
+    local RealSetWidth = bar.SetWidth
+    bar.options = {}
+    bar.segments = {}
+    local frame = Theme.Fill(bar, "well")
+    bar.background = frame
+    Theme.Border(bar, "metal")
+
+    -- What the drop-down showed, for code that reads the pick's words.
+    local words = bar:CreateFontString(nil, "OVERLAY")
+    if words.SetFontObject and GameFontNormalSmall then pcall(words.SetFontObject, words, GameFontNormalSmall) end
+    words:Hide()
+    bar.text = words
+    bar.label = words
+
+    local function Paint()
+        local greyed = rawget(bar, "greyed")
+        for _, segment in ipairs(bar.segments) do
+            local picked = segment.value == bar.value
+            local hover = greyed and 0 or Motion:Value(segment, "hover")
+            segment.fill:SetShown(picked or hover > 0)
+            if picked then
+                segment.fill:SetColorTexture(Theme.Unpack("accent", greyed and 0.45 or 1))
+                segment.label:SetTextColor(Theme.Unpack("ink"))
+            else
+                segment.fill:SetColorTexture(Theme.Unpack("accent", 0.15 * hover))
+                segment.label:SetTextColor(Motion.Mix(greyed and "dim" or "muted", "accentHi", hover))
+            end
+        end
+    end
+
+    local function Layout()
+        local left = 1
+        for index, segment in ipairs(bar.segments) do
+            local text = Words(segment.value)
+            bar.options[index] = { text = text, value = segment.value }
+            segment.label:SetText(text)
+            local ok, width = pcall(Theme.TextWidth, "small", text)
+            local w = math.ceil(ok and tonumber(width) or 0) + PAD * 2
+            segment:ClearAllPoints()
+            segment:SetPoint("TOPLEFT", bar, "TOPLEFT", left, -1)
+            segment:SetSize(w, 18)
+            if segment.line then
+                segment.line:SetShown(index > 1)
+            end
+            left = left + w
+        end
+        bar.naturalWidth = left + 1
+        RealSetWidth(bar, bar.naturalWidth)
+    end
+
+    for _, value in ipairs(values) do
+        local segment = CreateFrame("Button", nil, bar)
+        segment.value = value
+        segment.fill = segment:CreateTexture(nil, "BACKGROUND", nil, 1)
+        segment.fill:SetAllPoints(segment)
+        segment.line = segment:CreateTexture(nil, "BORDER")
+        segment.line:SetPoint("TOPLEFT")
+        segment.line:SetPoint("BOTTOMLEFT")
+        segment.line:SetWidth(1)
+        segment.line:SetColorTexture(Theme.Unpack("border"))
+        segment.label = Theme.CreateLabel(segment, "small", "muted", "CENTER")
+        segment.label:SetPoint("CENTER", 0, 0)
+        segment:SetScript("OnClick", function(self)
+            if rawget(bar, "greyed") then return end
+            bar:Pick(self.value)
+        end)
+        segment:SetScript("OnEnter", function(self) Motion:Blend(self, "hover", 1, 0.12, Paint) end)
+        segment:SetScript("OnLeave", function(self) Motion:Blend(self, "hover", 0, 0.18, Paint) end)
+        bar.segments[#bar.segments + 1] = segment
+    end
+
+    --- The bar is as wide as its words; a caller's width (FitStepper)
+    --- is left alone so the choices never squeeze.
+    function bar:SetWidth()
+        Layout()
+    end
+
+    function bar:SetValue(value, silent)
+        self.value = Clamp(tonumber(value) or low)
+        -- The words are read again each time, since some follow the game.
+        Layout()
+        words:SetText(Words(self.value))
+        Paint()
+        if not silent and opts.onChange then opts.onChange(self.value) end
+    end
+
+    function bar:GetValue()
+        return self.value
+    end
+
+    function bar:Pick(value)
+        if Clamp(tonumber(value) or low) ~= self.value then self:SetValue(value) end
+    end
+
+    --- Greyed out: drawn dim in its place, and a click does nothing.
+    function bar:SetEnabled(on)
+        self.greyed = not on
+        Paint()
+    end
+
+    function bar:IsEnabled()
+        return not rawget(self, "greyed")
+    end
+
+    bar:SetValue(opts.value or low, true)
+    return bar
+end
+
+--------------------------------------------------------------------------------
 -- Stepper
 --------------------------------------------------------------------------------
 

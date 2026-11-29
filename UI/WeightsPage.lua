@@ -284,7 +284,7 @@ function WeightsPage:BuildPickers()
     end, { width = specWidth })
     self.specPicker:SetPoint("LEFT", specLabel, "RIGHT", 10, 0)
 
-    self.allStats = Widgets.CreateCheckbox(panel, L["Every stat"], function()
+    self.allStats = Widgets.CreateSwitch(panel, L["Every stat"], function()
         WeightsPage:Refresh()
     end, false)
     self.allStats:SetPoint("LEFT", self.specPicker, "RIGHT", 22, 0)
