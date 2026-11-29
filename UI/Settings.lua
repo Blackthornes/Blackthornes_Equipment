@@ -503,15 +503,15 @@ function SettingsUI:BuildShareBox()
     local text = L["Share your data with Blackthornes to improve the Equipment AddOn."]
     local holder = CreateFrame("Frame", nil, pages.pages.about.content)
     holder:SetSize(COLUMN_WIDTH, 36)
-    local box = Widgets.CreateCheckbox(holder, text, function(checked)
+    local box = Widgets.CreateSwitch(holder, text, function(checked)
         ns.Contribute:SetOn(checked)
         SettingsUI:Refresh()
     end, false)
     box:SetPoint("TOPLEFT", 0, -2)
     box:SetWidth(COLUMN_WIDTH)
     box.label:ClearAllPoints()
-    box.label:SetPoint("TOPLEFT", box, "TOPLEFT", 20, -1)
-    box.label:SetWidth(COLUMN_WIDTH - 24)
+    box.label:SetPoint("TOPLEFT", box, "TOPLEFT", Widgets.SWITCH_WIDTH + 6, -1)
+    box.label:SetWidth(COLUMN_WIDTH - Widgets.SWITCH_WIDTH - 10)
     box.label:SetJustifyH("LEFT")
     if box.label.SetWordWrap then box.label:SetWordWrap(true) end
     local ok, tall = pcall(box.label.GetStringHeight, box.label)
@@ -526,7 +526,7 @@ end
 
 --- A tick box on `row` that saves `key` and calls `after` when it changes.
 local function Tick(row, text, key, initial, after)
-    local box = Widgets.CreateCheckbox(row, text, function(checked)
+    local box = Widgets.CreateSwitch(row, text, function(checked)
         ns.db[key] = checked
         if after then after(checked) end
     end, initial)
@@ -540,7 +540,7 @@ end
 local function ShiftStepper(row, key, lineKey)
     local Shift = ns.TooltipShift
     local function IsOn() return ns.db[key] ~= false end
-    local stepper = Widgets.CreateChoice(row, {
+    local stepper = Widgets.CreatePickBar(row, {
         min = 0, max = 2, step = 1, value = Shift:Mode(IsOn(), lineKey),
         format = function(value) return Shift.NAMES[value] end,
         onChange = function(value)
@@ -569,7 +569,7 @@ function SettingsUI:BuildGear()
     pages:Section("gear", 2, L["JUDGING GEAR"])
 
     local specRow = pages:Row("gear", 2, L["Main Spec:"], function() return SettingsUI:SpecHint() end)
-    controls.spec = Widgets.CreateChoice(specRow, {
+    controls.spec = Widgets.CreatePickBar(specRow, {
         min = 1, max = #SettingsUI:SpecChoices(), step = 1, value = 1,
         format = function(index)
             local choices, specs = SettingsUI:SpecChoices()
@@ -588,7 +588,7 @@ function SettingsUI:BuildGear()
 
     -- The Off Spec (Logic/OffSpec.lua): starts on None, saved per character.
     local offRow = pages:Row("gear", 2, L["Off Spec:"], L["Pick None to turn it off. Starts on None."])
-    controls.offSpec = Widgets.CreateChoice(offRow, {
+    controls.offSpec = Widgets.CreatePickBar(offRow, {
         min = 1, max = #SettingsUI:OffSpecChoices(), step = 1, value = SettingsUI:OffSpecIndex(),
         format = function(index)
             local choices, specs = SettingsUI:OffSpecChoices()
@@ -607,7 +607,7 @@ function SettingsUI:BuildGear()
     -- Saved per character, since the armor a class wears is its own.
     local armorRow = pages:Row("gear", 2, L["Best Armor Only:"],
         L["Only shows armor of the heaviest kind you can wear. Cloaks, rings, necks and trinkets still show."])
-    controls.bestArmorOnly = Widgets.CreateCheckbox(armorRow, L["On"], function(checked)
+    controls.bestArmorOnly = Widgets.CreateSwitch(armorRow, nil, function(checked)
         if ns.Compare then ns.Compare:SetBestArmorOnly(checked) end
     end, ns.Compare and ns.Compare.BestArmorOnly() or false)
     controls.bestArmorOnly:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -623,7 +623,7 @@ function SettingsUI:BuildGear()
         local skills = ns.WeaponSkills
         return (skills and skills:AnyHidden()) and 0 or 1
     end
-    controls.weapons = Widgets.CreateChoice(weaponsRow, {
+    controls.weapons = Widgets.CreatePickBar(weaponsRow, {
         min = 0, max = 1, step = 1, value = WeaponsShown(),
         format = function(value) return weaponNames[value] end,
         onChange = function(value)
@@ -727,7 +727,7 @@ function SettingsUI:BuildShowGrid()
 
     local function Plain(key, initial, after)
         return function(parent, text)
-            return Widgets.CreateCheckbox(parent, text, function(checked)
+            return Widgets.CreateSwitch(parent, text, function(checked)
                 ns.db[key] = checked
                 if after then after(checked) end
             end, initial)
@@ -768,20 +768,20 @@ function SettingsUI:BuildShowGrid()
         -- Off unless the player turns it on, unlike the rest.
         { "upgradeQuest", L["Upgrade Quest:"], L["A quest for your best next upgrade, with steps to get it."],
           function(parent, text)
-              return Widgets.CreateCheckbox(parent, text, function(checked)
+              return Widgets.CreateSwitch(parent, text, function(checked)
                   if ns.UpgradeQuest then ns.UpgradeQuest:SetEnabled(checked) end
               end, false)
           end },
         { "questArrow", L["Quest Arrow:"], L["Points the way to the quest's next place. Click a step to aim it."],
           function(parent, text)
-              return Widgets.CreateCheckbox(parent, text, function(checked)
+              return Widgets.CreateSwitch(parent, text, function(checked)
                   if ns.QuestArrow then ns.QuestArrow:SetOn(checked) end
               end, false)
           end },
         { "classTraining", L["Class Training:"],
           L["The Training tab shows spells you can learn and their cost. Visit a class trainer once so prices show."],
           function(parent, text)
-              return Widgets.CreateCheckbox(parent, text, function(checked)
+              return Widgets.CreateSwitch(parent, text, function(checked)
                   ns.ClassTraining:SetOn(checked)
               end, ns.ClassTraining:IsOn())
           end },
@@ -811,7 +811,7 @@ function SettingsUI:BuildShowGrid()
         { "backupWeapons", L["Backup Weapon Set:"],
           L["Keeps your best one-hander and off hand in mind while you use a two-hander, or your best two-hander while you use a pair. Shows a card on My Gear and tells you when the other set wins."],
           function(parent, text)
-              return Widgets.CreateCheckbox(parent, text, function(checked)
+              return Widgets.CreateSwitch(parent, text, function(checked)
                   if ns.BackupWeapons then ns.BackupWeapons:SetOn(checked) end
               end, false)
           end },
@@ -835,7 +835,7 @@ function SettingsUI:BuildShowGrid()
                 local box = cell[4](row, name)
                 box:SetPoint("TOPLEFT", (side - 1) * half, -3)
                 -- A long name in another language wraps in its half.
-                local room = half - 28
+                local room = half - Widgets.SWITCH_WIDTH - 10
                 if Theme.TextWidth("small", name) > room then
                     box.label:SetWidth(room)
                     box.label:SetWordWrap(true)
@@ -896,11 +896,11 @@ function SettingsUI:BuildQuest()
     -- "Change on a new zone" (the owner asked 2026-10-08), side by side.
     local soloRow = pages:Row("quest", 1, L["Quest Filters:"],
         L["Solo Only skips group quests. Zone Swap picks new quests in each new zone while This Zone Only is ticked."])
-    controls.soloQuests = Widgets.CreateCheckbox(soloRow, L["Solo Only"], function(checked)
+    controls.soloQuests = Widgets.CreateSwitch(soloRow, L["Solo Only"], function(checked)
         if ns.Finder then ns.Finder:SetSoloOnly(checked) end
     end, false)
     controls.soloQuests:SetPoint("TOPLEFT", CONTROL_X, -2)
-    controls.questZoneSwap = Widgets.CreateCheckbox(soloRow, L["Zone Swap"], function(checked)
+    controls.questZoneSwap = Widgets.CreateSwitch(soloRow, L["Zone Swap"], function(checked)
         if ns.UpgradeQuest then ns.UpgradeQuest:SetZoneSwap(checked) end
     end, true)
     -- Past the first box however long its words run (German runs longer).
@@ -916,7 +916,7 @@ function SettingsUI:BuildQuest()
     end
     local styleRow = pages:Row("quest", 1, L["How You Gear Up:"], "")
     controls.questStyleRow = styleRow
-    controls.questStyle = Widgets.CreateChoice(styleRow, {
+    controls.questStyle = Widgets.CreatePickBar(styleRow, {
         min = 1, max = math.max(1, #styles), step = 1, value = 1,
         format = function(index) return styles[index] and styles[index].label or L["Anything"] end,
         onChange = function(index)
@@ -935,7 +935,7 @@ function SettingsUI:BuildQuest()
     -- the biggest % gain, off unless ticked.
     local biggestRow = pages:Row("quest", 1, L["Biggest Upgrade First:"],
         L["Picks the upgrade with the biggest % gain on each tab, even when it's far away or harder to get."])
-    controls.questBiggest = Widgets.CreateCheckbox(biggestRow, L["On"], function(checked)
+    controls.questBiggest = Widgets.CreateSwitch(biggestRow, nil, function(checked)
         if ns.UpgradeQuest then ns.UpgradeQuest:SetBiggestFirst(checked) end
     end, false)
     controls.questBiggest:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -953,7 +953,7 @@ function SettingsUI:BuildQuest()
     -- TomTom's arrow instead of the dial, when TomTom is installed.
     local tomtomRow = pages:Row("quest", 2, L["Use TomTom:"],
         L["With TomTom installed, its arrow shows the way instead."])
-    controls.useTomTom = Widgets.CreateCheckbox(tomtomRow, L["On"], function(checked)
+    controls.useTomTom = Widgets.CreateSwitch(tomtomRow, nil, function(checked)
         if ns.TomTom then ns.TomTom:SetOn(checked) end
     end, true)
     controls.useTomTom:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -962,7 +962,7 @@ function SettingsUI:BuildQuest()
     -- unticked.
     local routeRow = pages:Row("quest", 2, L["Guide Me:"],
         L["When the place is in another zone or across the sea, the arrow leads you there step by step."])
-    controls.arrowRoute = Widgets.CreateCheckbox(routeRow, L["On"], function(checked)
+    controls.arrowRoute = Widgets.CreateSwitch(routeRow, nil, function(checked)
         if ns.Travel then ns.Travel:SetOn(checked) end
     end, true)
     controls.arrowRoute:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -970,7 +970,7 @@ function SettingsUI:BuildQuest()
     -- How big the whole arrow is drawn, 100% unless picked (the owner,
     -- 2026-10-26). The arrow keeps its spot.
     local arrowSizeRow = pages:Row("quest", 2, L["Arrow Size:"], nil)
-    controls.arrowSize = Widgets.CreateChoice(arrowSizeRow, {
+    controls.arrowSize = Widgets.CreatePickBar(arrowSizeRow, {
         min = 50, max = 100, step = 25, value = 100,
         format = function(percent) return ("%d%%"):format(percent) end,
         onChange = function(percent)
@@ -990,14 +990,14 @@ function SettingsUI:BuildQuest()
         ns.HandleSlash("quest log")
     end, { width = 64, height = 20 })
     controls.questLogOpen:SetPoint("TOPLEFT", CONTROL_X, 0)
-    controls.questLogTracked = Widgets.CreateCheckbox(logRow, L["Tracked Only"], function(checked)
+    controls.questLogTracked = Widgets.CreateSwitch(logRow, L["Tracked Only"], function(checked)
         if ns.QuestLogUI then ns.QuestLogUI:SetTrackedOnly(checked) end
     end, false)
     controls.questLogTracked:SetPoint("TOPLEFT", CONTROL_X + math.max(76, controls.questLogOpen:GetWidth() + 12), -2)
 
     local trackerRow = pages:Row("quest", 2, L["Hide Game's Tracker:"],
         L["Hides the game's quest tracker while the panel is up."])
-    controls.hideQuestTracker = Widgets.CreateCheckbox(trackerRow, L["On"], function(checked)
+    controls.hideQuestTracker = Widgets.CreateSwitch(trackerRow, nil, function(checked)
         if ns.QuestLogUI then ns.QuestLogUI:SetHidesTracker(checked) end
     end, false)
     controls.hideQuestTracker:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1071,7 +1071,7 @@ function SettingsUI:BuildGeneral()
         end
         return 1
     end
-    controls.effects = Widgets.CreateChoice(effectsRow, {
+    controls.effects = Widgets.CreatePickBar(effectsRow, {
         min = 1, max = #Motion.LEVELS, step = 1, value = EffectIndex(),
         format = function(index) return effectNames[Motion.LEVELS[index]] end,
         onChange = function(index) Motion.SetLevel(Motion.LEVELS[index]) end,
@@ -1082,7 +1082,7 @@ function SettingsUI:BuildGeneral()
     -- Quiets every sound every Blackthornes addon plays (UI/SharedChoices.lua,
     -- a player asked, 2026-11-12). Off unless ticked; ticked in one is ticked in all.
     local muteRow = pages:Row("all", 1, L["Mute All Sounds:"], nil)
-    controls.muteSounds = Widgets.CreateCheckbox(muteRow, L["On"], function(checked)
+    controls.muteSounds = Widgets.CreateSwitch(muteRow, nil, function(checked)
         SettingsUI:SetMuteSounds(checked)
     end, false)
     controls.muteSounds:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1090,7 +1090,7 @@ function SettingsUI:BuildGeneral()
     -- One minimap button for every Blackthornes addon (UI/SharedMinimap.lua,
     -- the owner, 2026-10-28): ticked unless unticked, the same in all five.
     local combineRow = pages:Row("all", 1, L["Combine Addon Buttons:"], nil)
-    controls.combineButtons = Widgets.CreateCheckbox(combineRow, L["On"], function(checked)
+    controls.combineButtons = Widgets.CreateSwitch(combineRow, nil, function(checked)
         if ns.SharedMinimap then ns.SharedMinimap.SetCombined(checked) end
     end, true)
     controls.combineButtons:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1099,7 +1099,7 @@ function SettingsUI:BuildGeneral()
     -- owner, 2026-10-30): off unless ticked, the same in all five. Ticked or
     -- not, Settings opens again where it now belongs.
     local oneRow = pages:Row("all", 1, L["One Window:"], nil)
-    controls.oneWindow = Widgets.CreateCheckbox(oneRow, L["On"], function(checked)
+    controls.oneWindow = Widgets.CreateSwitch(oneRow, nil, function(checked)
         SettingsUI:SetOneWindow(checked)
     end, false)
     controls.oneWindow:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1129,7 +1129,7 @@ function SettingsUI:BuildGeneral()
     -- addons the player does not have. Off here is off in all of them.
     local sistersRow = pages:Row("all", 1, L["Sister Addons:"],
         L["Says once in chat which Blackthornes addons you don't have."])
-    controls.sisters = Widgets.CreateCheckbox(sistersRow, L["On"], function(checked)
+    controls.sisters = Widgets.CreateSwitch(sistersRow, nil, function(checked)
         ns.SisterNote:SetOn(checked)
     end, true)
     controls.sisters:SetPoint("TOPLEFT", CONTROL_X, -2)
@@ -1156,7 +1156,7 @@ function SettingsUI:BuildGeneral()
         local id = spec[1]
         local row = pages:Row("general", 2, spec[2], nil)
         local names = see and see.Names() or { [0] = L["Off"] }
-        local choice = Widgets.CreateChoice(row, {
+        local choice = Widgets.CreatePickBar(row, {
             min = 0, max = see and #see.LEVELS or 0, step = 1, value = see and see:Level(id) or 0,
             format = function(level) return names[level] end,
             onChange = function(level) if see then see:Set(id, level) end end,
@@ -1183,7 +1183,7 @@ function SettingsUI:WindowStyleControl(row)
     end
 
     local reload
-    local stepper = Widgets.CreateChoice(row, {
+    local stepper = Widgets.CreatePickBar(row, {
         min = 1, max = #styles, step = 1,
         format = function(value) return self.WINDOW_STYLE_LABELS[styles[value]] end,
         onChange = function(value)

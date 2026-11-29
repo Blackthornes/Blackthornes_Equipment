@@ -220,7 +220,7 @@ function Characters:BuildRow(index)
     row.class = Theme.CreateLabel(row, "small", "muted")
     row.class:SetPoint("LEFT", row, "LEFT", classX, 0)
 
-    row.skip = Widgets.CreateCheckbox(row, "", function(checked)
+    row.skip = Widgets.CreateSwitch(row, "", function(checked)
         if row.key and ns.Alts then ns.Alts:SetSkipped(row.key, checked) end
     end, false)
     row.skip:SetPoint("LEFT", row, "LEFT", skipX, 0)

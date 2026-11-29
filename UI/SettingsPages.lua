@@ -448,6 +448,14 @@ function Page:Row(pageKey, column, labelText, description)
     row.labelText = labelText
     row:EnableMouse(true)
     row:SetScript("OnEnter", LightRow)
+    -- A click anywhere on the row flips its switch (Widgets.CreateSwitch
+    -- joins the row it is made on), so the switch is easy to hit.
+    row.flipsSwitch = true
+    row:SetScript("OnMouseUp", function(self, button)
+        local switch = rawget(self, "rowSwitch")
+        local click = switch and button ~= "RightButton" and switch:GetScript("OnClick")
+        if click then click(switch, "LeftButton") end
+    end)
 
     -- "muted" rather than "dim": the small print says what each setting
     -- does, and "dim" was hard to read on the panel (Tradeskills found).
@@ -555,7 +563,7 @@ function Page:BuildBar()
     end
 
     -- The house order for an option bar: search, then tick boxes.
-    self.describe = Widgets.CreateCheckbox(bar, L["Show Descriptions"], function(checked)
+    self.describe = (Widgets.CreateSwitch or Widgets.CreateCheckbox)(bar, L["Show Descriptions"], function(checked)
         self:DB().settingsDescriptions = checked
         self:ShowDescriptions(checked)
     end, false)
@@ -838,7 +846,7 @@ function SettingsPages.AfterUpdatesControl(row, x, getWhatsNew)
     for _, value in ipairs(SettingsPages.AFTER_UPDATES) do
         widest = math.max(widest, Theme.TextWidth("small", words[value]) or 0)
     end
-    local control = Widgets.CreateDropdown(row, options, function(value)
+    local control = (Widgets.CreatePickDropdown or Widgets.CreateDropdown)(row, options, function(value)
         local whatsNew = getWhatsNew()
         if not whatsNew then return end
         pcall(whatsNew.SetOn, whatsNew, value ~= "off")
@@ -904,7 +912,7 @@ function SettingsPages.TextSizeControl(row, x, db)
     local sizes = SettingsPages.TEXT_SIZES
 
     local reload
-    local stepper = Widgets.CreateChoice(row, {
+    local stepper = (Widgets.CreatePickBar or Widgets.CreateChoice)(row, {
         min = 1, max = #sizes, step = 1,
         format = function(value) return SettingsPages.TEXT_LABELS[sizes[value]] end,
         onChange = function(value)
@@ -962,7 +970,7 @@ function SettingsPages.LookControl(row, x, kind)
     local names = SettingsPages.LOOK_NAMES[kind]
 
     local reload
-    local stepper = Widgets.CreateChoice(row, {
+    local stepper = (Widgets.CreatePickBar or Widgets.CreateChoice)(row, {
         min = 1, max = #values, step = 1,
         format = function(value) return names[values[value]] end,
         onChange = function(value)
