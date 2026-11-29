@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.4.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Better or Worse at the bottom.** Better or Worse and the lines under it now sit at the bottom of an item's tooltip, below other addons' lines.
+- **Drops From removed.** The boss drop line is gone from tooltips, with its row on the Settings page. The Equipment window still shows drops.
+- **Settings switches.** Every check box on the Settings pages is now a switch, and short lists show each choice side by side. Click anywhere on a row to flip its switch. Your settings stay as they were.
+
+Fixes:
+
+- A dagger or other one-hand weapon in your bags now gets an arrow when you hold an item in your off hand, if your class can dual wield.
+
 ## 2.3.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
