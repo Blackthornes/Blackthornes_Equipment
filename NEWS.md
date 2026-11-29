@@ -23,6 +23,15 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.4.0
+
+- Better or Worse and the lines under it now sit at the bottom of an item's tooltip.
+- The boss drop line is gone from tooltips. The Equipment window still shows drops.
+- Settings use switches in place of check boxes, and short lists show each choice side by side. Click anywhere on a row to flip its switch.
+
+Fixes and changes:
+- A one-hand weapon in your bags now gets an arrow when you hold an item in your off hand, if your class can dual wield.
+
 ## 2.3.1
 
 Fixes and changes:
