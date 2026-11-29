@@ -611,7 +611,8 @@ function Widgets.CreateSwitch(parent, text, onToggle, initial)
     knob:SetSize(KNOB, KNOB)
 
     local label
-    if text and text ~= "" then
+    -- "" still makes the label, for a list that names its rows later.
+    if text ~= nil then
         label = Theme.CreateLabel(switch, "small", "text")
         label:SetPoint("LEFT", track, "RIGHT", 6, 0)
         label:SetText(text)
