@@ -84,8 +84,9 @@ suite.check("and at 20 just where",
 -- On the tooltip, under the verdict and wrapped.
 ns = Load("Horde")
 _G.Enum = { TooltipDataType = { Item = 0 } }
-local postCall
-_G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCall = fn end }
+local postCalls = {}
+local function postCall(...) for _, fn in ipairs(postCalls) do fn(...) end end
+_G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCalls[#postCalls + 1] = fn end }
 local wraps = {}
 _G.GameTooltip.AddLine = function(self, text, _, _, _, wrap)
     self._lines[#self._lines + 1] = text

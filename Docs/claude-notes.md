@@ -1202,6 +1202,7 @@ Boss drops on the tooltip (the owner approved the words, 2026-10-22):
 item's `d`, the dungeon named by `DQ.Dungeon`). "Boss Drops:" on the
 Gear page, Off, Shift or Always (`dropsTooltip`, on unless unticked,
 never rename it; Shift key "drops"). Tested in `tools/test_tooltip.lua`.
+Taken off tooltips 2026-11-29: see "Better or worse at the tooltip's bottom".
 
 Dungeon Loot (the owner said build it, 2026-10-22, from a mockup whose
 words he approved): what each dungeon's bosses drop, upgrades marked.
@@ -3841,3 +3842,28 @@ from `Dock` and `Undock`, only when it changed (`frame.blackthornesStrata`),
 so leaving the vendor, or moving beside the mailbox or the character sheet,
 puts it back at `HIGH`. Clicking still brings it to the front of its layer.
 Tested in `tools/test_sharedwindow.lua` (18). Not yet seen in game.
+
+## Better or worse at the tooltip's bottom (2026-11-29)
+
+The owner asked: Equipment's better or worse lines go at the very bottom of
+an item's tooltip, so they are easy to find, and the boss drop line comes
+off tooltips (the Equipment window still shows it).
+
+- Lines from `Tooltip:WorkOutLines` that say better or worse carry
+  `bottom = true`: the verdict, Main Spec and Off Spec, the backup set lines,
+  Why It's Better and the weapon master under the verdict. Best Enchant,
+  Random Roll, Upgrades for Alts, Kept and Crafting stay in the shared block
+  (`Equipment:advice`).
+- `Tooltip:InstallBottom` hooks item tooltips a frame after login
+  (`C_Timer.After(0)` from `OnEnable`), so its post-call runs after the
+  shared block's and after the hooks other addons made as they loaded.
+  `Tooltip:WriteBottom` puts the bottom lines on last: straight on from the
+  block when nothing came after it, else under a blank row with its own gold
+  line (`TooltipBlock.PlaceRule(tooltip, row, Tooltip.bottomRules)`). Lines
+  on Shift come last within it. Once a showing, like the block.
+- No change to `UI/TooltipBlock.lua`; the order holds with Farmer,
+  Tradeskills and Butler loaded, since their lines all sit in the block.
+- The drop line is gone: no `Equipment:source` part, no "Boss Drops:" row on
+  the Tooltips page, "drops" out of `TooltipShift.KEYS`. `dropsTooltip` stays
+  in old saves, read by nothing (never reuse the name).
+- Tested in `tools/test_tooltip.lua`.
