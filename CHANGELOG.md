@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.4.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Closing the quest arrow with the red X also takes off the big map marker.
+- **Fix.** Taking Equipment's waypoint off TomTom, or clearing it from TomTom's arrow, puts the arrow away for good.
+- **Fix.** A newer Blackthornes arrow puts this one away for good once it has shown.
+
 ## 2.4.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
