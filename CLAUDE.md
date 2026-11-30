@@ -86,7 +86,9 @@ that touches one.
 - **Every arrow can be put away** (the owner, 2026-11-29): the red close
   gem cancels what the arrow tracked and takes its map marker off, and
   taking its waypoint off TomTom (or off TomTom's arrow) does the same,
-  with or without TomTom. Never bring back an arrow the player put away.
+  with or without TomTom. A newer Blackthornes arrow taking over puts an
+  arrow that has shown away for good. Never bring back an arrow the player
+  put away.
 - **No red gems on a rim's ends** (the owner, 2026-11-22): never put red
   circles on the left and right of a window, plaque or pop-up, in any
   addon. The red close gem (the X) and the corner gems stay.

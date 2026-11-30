@@ -435,9 +435,21 @@ do
     shared.wants.Other, shared.claims.Other = true, 1e12
     ArrowUI:Draw(true)
     suite.check("another addon's arrow aimed later takes it away", Count() == 0)
+    -- Having shown, it is put away for good, not brought back when the
+    -- newer one goes (the owner, 2026-11-30).
+    suite.check("and this arrow is put away for good", not Arrow.IsOn() and shared.wants["Equipment"] == nil)
     shared.wants.Other, shared.claims.Other = nil, nil
     ArrowUI:Draw(true)
-    suite.check("and it comes back once that one is put away", Count() == 1)
+    suite.check("and it does not come back once that one is put away", Count() == 0 and not Arrow.IsOn())
+    -- One that never showed yet (another arrow up at login) waits, then shows.
+    ArrowUI.shown = nil
+    shared.wants.Other, shared.claims.Other = true, 1e12
+    ns.HandleSlash("arrow on")
+    ArrowUI:Draw(true)
+    suite.check("one that never showed waits behind the other", Arrow.IsOn() and Count() == 0)
+    shared.wants.Other, shared.claims.Other = nil, nil
+    ArrowUI:Draw(true)
+    suite.check("and shows once the other goes", Arrow.IsOn() and Count() == 1)
 
     ns.HandleSlash("arrow tomtom off")
     ArrowUI:Draw(true)

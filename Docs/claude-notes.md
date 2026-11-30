@@ -3911,3 +3911,10 @@ arrow goes from our waypoint to nothing, and `Take` then forgets the arrow.
 Another waypoint taking TomTom's arrow is not a clearing. This arrow walks a list of places (`TomTomLink.LIST = true`), so a waypoint TomTom clears on arrival within `ARRIVED` moves the arrow on to the next place.
 The close gem cancels what the arrow tracked, not only hides it (the owner,
 2026-11-30): it turns the arrow off and forgets a quest log place it was aimed at (`QuestArrow:SetOn(false)` clears `free`), and takes off the big map marker laid with it (`MapPins.spotlight.arrow`); a marker that came with the game's own pin stays with that pin. The Upgrade Quest itself stays. Nothing brings it back but the player.
+
+A newer Blackthornes arrow takes over for good (the owner, 2026-11-30, same
+as Butler's PR 417): once this arrow has shown (`ArrowUI.shown`), another
+arrow aimed later puts it away and cancels what it tracked, in the "not
+Wins" branch of `ArrowUI:Draw`, where before it waited hidden and came back
+when the newer one went. One that never showed yet (another arrow already
+up at login) still waits, hidden.
