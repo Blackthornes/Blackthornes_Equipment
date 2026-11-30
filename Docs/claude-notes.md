@@ -3918,3 +3918,26 @@ arrow aimed later puts it away and cancels what it tracked, in the "not
 Wins" branch of `ArrowUI:Draw`, where before it waited hidden and came back
 when the newer one went. One that never showed yet (another arrow already
 up at login) still waits, hidden.
+
+## Opening the character sheet (2026-11-30)
+
+A Discord report on 2.4.2: opening the character sheet lagged hard every
+time, and stopped with Equipment off. The sheet's arrows read the gear you
+own (`UI:ReadBags`: `Compare:BestInBags` and `Alts:BetterElsewhere`, so the
+bags, your bank and other characters' spare gear). `MyGear:Owned` read it
+again for every new scan, and most things that make a scan old (a quest
+handed in, item answers) change no verdict, so each open after one judged
+hundreds of pieces in one frame.
+
+Now `UI:ReadBags` runs through `Compare:KeepCarried(UI.CarriedKey(), ...)`:
+while the key is the same, `Compare:JudgeCarried` gives back the answer it
+gave before for that link. The key is the finder's own `JudgeKey` and
+`VerdictKey`, `offPass`, the spec, and `Items:WornNow` for every slot, so a
+gear swap, level, weights, talents or skills judge it all again. A nil
+answer (a piece still loading) is never kept. Only `ReadBags` uses the kept
+answers; bag icons and the minimap read fresh. In the fake game, 842 judges
+(34 ms in one frame) on an open after a stale scan became 2.
+
+Still one frame: the first open after a real change (gear, level, weights)
+judges everything you own at once, as before. Tested in
+`tools/test_sheetopen.lua`.

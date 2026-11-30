@@ -29,6 +29,26 @@ UI.SLOTS = SLOTS
 --- `where` "bags", "bank" or a character's GUID. Keeps what the Training
 --- tab reads (untrained weapons in the bags).
 function UI:ReadBags()
+    return Compare:KeepCarried(UI.CarriedKey(), UI.ReadOwned, self)
+end
+
+--- What every verdict on a piece you own leans on: the finder's own keys
+--- (gear worn, level, weights, talents and skills, the skip setting, dual
+--- wield, the spec judged as) and what is really worn now (a pole, the
+--- Off Spec's gear). Nil when it can't be read: then nothing is kept.
+function UI.CarriedKey()
+    local Finder, Items = ns.Finder, ns.Items
+    if not (Finder and Finder.JudgeKey and Finder.VerdictKey and Items) then return nil end
+    local ok, key = pcall(function()
+        local worn = {}
+        for slot = 1, 19 do worn[slot] = tostring(Items:WornNow(slot) or "-") end
+        return table.concat({ Finder:JudgeKey(), Finder:VerdictKey(), tostring(Finder.offPass or false),
+            tostring(Weights:CurrentSpec()), table.concat(worn, ";") }, "#")
+    end)
+    return ok and key or nil
+end
+
+function UI:ReadOwned()
     local owned = {}
     local spec = Weights:CurrentSpec()
     local best, elsewhere = {}, {}
