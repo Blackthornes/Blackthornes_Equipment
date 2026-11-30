@@ -87,6 +87,13 @@ end
 function QuestArrow:SetOn(on)
     ns.db.questArrow = on and true or false
     if not on then self.free = nil end
+    -- Put away: the big map marker laid with it goes too, so nothing is
+    -- left behind (every arrow can be put away, the owner 2026-11-29). A
+    -- marker that came with the game's own pin stays with that pin.
+    local pins = ns.MapPins
+    if not on and pins and type(pins.spotlight) == "table" and pins.spotlight.arrow then
+        pcall(pins.Spotlight, pins, nil)
+    end
     -- Turned on, it goes over any other Blackthornes arrow (UI/QuestArrow.lua).
     if on and ns.QuestArrowUI and ns.QuestArrowUI.Claim then ns.QuestArrowUI:Claim() end
     self:Changed(true)

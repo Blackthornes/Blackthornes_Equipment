@@ -381,7 +381,7 @@ function Waypoints:Show(place, what, icon)
         ns.Print(L.Format("pinned %s on your map: %s (%s, %s)", name or L["it"],
             Waypoints.ShowZone(zone), place.x, place.y))
         if pins and pins.Spotlight then
-            pcall(pins.Spotlight, pins, place, icon, name, { gamePin = gamePin })
+            pcall(pins.Spotlight, pins, place, icon, name, { gamePin = gamePin, arrow = not gamePin })
         end
     else
         ns.Print(L.Format("head for %s.", Waypoints.ShowZone(zone)))
