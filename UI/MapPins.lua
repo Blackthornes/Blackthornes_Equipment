@@ -167,7 +167,9 @@ end
 --- Lay the big marker on `place` ({ zone, x, y }), showing `icon` and the
 --- name `name` under it. Called by Waypoints:Show. `opts.gamePin` says the
 --- game's own pin went on too, so the marker goes when that pin is taken
---- off; `opts.area` marks a zone-only place, kept until the next Show.
+--- off; `opts.area` marks a zone-only place, kept until the next Show;
+--- `opts.arrow` says the quest arrow was aimed there with it, so putting
+--- the arrow away takes the marker off too.
 function MapPins:Spotlight(place, icon, name, opts)
     if not (type(place) == "table" and place.zone and place.x and place.y) then
         self.spotlight = nil
@@ -178,7 +180,7 @@ function MapPins:Spotlight(place, icon, name, opts)
         opts = type(opts) == "table" and opts or {}
         self.spotlight = { place = place, icon = icon or self.SPOT_ICON, name = shown, at = now,
             gamePin = opts.gamePin and true or false, area = opts.area and true or false,
-            questID = opts.questID }
+            questID = opts.questID, arrow = opts.arrow and true or false }
     end
     self:OnTrackingChanged()
 end

@@ -412,7 +412,15 @@ function ArrowUI:Draw(force)
 
     -- TomTom installed and used: its arrow shows the way, so the dial hides
     -- and only one arrow is on screen. The driver below keeps it current.
-    if ns.TomTom:Take(state) then
+    local taken, forgot = ns.TomTom:Take(state)
+    if forgot then
+        -- Removed from TomTom by the player: the arrow goes away too, as
+        -- its close gem does, never back as the pill.
+        frame:Hide()
+        self:Close()
+        return
+    end
+    if taken then
         frame:Hide()
         return
     end
