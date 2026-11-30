@@ -25,6 +25,7 @@ ns.ForeverNPCs = {
     [3537] = { "Zixil", "Hillsbrad Foothills", 60.7, 20.7 },
     [4576] = { "Josef Gregorian", "Undercity", 70.7, 29.9 },
     [4577] = { "Millie Gregorian", "Undercity", 70.8, 29.4 },
+    [4775] = { "Felicia Doan", "Undercity", 64.3, 50 },
     [5783] = { "Kalldan Felmoon", "Kalimdor", 51.9, 55.4 },
     [5784] = { "Waldor", "Kalimdor", 51.9, 55.5 },
     [8362] = { "Kuruk", "Thunder Bluff", 39.1, 63.9 },

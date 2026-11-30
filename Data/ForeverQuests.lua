@@ -1091,7 +1091,7 @@ ns.ForeverQuests = {
     [95934] = { title = "Proof of Profit", level = 42, min = 39, giver = "Gelinda Coppergleam", zone = "Riverglades", x = 30.2, y = 69.1, side = "H", rewards = {}, xp = 3554 },
     [95951] = { title = "Fetch 'n' Fletch", level = 38, min = 38, giver = "Tan'jani", zone = "Riverglades", x = 58.2, y = 45.2, side = "H", rewards = {}, money = 2000, xp = 2850 },
     [95955] = { title = "Stick 'Em", level = 39, min = 40, giver = "Tan'jani", zone = "Riverglades", x = 58.2, y = 45.2, side = "H", rewards = {}, xp = 3090 },
-    [95981] = { title = "Watching the Roads", level = 20, min = 18, giver = "Shadow Priest Allister", zone = "Silverpine Forest", x = 44.1, y = 40.8, side = "H", rewards = { { 281265, 0, 20, true } }, xp = 1550 },
+    [95981] = { title = "Watching the Roads", level = 20, min = 17, giver = "Shadow Priest Allister", zone = "Silverpine Forest", x = 44.1, y = 40.8, side = "H", rewards = { { 281265, 0, 20, true } }, xp = 1550 },
     [95982] = { title = "Not My Circus", level = 38, min = 38, giver = "Jasper Geartoggle", zone = "Riverglades", x = 76, y = 52.5, side = "H", rewards = {}, xp = 2850 },
     [95991] = { min = 38, zone = "Riverglades", x = 65.6, y = 80.8, side = "A", rewards = { { 274962, 0, 0, false } } },
     [95992] = { title = "WANTED: Ghostmaw", level = 42, min = 38, giver = "WANTED!", zone = "Riverglades", x = 59.5, y = 47, side = "H", rewards = { { 274962, 0, 42, true } }, xp = 4300 },
