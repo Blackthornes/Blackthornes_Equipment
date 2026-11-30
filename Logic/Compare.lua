@@ -687,6 +687,43 @@ end
 -- calls both "equipped". A copy in the bags is free to go in the other ring
 -- or trinket slot, so it is measured against that one instead.
 function Compare:JudgeCarried(link)
+    -- While the gear you own is read (UI:ReadBags), a piece judged under the
+    -- same verdicts keeps its answer (Compare:KeepCarried).
+    local kept = self.carriedKept
+    if kept and type(link) == "string" then
+        local answer = kept.byLink[link]
+        if answer then return answer end
+        answer = self:JudgeCarriedNow(link)
+        -- Only a full answer is kept: a piece still loading is judged again.
+        if type(answer) == "table" then kept.byLink[link] = answer end
+        return answer
+    end
+    return self:JudgeCarriedNow(link)
+end
+
+--- Read the gear you own with each piece's verdict kept while `key` (what
+--- every verdict leans on) stays the same. `fn` runs with the kept answers
+--- on; they stay off for everyone else. Opening the character sheet after
+--- a scan went old judged the bags, the bank and every other character's
+--- spare gear again in one frame, though nothing they are judged by had
+--- changed (a Discord report on 2.4.2: big lag each time the sheet opened).
+--- Gives back what `fn` gives (its first answer).
+function Compare:KeepCarried(key, fn, ...)
+    if type(key) ~= "string" then return fn(...) end
+    local kept = self.carriedMemo
+    if not kept or kept.key ~= key then
+        kept = { key = key, byLink = {} }
+        self.carriedMemo = kept
+    end
+    local was = self.carriedKept
+    self.carriedKept = kept
+    local ok, answer = pcall(fn, ...)
+    self.carriedKept = was
+    if not ok then error(answer, 0) end
+    return answer
+end
+
+function Compare:JudgeCarriedNow(link)
     local result = self:Judge(link)
     if not (result and result.verdict == "equipped") then return result end
     -- Not really worn: it stands in for what is worn (the Main Spec's
