@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.4.2
+
+Fixes and changes:
+- Closing the quest arrow with the red X also takes off the big map marker.
+- Taking Equipment's waypoint off TomTom, or clearing it from TomTom's arrow, puts the arrow away for good.
+- A newer Blackthornes arrow puts this one away for good once it has shown.
+
 ## 2.4.1
 
 - Nothing new to try in this one.
