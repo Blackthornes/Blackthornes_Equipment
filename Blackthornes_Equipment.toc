@@ -51,6 +51,7 @@ Data\Enchants.lua
 Data\ItemSets.lua
 Data\Travel.lua
 Data\TravelZones.lua
+Data\TravelPaths.lua
 
 Logic\Weights.lua
 Logic\Compare.lua
