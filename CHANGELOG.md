@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.4.4
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With an Off Spec picked, a new piece that helps only your Main Spec shows its bag arrow, writes its chat line, goes on with Put On Upgrades, and is no longer sent to Butler to sell.
+- **Fix.** An off-hand weapon beside a two-hander in your bags counts at half its damage, as it does once worn.
+- **Fix.** A two-hander no longer shows as a big Main Spec upgrade while your Off Spec's two-hander is on.
+
 ## 2.4.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

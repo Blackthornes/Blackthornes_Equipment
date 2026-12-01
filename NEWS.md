@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.4.4
+
+Fixes and changes:
+- With an Off Spec picked, a new piece that helps only your Main Spec shows its bag arrow and goes on with Put On Upgrades.
+- An off-hand weapon beside a two-hander in your bags counts at half its damage.
+- A two-hander no longer shows as a big Main Spec upgrade while your Off Spec's two-hander is on.
+
 ## 2.4.3
 
 Fixes and changes:
