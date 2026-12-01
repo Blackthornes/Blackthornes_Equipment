@@ -4,6 +4,22 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.5.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Steady routes.** The arrow keeps the way you are on unless a new way saves a tenth of the trip or 30 seconds.
+- **Tram.** Trips take the Deeprun Tram between Stormwind and Ironforge once you have ridden it. The step says Take the tram to NAME and Get on at the NAME station.
+- **Teleports.** Trips can start with a Mage or Druid teleport you know, when you carry its rune and it is ready. The step says Cast SPELL.
+- **Walk Around Danger.** Walks go around zones far above your level and the other side's towns. The step says Goes around ZONE.
+- **Lead Me to My Body.** When you die, the arrow points to your body and shows how far.
+- **Trail on Minimap.** Gold dots on the minimap show the walk ahead.
+- **Boat and zeppelin waits.** After your first ride on a boat or zeppelin, the step says when the next one leaves. Trips pick the one that comes soonest.
+- **Learned paths.** Walks over a zone line follow the roads and tunnels you have walked. The step says Along the road to NAME or Through the tunnel at NAME.
+- **To change them.** 1. Open Equipment. 2. Click Settings. 3. Open the Upgrade Quest page. 4. Find Use Teleports:, Walk Around Danger:, Trail on Minimap: and Lead Me to My Body: next to Guide Me:. All four start on.
+- **Fix.** The one window stays on screen when a page makes it taller, and after a change of screen size or UI scale.
+- **Fix.** Less stutter when bags or worn gear change and when an auction scan finishes.
+
 ## 2.4.4
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
