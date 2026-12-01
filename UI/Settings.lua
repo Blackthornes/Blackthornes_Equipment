@@ -223,7 +223,7 @@ end
 --- purpose. tools/test_restoredefaults.lua clicks every control and fails
 --- if one writes a key missing here.
 SettingsUI.SETTING_KEYS = {
-    "altTooltipLine", "arrowRoute", "arrowTeleports", "autoEquip", "backupWeapons", "bagArrows", "bagSellCoins",
+    "altTooltipLine", "arrowDanger", "arrowRoute", "arrowTeleports", "autoEquip", "backupWeapons", "bagArrows", "bagSellCoins",
     "classTraining", "enchantTooltip", "finderAhead",
     "finderGetNow", "finderScale", "finderShow", "finderZoneOnly",
     "hideQuestTracker", "levelUpCard", "mapPins", "otherPlayersGear", "questArrow", "questArrowSize",
@@ -976,6 +976,15 @@ function SettingsUI:BuildQuest()
     end, true)
     controls.arrowTeleports:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Walks go around zones far above your level and the other side's
+    -- towns (Logic/Travel.lua), on unless switched off.
+    local dangerRow = pages:Row("quest", 2, L["Walk Around Danger:"],
+        L["Walks go around zones far above your level and the other side's towns."])
+    controls.arrowDanger = Widgets.CreateSwitch(dangerRow, nil, function(checked)
+        if ns.Travel then ns.Travel:SetDanger(checked) end
+    end, true)
+    controls.arrowDanger:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- How big the whole arrow is drawn, 100% unless picked (the owner,
     -- 2026-10-26). The arrow keeps its spot.
     local arrowSizeRow = pages:Row("quest", 2, L["Arrow Size:"], nil)
@@ -1263,6 +1272,7 @@ function SettingsUI:Refresh()
     controls.useTomTom:SetChecked(ns.db.useTomTom ~= false)
     controls.arrowRoute:SetChecked(ns.db.arrowRoute ~= false)
     controls.arrowTeleports:SetChecked(ns.db.arrowTeleports ~= false)
+    controls.arrowDanger:SetChecked(ns.db.arrowDanger ~= false)
     controls.arrowSize:SetValue(ns.QuestArrowUI and ns.QuestArrowUI.Size() or 100, true)
     controls.questLogTracked:SetChecked(ns.db.questLogTrackedOnly == true)
     controls.hideQuestTracker:SetChecked(ns.db.hideQuestTracker == true)
@@ -1538,6 +1548,8 @@ if ns.SharedChoices then
             if ns.Travel then ns.Travel:SetOn(value and true or false) end
         elseif choice == "arrowTeleports" then
             if ns.Travel and ns.Travel.SetTeleports then ns.Travel:SetTeleports(value and true or false) end
+        elseif choice == "arrowDanger" then
+            if ns.Travel and ns.Travel.SetDanger then ns.Travel:SetDanger(value and true or false) end
         elseif choice == "arrowSize" then
             if ns.QuestArrowUI then ns.QuestArrowUI:SetSize(value) end
         elseif choice == "muteSounds" then
