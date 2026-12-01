@@ -180,7 +180,7 @@ end
 
 --- Look at what is held: a tracked item that came into the bags is got
 --- (and a banner says so), one that is worn is done.
-function Tracking:Check()
+function Tracking:CheckNow()
     local store = Store(false)
     if not store or not next(store) then return end
     local carried, worn = self:Holding()
@@ -213,6 +213,11 @@ function Tracking:Check()
     end
 
     if changed then self:Changed() end
+end
+
+--- One check, with the bags and worn gear read once for all of it (Items.Scoped).
+function Tracking:Check()
+    return ns.Items.Scoped(self.CheckNow, self)
 end
 
 --- Tell whatever shows hunts to draw them again.

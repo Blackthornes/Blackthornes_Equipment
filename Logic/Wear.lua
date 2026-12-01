@@ -82,6 +82,8 @@ function Wear:PutOn(link)
     end
     local equip = Global("C_Item.EquipItemByName") or Global("EquipItemByName")
     local ok = pcall(equip, Items.PlainLink(link), result and result.slot or nil)
+    -- Gear moved by our own hand: reads shared for this piece of work are old.
+    if ns.Items and ns.Items.Forget then ns.Items.Forget() end
     if not ok then
         ns.Print(L["the game didn't put that on."])
         return false, "refused"
@@ -254,6 +256,8 @@ function Wear:Next()
 
     local equip = Global("C_Item.EquipItemByName") or Global("EquipItemByName")
     local ok = pcall(equip, Items.PlainLink(link), result and result.slot or nil)
+    -- Gear moved by our own hand: reads shared for this piece of work are old.
+    if ns.Items and ns.Items.Forget then ns.Items.Forget() end
     self.busy = true
     local function Check()
         Wear.busy = false

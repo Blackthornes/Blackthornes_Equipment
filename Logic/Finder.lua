@@ -223,6 +223,7 @@ function Finder:OnQuestTurnedIn(_, questID)
     end
     -- A hand-in can open quests a giver would not offer before.
     if ns.charDB then ns.charDB.questsNotOffered = nil end
+    self:SourcesMoved()
     self:MarkStale()
 end
 
@@ -254,6 +255,7 @@ function Finder:NoteNotOffered(questID)
     if not (ns.charDB and tonumber(questID) and player) then return end
     if type(ns.charDB.questsNotOffered) ~= "table" then ns.charDB.questsNotOffered = {} end
     ns.charDB.questsNotOffered[tonumber(questID)] = player.level
+    self:SourcesMoved()
     self:MarkStale()
 end
 
@@ -430,6 +432,7 @@ end
 --- Tell everything that shows where upgrades come from that the quest
 --- filters changed.
 function Finder:QuestFilterChanged()
+    self:SourcesMoved()
     self:MarkStale()
     for _, name in ipairs({ "UpgradeQuest", "SettingsUI", "FindUpgrades", "QuestTab" }) do
         local module = ns[name]
@@ -565,6 +568,9 @@ function Finder:SourcesFor(itemID, player)
         or not Allows(item[4], player.raceBit) then
         return found
     end
+    -- A quest left out only for being done: told to the caller (the second
+    -- return), since a quest that can be done again would open it again.
+    local doneQuest = false
 
     local vendors = item.v or NONE
     for i = 1, #vendors, 2 do
@@ -584,8 +590,11 @@ function Finder:SourcesFor(itemID, player)
 
     for _, questID in ipairs(item.q or NONE) do
         local quest = S.QUESTS[questID]
-        if quest and quest[2] <= player.level and self:QuestOpenTo(questID, player)
-            and not self:QuestDone(questID) then
+        local open = quest and quest[2] <= player.level and self:QuestOpenTo(questID, player)
+        if open and self:QuestDone(questID) then
+            open, doneQuest = false, true
+        end
+        if open then
             local chain, unknown = self:Chain(questID)
             -- The first quest still to do in the chain that needs others.
             local chainGroup
@@ -675,7 +684,7 @@ function Finder:SourcesFor(itemID, player)
         end
     end
 
-    return found
+    return found, doneQuest
 end
 
 --- The item IDs a scan looks at for this character: in level range, lowest
@@ -683,12 +692,21 @@ end
 --- (Logic/GearList.lua) is passed by with one lookup. `from`, when given,
 --- is the level the range starts from (My Gear's Gear Road looks from
 --- today's level all the way to 60).
-function Finder:CandidateIDs(player, from)
+function Finder:CandidateIDs(player, from, pause)
     local list = ns.GearList
     local floor = (tonumber(from) or player.level) - LEVELS_BELOW
     local ids = {}
-    for itemID, item in pairs(ns.Sources.ITEMS) do
-        if item[2] >= floor and item[1] <= player.level and not (list and list:Out(itemID)) then
+    -- The whole item table is walked here, thousands of rows: a sliced scan
+    -- rests on the way (`pause`), where its first frame used to do it all.
+    -- A row may be laid into the table during a rest (a quest or vendor
+    -- learned), so the walk is over a list of its keys made in one go.
+    local items = ns.Sources.ITEMS
+    local keys = {}
+    for itemID in pairs(items) do keys[#keys + 1] = itemID end
+    for walked, itemID in ipairs(keys) do
+        if pause and walked % 200 == 0 then pause() end
+        local item = items[itemID]
+        if item and item[2] >= floor and item[1] <= player.level and not (list and list:Out(itemID)) then
             ids[#ids + 1] = itemID
         end
     end
@@ -719,6 +737,51 @@ function Finder:CandidateIDs(player, from)
     return ids
 end
 
+--------------------------------------------------------------------------------
+-- Gear with nowhere to get it
+--
+-- About two items in three a scan looks at have no vendor, quest, dungeon,
+-- craft or auction open to this character. They are never judged, so no
+-- verdict is kept for them, and every scan (each gear swap, each item
+-- answer) worked out their places again and threw the lists away: most of
+-- a later scan's time and of the memory it left to clean up.
+--
+-- "Nowhere" is kept by item until something that could open a place moves:
+-- the level, the side, class and race, the quest filters, a giver's quests
+-- noted or forgotten (questsNotOffered), and quests or vendors learned in
+-- game (Finder:SourcesMoved). Gear whose only way is a quest already done
+-- is not kept: a quest that can be done again would open it again.
+-- Crafts and the auction house move by themselves, so an item with a craft
+-- row or on sale is always worked out in full.
+--------------------------------------------------------------------------------
+
+--- Something that can open a new place to get gear changed.
+function Finder:SourcesMoved()
+    self.sourceLooks = (self.sourceLooks or 0) + 1
+end
+
+--- The items found with no source, for this character as it is now:
+--- { [itemID] = true }. Started afresh when what it leans on changes.
+function Finder:NoSources(player)
+    local S = ns.Sources
+    local kept = self.noSources
+    -- One scan asks for every item with the same `player`: the key is made
+    -- once for it. The filters and the counter are still looked at.
+    if kept and kept.player == player and kept.looks == (self.sourceLooks or 0) then return kept.none end
+    local key = table.concat({ tostring(player.level), tostring(player.faction), tostring(player.classBit),
+        tostring(player.raceBit), tostring(self:SoloOnly()), tostring(self:QuestLevelsAbove()),
+        tostring(self.sourceLooks or 0) }, "|")
+    if not kept or kept.key ~= key or kept.items ~= S.ITEMS or kept.quests ~= S.QUESTS
+        or kept.npcs ~= S.NPCS or kept.dungeons ~= S.DUNGEONS or kept.bosses ~= S.BOSSES
+        or kept.forever ~= S.FOREVER then
+        kept = { key = key, items = S.ITEMS, quests = S.QUESTS, npcs = S.NPCS, dungeons = S.DUNGEONS,
+            bosses = S.BOSSES, forever = S.FOREVER, none = {} }
+        self.noSources = kept
+    end
+    kept.player, kept.looks = player, self.sourceLooks or 0
+    return kept.none
+end
+
 --- One item as something to judge: { itemID, sources, needs, rep,
 --- wearable }, or nil when the class can never wear it or nothing is open
 --- to the character that gives it.
@@ -728,12 +791,24 @@ function Finder:Candidate(itemID, player, only)
     local list = ns.GearList
     local state = list and list:State(itemID, player)
     if state == false or state == "skill" then return nil end
+    -- Found with nowhere to get it by an earlier scan, and nothing that
+    -- could open a place since (Finder:NoSources).
+    local none = self:NoSources(player)
+    if none[itemID] and not (ns.Crafts and ns.Crafts.ITEMS and ns.Crafts.ITEMS[itemID])
+        and not (ns.AuctionGear and ns.AuctionGear:Source(itemID)) then
+        return nil
+    end
     -- Gear the class can never wear (plate for a mage) is dropped by the
     -- scan anyway; asked first, from the client's instant item info, its
     -- vendors, quests, drops and crafts are never worked out.
     local wearable = Finder.Wearable(player.class, itemID)
     if wearable == false then return nil end
-    local sources = self:SourcesFor(itemID, player)
+    local sources, doneQuest = self:SourcesFor(itemID, player)
+    if #sources == 0 then
+        -- Not kept when a done quest was all that stood in the way.
+        if not doneQuest then none[itemID] = true end
+        return nil
+    end
     if only then
         local kept = {}
         for _, source in ipairs(sources) do
@@ -932,7 +1007,7 @@ local function WornStatsRead()
     local read = 0
     for slot = 1, 19 do
         local link = Items:Equipped(slot)
-        if link and Items:Stats(link) then read = read + 1 end
+        if link and Items:HasStats(link) then read = read + 1 end
     end
     return read
 end
@@ -956,7 +1031,20 @@ Finder.WornKey = WornKey
 --- then; the count falling then is not a change, and judging meanwhile
 --- would weigh every item against nothing.
 function Finder:WornState()
-    local key, read = WornKey(), WornStatsRead()
+    -- Read once for a piece of work (Items.Scoped): the upgrade quest asks
+    -- for every tab, and each ask read all the worn gear. Kept by what
+    -- stands in for the worn gear (the Off Spec's outfit, the Main Spec's
+    -- pieces), so a look for the other spec reads its own.
+    local shared = Items.Held and Items.Held()
+    local as = Items.wornAs or (Items.mainStandIns and Items.mainStandIns()) or false
+    local memo = shared and shared.wornState
+    local key, read
+    if memo and memo.as == as then
+        key, read = memo.key, memo.read
+    else
+        key, read = WornKey(), WornStatsRead()
+        if shared then shared.wornState = { as = as, key = key, read = read } end
+    end
     if key ~= self.wornKey then
         self.wornKey, self.wornBest = key, read
     elseif read > (self.wornBest or 0) then
@@ -1502,7 +1590,7 @@ function Finder:Build(only, ahead, pause, wide)
             end
         end
     end
-    for _, itemID in ipairs(self:CandidateIDs(plan, wide and level or nil)) do
+    for _, itemID in ipairs(self:CandidateIDs(plan, wide and level or nil, pause)) do
         if pause then pause() end
         -- An item judged before keeps its verdict, even when the client has
         -- let go of its details since: asking again would start the scans

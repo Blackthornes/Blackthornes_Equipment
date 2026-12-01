@@ -348,7 +348,10 @@ end
 --- Every hook comes through here, so one bad item costs its line and never a
 --- Lua error on hover.
 function Tooltip:OnTooltip(tooltip, data, source)
+    -- The worn gear is read once for all of this tooltip's lines.
+    Items.Open()
     local ok, outcome = pcall(self.Decorate, self, tooltip, data)
+    Items.Close()
     if not ok then
         self.writing = false
         return "noitem"

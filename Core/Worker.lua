@@ -19,6 +19,12 @@ ns.Worker = Worker
 -- share takes on a client without a timer to measure with.
 Worker.SLICE_MS = 4
 Worker.SLICE_ITEMS = 40
+-- At a high frame rate 4 ms is a big part of a frame (over half of one at
+-- 144 a second), and players felt scans as a stutter. So a share is never
+-- more than this part of a frame, and never under SLICE_MIN, so scans still
+-- finish. At 60 frames a second and below it stays SLICE_MS.
+Worker.SLICE_PART = 0.25
+Worker.SLICE_MIN = 1.5
 
 -- The jobs under way, the one whose turn it is first.
 local jobs = {}
@@ -43,9 +49,27 @@ function Worker.InCombat()
     return ok and fighting == true
 end
 
+-- This frame's share in milliseconds, worked out once a frame.
+local sliceMs
+
+--- How long a frame's share may run right now, in milliseconds: a quarter
+--- of a frame at the frame rate the game reports, between SLICE_MIN and
+--- SLICE_MS. SLICE_MS when the game won't say.
+function Worker.Share()
+    local most = Worker.SLICE_MS
+    local fn = _G.GetFramerate
+    if type(fn) ~= "function" then return most end
+    local ok, rate = pcall(fn)
+    rate = ok and tonumber(rate)
+    if not rate or rate <= 0 then return most end
+    local share = 1000 / rate * Worker.SLICE_PART
+    if share >= most then return most end
+    return math.max(math.min(Worker.SLICE_MIN, most), share)
+end
+
 local function SliceSpent(clock)
     local now = clock()
-    if now and sliceStarted then return now - sliceStarted >= Worker.SLICE_MS end
+    if now and sliceStarted then return now - sliceStarted >= (sliceMs or Worker.SLICE_MS) end
     return (sliceCount or 0) >= Worker.SLICE_ITEMS
 end
 
@@ -73,9 +97,14 @@ Pump = function()
     queued = false
     if pumping then return end
     pumping = true
+    -- The bags and worn gear are read once for this frame's share
+    -- (Items.Scoped): a scan asked for the worn gear thousands of times.
+    local items = ns.Items
+    if items and items.Open then items.Open() end
     local clock = Clock()
     local started = clock()
     sliceStarted, sliceCount = started, 0
+    sliceMs = Worker.Share()
     local handed = #finished > 0
     while finished[1] do
         local job = table.remove(finished, 1)
@@ -112,6 +141,7 @@ Pump = function()
             if SliceSpent(clock) then break end
         end
     end
+    if items and items.Close then items.Close() end
     local ended = clock()
     if ns.Perf and started and ended then ns.Perf:Add("Finder:background slice", ended - started) end
     pumping = false

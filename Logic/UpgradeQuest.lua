@@ -1805,7 +1805,7 @@ end
 
 --- Look at the quest: finish it when the item is worn, drop it when it is
 --- no longer an upgrade, and pick the next one when there is none.
-function UpgradeQuest:Update()
+function UpgradeQuest:UpdateNow()
     self.updating = true
     self.judgedThisLook = {}
     local ok, err = pcall(self.Check, self)
@@ -1818,6 +1818,11 @@ function UpgradeQuest:Update()
         self.recheck = nil
         self:RetrySoon()
     end
+end
+
+--- One look, with the bags and worn gear read once for all of it (Items.Scoped).
+function UpgradeQuest:Update()
+    return ns.Items.Scoped(self.UpdateNow, self)
 end
 
 --- Keep a finished quest for the Upgrade Quest tab's Done list

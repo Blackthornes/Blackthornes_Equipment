@@ -10,6 +10,10 @@
 --   3. Auction Price hides what costs more; so does gear you can't pay for.
 --   4. The upgrade quest never picks the auction house.
 --   5. A Tradeskills scan reads again; random suffix gear is left out.
+--   7. A scan that finds the same gear at the same prices starts no new
+--      look for upgrades (players said the game hitched after each scan);
+--      a new price, count or piece does. The words for how long ago the
+--      scan was still follow the newest scan.
 --   6. Without Tradeskills there is no box and nothing from it.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
@@ -47,9 +51,15 @@ local onSale = {
     [3004] = { price = 100, count = 20, seen = clock - 7200 },
 }
 local watchers, searched = {}, nil
+local reads, scannedAt = 0, clock - 7200
 _G.BlackthornesTS = {
     Prices = {
-        OnSale = function() return onSale, clock - 7200 end,
+        OnSale = function()
+            reads = reads + 1
+            local out = {}
+            for itemID, entry in pairs(onSale) do out[itemID] = entry end
+            return out, scannedAt
+        end,
         WatchScans = function(_, fn) watchers[#watchers + 1] = fn end,
     },
     Butler = {
@@ -163,6 +173,48 @@ suite.check("and looks for upgrades again", (Finder.changes or 0) > changes)
 suite.check("the sold one leaves the list", Listed() == "3001", Listed())
 suite.check("words for how long ago", AG.Ago(clock - 60) == "1 minute" and AG.Ago(clock - 3 * 3600) == "3 hours"
     and AG.Ago(clock - 86400) == "1 day")
+
+-- 7.
+local function Steps(n) for _ = 1, n or 20 do if env.RunFrames then env.RunFrames(1) end end end
+changes = Finder.changes or 0
+scannedAt = clock - 300
+watchers[1]({ items = 1 })
+Steps()
+suite.check("the new scan was read without being asked", rawget(AG, "ids") ~= nil and AG.reading == nil
+    and table.concat(AG:IDs(), ",") == "3001")
+suite.check("the same gear at the same prices starts no new look", (Finder.changes or 0) == changes,
+    (Finder.changes or 0) - changes)
+suite.check("the list is the new scan's", AG:LastScan() == clock - 300, AG:LastScan())
+suite.check("the page says the new scan's age", Find.auctionAge:GetText() == "Prices are from your last scan, 5 minutes ago.",
+    Find.auctionAge:GetText())
+Find.picked = Row(3001).line.key
+Find:PaintSheet()
+notes = Find.sheetNotes:GetText()
+suite.check("and so does the sheet", notes:find("2 for sale at your last scan, 5 minutes ago.", 1, true) ~= nil, notes)
+onSale[3001] = { price = 39000, count = 2, seen = clock - 300 }
+watchers[1]({ items = 1 })
+Steps()
+suite.check("a new price looks for upgrades again", (Finder.changes or 0) > changes)
+changes = Finder.changes or 0
+onSale[3001] = { price = 39000, count = 3, seen = clock - 300 }
+watchers[1]({ items = 1 })
+Steps()
+suite.check("so does a new count", (Finder.changes or 0) > changes)
+changes = Finder.changes or 0
+onSale[3002] = { price = 7500, count = 1, seen = clock - 300 }
+watchers[1]({ items = 1 })
+Steps()
+suite.check("and a new piece, which joins the list", (Finder.changes or 0) > changes and Listed() == "3001,3002",
+    Listed())
+changes = Finder.changes or 0
+onSale[3004] = { price = 90, count = 44, seen = clock - 300 }
+watchers[1]({ items = 1 })
+Steps()
+suite.check("cloth changing price starts no look", (Finder.changes or 0) == changes)
+local before = reads
+watchers[1]({ items = 1 })
+Steps()
+suite.check("each scan asks Tradeskills once", reads - before == 1, reads - before)
 
 -- 6.
 _G.BlackthornesTS = nil

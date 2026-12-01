@@ -220,7 +220,7 @@ function UpgradeChat:Recheck()
 end
 
 --- Look at the bags once. A baseline scan only takes the counts.
-function UpgradeChat:Scan()
+function UpgradeChat:ScanNow()
     local counts, readable = self:Counts()
     local wornNow = self:Worn()
     local wornBefore = self.worn or {}
@@ -259,6 +259,11 @@ function UpgradeChat:Scan()
     self.worn = wornNow
     self.pending = pending
     self.baseline = false
+end
+
+--- One scan, with the bags and worn gear read once for all of it (Items.Scoped).
+function UpgradeChat:Scan()
+    return ns.Items.Scoped(self.ScanNow, self)
 end
 
 --- Scan once things settle, so a burst of bag events costs one pass.
