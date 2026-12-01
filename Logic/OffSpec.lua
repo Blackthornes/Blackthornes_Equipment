@@ -47,6 +47,8 @@ local making = false
 -- Gear, Logic/SwitchGear.lua):
 -- [spec] = { key, slots = { [slot] = link or false }, owned = { [link] = true }, partial, at }
 local outfits = {}
+-- The Main Spec's stand-ins, kept: { key, slots = { [slot] = link or false } or nil }
+local standIn
 
 local function Now()
     local clock = rawget(_G, "GetTime")
@@ -375,7 +377,6 @@ end
 -- pole in hand, the weapons from before stand in. Nothing is saved.
 
 local PAIRED = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
-local standIn  -- { key, slots = { [slot] = link or false } or nil }
 
 local function Carried(link)
     return ns.Wear and ns.Wear.Find and ns.Wear.Find(link) ~= nil
