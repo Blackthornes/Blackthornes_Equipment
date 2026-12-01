@@ -285,6 +285,8 @@ function NPCSpots:LayVendor(npcID, rec)
     if type(S) ~= "table" or type(S.NPCS) ~= "table" or type(S.ITEMS) ~= "table" then return false end
     if type(npcID) ~= "number" or type(rec) ~= "table" or type(rec.items) ~= "table" then return false end
     local added = false
+    -- A place to get gear may open: the finder forgets which gear had none.
+    if ns.Finder and ns.Finder.SourcesMoved then ns.Finder:SourcesMoved() end
     local npc = S.NPCS[npcID]
     if not npc then
         local zone = ns.QuestLearn and ns.QuestLearn.ZoneID and ns.QuestLearn.ZoneID(rec.zone) or 0

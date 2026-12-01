@@ -160,6 +160,8 @@ function QuestLearn:Lay(questID, rec)
     if type(questID) ~= "number" or type(rec) ~= "table" then return false end
     if rec.title ~= nil and type(rec.title) ~= "string" then return false end
     local added = false
+    -- A place to get gear may open: the finder forgets which gear had none.
+    if ns.Finder and ns.Finder.SourcesMoved then ns.Finder:SourcesMoved() end
 
     if not S.QUESTS[questID] then
         local level = tonumber(rec.level) or tonumber(rec.min) or 1
