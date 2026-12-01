@@ -360,7 +360,10 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
 
     -- An off-hand item cannot go on beside a two-hander; it is up against
     -- the two-hander itself. A shield tank wants a shield there anyway, so
-    -- for it the off hand counts as empty.
+    -- for it the off hand counts as empty. A weapon there deals half
+    -- its damage, so the two-hander has that half to beat as well (bug
+    -- pass, 2026-12-01: at full damage a strong off-hand weapon showed as
+    -- an upgrade, and once on, the two-hander did).
     if slots[1] == 17 and not shieldTank then
         local mainHand = Items:Equipped(16)
         local mainInfo = mainHand and Items:Info(mainHand)
@@ -368,7 +371,7 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
             empty = false
             local score, hit, value = self:ScoreOf(mainHand, weights)
             if not score then return nil end
-            weakest, wornHit, wornValue = score, hit or 0, value or 0
+            weakest, wornHit, wornValue = score + self:OffHandCut(link, weights), hit or 0, value or 0
         end
     end
 

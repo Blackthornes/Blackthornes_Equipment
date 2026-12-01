@@ -3645,6 +3645,25 @@ One button on My Gear puts the Off Spec's gear on and the Main Spec's back.
   - Put On Upgrades waits while the Off Spec's gear is on or a swap runs:
     `Wear:CanAuto` answers false, "offspec", and the upgrade gets the
     usual line and banner (`tools/test_autoequipoffspec.lua`).
+- Bug pass fixes (2026-12-01):
+  - With an Off Spec picked and no Off Spec piece of its own in the bags,
+    a new piece that only helped the Main Spec made `SwitchGear:State`
+    say the Off Spec's gear was on. The piece then stood in for itself:
+    no arrow, no chat line, not put on, and a soulbound one was marked to
+    sell. Only Main Spec pieces worn before count as away now
+    (`SwitchGear:WornOnce`, kept per character in `charDB.wornOnce`,
+    `{ [link] = true }`, never rename it; the first time, what is carried
+    and both outfits count too). With only new pieces waiting, the state
+    is the Main Spec's with nothing to switch
+    (`tools/test_offspecnewupgrade.lua`).
+  - With the Off Spec's two-hander on and a one-hander standing in for
+    the Main Spec, the Main Spec's off-hand piece stands in too
+    (`MakeStandIns` in Logic/OffSpec.lua). Left out, any two-hander in
+    the bags showed as a big Main Spec upgrade
+    (`tools/test_standinoffhand.lua`).
+  - An off-hand weapon in the bags beside a worn two-hander is weighed at
+    half its damage (`Compare:Against` adds `OffHandCut` to the score to
+    beat), as it is once worn (`tools/test_offhandbesidetwohander.lua`).
 
 ## The Level Up card (2026-11-26)
 

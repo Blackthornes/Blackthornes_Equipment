@@ -16,6 +16,11 @@
 --
 -- Which gear is on is worked out, not saved: the Off Spec's when no piece
 -- of its outfit waits in the bags and the way back has something to do.
+-- A Main Spec piece this character has never worn is no way back: it is a
+-- new upgrade waiting in the bags (bug pass, 2026-12-01). Every piece
+-- seen worn is kept per character in `charDB.wornOnce` ({ [link] = true },
+-- never rename it); the first time, what is carried and both outfits
+-- count too, so gear owned before the list began is known.
 --
 -- Pieces go on one at a time through the game's EquipItemByName, which
 -- addons may call out of combat. In a fight nothing is tried: the swap
@@ -129,6 +134,37 @@ function SwitchGear.Steps(target, only)
     return steps
 end
 
+--- The pieces this character has worn, { [link] = true }, with what is
+--- worn now added. `targets` are outfits whose pieces count the first time.
+function SwitchGear:WornOnce(...)
+    local db = Store()
+    if not db then return {} end
+    local known = db.wornOnce
+    if type(known) ~= "table" then
+        known = {}
+        db.wornOnce = known
+        for bag = 0, 4 do
+            for slot = 1, Items:BagSize(bag) or 0 do
+                local link = Items.PlainLink(Items:InBag(bag, slot))
+                if link then known[link] = true end
+            end
+        end
+        for index = 1, select("#", ...) do
+            local target = select(index, ...)
+            if type(target) == "table" then
+                for _, link in pairs(target) do
+                    if type(link) == "string" then known[link] = true end
+                end
+            end
+        end
+    end
+    for slot = 1, 19 do
+        local link = Items:WornNow(slot)
+        if link then known[link] = true end
+    end
+    return known
+end
+
 --- The Off Spec's pieces, { [slot] = link or false }, or nil with Off Spec
 --- on None.
 function SwitchGear:OffTarget()
@@ -166,20 +202,31 @@ end
 --- Where things stand: { on = "main" or "off", go = "off" or "main" or
 --- nil, steps = { ... }, fill = { ... } }, or nil with Off Spec on None.
 --- The gear on is the spec's whose gear is fewer pieces away, so one piece
---- swapped by hand never flips it (a Discord report on 2.1.1). With the
---- Off Spec's gear on, `fill` holds the steps to its last pieces.
+--- swapped by hand never flips it (a Discord report on 2.1.1). Only Main
+--- Spec pieces worn before count as away, so a new upgrade landing in the
+--- bags never flips it either. With the Off Spec's gear on, `fill` holds
+--- the steps to its last pieces.
 function SwitchGear:State()
     local off = self:OffTarget()
     if not off then return nil end
     local toOff = SwitchGear.Steps(off)
     local target, only = self:MainTarget()
     local toMain = SwitchGear.Steps(target, only)
+    local known = self:WornOnce(off, target)
     if #toOff == 0 and #toMain == 0 then
         -- Both specs wear the same pieces: nothing to switch.
         return { on = "main", steps = {} }
     end
-    if #toOff < #toMain then
+    local away = 0
+    for _, step in ipairs(toMain) do
+        if known[step.to] then away = away + 1 end
+    end
+    if #toOff < away then
         return { on = "off", go = "main", steps = toMain, fill = toOff }
+    end
+    if #toOff == 0 then
+        -- Only new Main Spec pieces wait in the bags: nothing to switch.
+        return { on = "main", steps = {} }
     end
     return { on = "main", go = "off", steps = toOff }
 end
@@ -413,6 +460,12 @@ end
 function SwitchGear:OnEnable()
     -- My Gear draws the row again on its own gear and bag events.
     ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", function() SwitchGear:FightOver() end)
+    -- A piece worn only for a moment still counts as worn before. Nothing
+    -- is noted until the first look at which gear is on has begun the list.
+    ns.RegisterEvent(self, "PLAYER_EQUIPMENT_CHANGED", function()
+        local db = Store()
+        if db and type(db.wornOnce) == "table" then pcall(SwitchGear.WornOnce, SwitchGear) end
+    end)
 end
 
 -- The key under Options, Keybindings, AddOns (Bindings.xml).
