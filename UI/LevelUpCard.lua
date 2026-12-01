@@ -133,14 +133,21 @@ function Card.NewPicks(found, from, to)
     return count, best
 end
 
+--- My Gear's reading of a scan: the gear to put on and the slot marks.
+function Card.ReadState(found)
+    local MyGear = ns.MyGear
+    return MyGear and MyGear.Read and MyGear:Read(found) or { ready = {} }
+end
+
 --- What the card shows for a level up from `from` to `to`, from a scan.
 -- @return { level, armor, ready = { links }, new, best, training } or nil
 --   when there is nothing to say.
-function Card.Read(found, from, to)
+--   `state` is My Gear's reading of the scan when it was made already
+--   (Card:Present makes it a frame ahead).
+function Card.Read(found, from, to, state)
     if not found then return nil end
     local player = found.player or Finder:Player()
-    local MyGear = ns.MyGear
-    local state = MyGear and MyGear.Read and MyGear:Read(found) or { ready = {} }
+    state = state or Card.ReadState(found)
     local new, best = Card.NewPicks(found, from, to)
     local read = {
         level = to,
@@ -448,9 +455,27 @@ end
 function Card:Present(found, wait)
     self.pending = nil
     if ns.charDB then ns.charDB.levelUpCardShown = wait.to end
-    local read = Card.Read(found, wait.from, wait.to)
-    if not read then return false end
-    return self:Show(read)
+    local after = C_Timer and C_Timer.After
+    if type(after) ~= "function" then
+        local read = Card.Read(found, wait.from, wait.to)
+        return read and self:Show(read) or false
+    end
+    -- Over two frames: reading the scan for My Gear and counting what the
+    -- level opened took about 5 ms together in one frame, once a level.
+    local turn = {}
+    self.presenting = turn
+    local state = Card.ReadState(found)
+    local ran, shown = false, false
+    after(0, function()
+        ran = true
+        -- A newer level's card is on its way: that one shows.
+        if Card.presenting ~= turn then return end
+        Card.presenting = nil
+        local read = Card.Read(found, wait.from, wait.to, state)
+        shown = read and Card:Show(read) or false
+    end)
+    if ran then return shown end
+    return true
 end
 
 --- The character went up a level (PLAYER_LEVEL_UP's first value is the

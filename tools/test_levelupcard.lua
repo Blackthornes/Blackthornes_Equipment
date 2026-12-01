@@ -159,4 +159,34 @@ suite.check("Show Me opens Find Upgrades", Gear.frame:IsShown() and Gear.tab == 
 suite.check("not dragged, it joins the top shelf", not Card:Dragged()
     and _G.BlackthornesShelves.pieces["upgrade.levelup"] ~= nil)
 
+-- 8. The card's two reads take a frame each (together they made one long
+-- frame at every level), and a newer level's card wins.
+do
+    local waiting = {}
+    local realAfter = _G.C_Timer.After
+    _G.C_Timer.After = function(_, fn) waiting[#waiting + 1] = fn end
+    local order = {}
+    local realRead, realNew = ns.MyGear.Read, Card.NewPicks
+    ns.MyGear.Read = function(...) order[#order + 1] = "gear" return realRead(...) end
+    Card.NewPicks = function(...) order[#order + 1] = "new" return realNew(...) end
+    Card:Hide()
+    local found = ns.Finder:Fresh() or ns.Finder:Build()
+    Card:Present(found, { from = 20, to = 21 })
+    suite.check("the first frame reads the gear to put on only", table.concat(order, ",") == "gear"
+        and not frame:IsShown(), table.concat(order, ","))
+    suite.check("one more frame is asked for", #waiting == 1, #waiting)
+    table.remove(waiting, 1)()
+    suite.check("the next frame counts what the level opened and shows the card",
+        table.concat(order, ",") == "gear,new" and frame:IsShown(), table.concat(order, ","))
+    Card:Hide()
+    Card:Present(found, { from = 20, to = 21 })
+    Card:Present(found, { from = 20, to = 22 })
+    table.remove(waiting, 1)()
+    suite.check("an older card on its way gives way to a newer one", not frame:IsShown())
+    table.remove(waiting, 1)()
+    suite.check("and the newer one shows", frame:IsShown() and Card.title:GetText() == "Level 22", Card.title:GetText())
+    ns.MyGear.Read, Card.NewPicks = realRead, realNew
+    _G.C_Timer.After = realAfter
+end
+
 suite.done()
