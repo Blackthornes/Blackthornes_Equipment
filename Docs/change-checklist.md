@@ -173,3 +173,13 @@ Check: A line added to an item's tooltip goes off with "Tooltip Line:" on
   may throw away work the next draw redoes.
 Why: Hovering a slot on the character sheet judged its gear on every draw
   and the Tooltips page did not turn the slot's list off (2026-11-28).
+
+## A source learned while the game runs
+Files: ^Logic/(QuestLearn|NPCSpots|Finder)\.lua$
+Lines: Sources\.[A-Z]+\[|SourcesFor|NoSources
+Check: Anything that adds or takes away a place to get gear while the
+  game runs (a quest or vendor learned, a quest handed in, a filter that
+  hides sources) calls `Finder:SourcesMoved()`. The finder remembers gear
+  with nowhere to get it and skips it until that call.
+Why: Scans worked out sources for about 2,400 items with none on every
+  scan; the memo that skips them goes stale without the call (2026-12-01).

@@ -111,7 +111,8 @@ that touches one.
   (`ns.NothingChanged`); `/beq perf` times the big pieces. Big jobs run
   on the frame worker (`ns.Worker:Run`), a gear swap judges only its slot
   again, and `tools/test_engine.lua` counts the work: see "The speed
-  engine" in Docs/claude-notes.md before touching a scan.
+  engine" and "Stutter fixes (2026-12-01)" in Docs/claude-notes.md before
+  touching a scan, a bag read or a source learned in play.
 - **The client is WoW: Forever** (`## Interface: 16001`, a retail engine,
   classic classes: one trait tree per class, judged by
   `Weights:TraitPoints`). Read client values inside a pcall; register

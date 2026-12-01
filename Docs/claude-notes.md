@@ -3960,3 +3960,72 @@ answers; bag icons and the minimap read fresh. In the fake game, 842 judges
 Still one frame: the first open after a real change (gear, level, weights)
 judges everything you own at once, as before. Tested in
 `tools/test_sheetopen.lua`.
+
+## Stutter fixes (2026-12-01)
+
+Players still reported stutter on 2.4.4. The owner asked for a look, then
+said build every fix. Nothing a player sees changed, but one thing: at
+frame rates over 60 a scan takes more frames, so lists fill in a little
+later. Measured in the fake game with the shipped data
+(`Docs/handoff/equipment-stutter/README.md` in the project files has the
+scripts). Wrapping every function to time it made times about four times
+too high; trust call counts, and time only with the wrappers off.
+
+- **Shared reads** (`Data/Items.lua`): `Items.Scoped(fn, ...)`, or
+  `Items.Open()` and `Items.Close()` around a pcall, starts a piece of
+  work in which a bag slot's link, a bag's size, a worn slot's link and
+  "have this link's stats loaded" (`Items:HasStats`) are each read once.
+  The event dispatcher (`Core/Init.lua`), the worker's frame share, the
+  upgrade quest's check, the tooltip, bag redraws and a few timer jobs
+  each run inside one. Outside one every read asks the game, as before.
+  Nothing is kept past the work. Code that puts gear on calls
+  `Items.Forget()` right after, so the next read is fresh. Never wrap a
+  job that calls the worker's `pause()` in `Items.Scoped`: Lua 5.1 can't
+  yield across a pcall, and the worker opens its own. `Items.Held()` is
+  the shared table; a module may keep its own answer there under its own
+  key (`wornState`, `backupSet`). One bag event went from 68 slot reads
+  to 17 in the test, one upgrade quest look from 129 worn reads to 19.
+  Tested in `tools/test_sharedreads.lua`.
+- **Gear with nowhere to get it** (`Finder:NoSources`,
+  `Finder:SourcesMoved`): about 2,400 items in the data have no source
+  for this character, and every scan worked that out again. The finder
+  now remembers them until something sources lean on changes: level,
+  side, class, race, Solo Only, Quest Levels Above, or a source learned.
+  **Anything that adds or takes away a source while the game runs must
+  call `Finder:SourcesMoved()`** (a quest handed in or not offered, a
+  quest or vendor learned, the quest filter). An item blocked only by a
+  done quest is never remembered (dailies come back). Gear with a
+  crafted or auction source skips the memo. `Finder:CandidateIDs` rests
+  every 200 rows, so a scan's first frame no longer walks the whole list.
+  Tested in `tools/test_nosources.lua`.
+- **Auction scans** (`Logic/AuctionGear.lua`): `ScanFinished` reads
+  Tradeskills' list on the worker while the old list stays in use, and
+  marks the finder's scan old only when a piece, a price or a count
+  changed (`Signature`). With the same gear on sale only the words for
+  how long ago the scan was are drawn again (`Find:ScanAgeMoved`). The
+  sheet's "for sale at your last scan" line asks `AuctionGear:LastScan()`
+  now, since a kept pick carries the older scan's time. Tested in
+  `tools/test_auctiongear.lua` (7).
+- **The worker's share** (`Worker.Share`): a quarter of a frame at the
+  frame rate the game reports (`GetFramerate`, in a pcall), between
+  `SLICE_MIN` (1.5 ms) and `SLICE_MS` (4 ms). So 4 ms at 60 a second and
+  below, as before, and about 1.7 ms at 144. Tested in
+  `tools/test_workershare.lua`.
+- **The Level Up card** (`Card:Present`): My Gear's read of the scan in
+  one frame, what the level opened and the card in the next (about 5 ms
+  together before). A newer level's card on its way wins
+  (`Card.presenting`). Tested in `tools/test_levelupcard.lua` (8).
+- **Bag redraws** (`BagIcons:RefreshFrame`): the game draws an open bag
+  window again for every item looted. A redraw now runs inside
+  `Items.Scoped` and `Compare:KeepCarried(UI.CarriedKey(), ...)`, the
+  kept verdicts My Gear reads, so a piece is judged again only when the
+  gear worn, level, weights, talents or skills changed. `Backup:Set` is
+  worked out once per piece of work (`Backup:SetNow` does the work).
+  `Compare:JudgeCarried` never hands a kept answer out while the Off
+  Spec is judged (`OffSpec:Inside`). One redraw of 100 slots went from
+  about 1.4 ms to 0.6 ms in the fake game. Tested in
+  `tools/test_bagredraw.lua`.
+- Not built: skipping the upgrade quest's check when nothing it reads
+  moved. Too many things feed it to be sure of, and the shared reads
+  took most of its cost.
+- Not seen in game. `/beq perf` from a player would give real times.

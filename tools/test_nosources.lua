@@ -209,4 +209,23 @@ suite.check("a walk of 1,000 rows rests on the way", rests >= 4, rests)
 suite.check("and with no rest asked for gives the same list",
     #Finder:CandidateIDs(Finder:Player()) == #ids, #ids)
 
+-- A quest learned during a rest lays new rows into the table being walked.
+local laid = 0
+local ok, why = pcall(Finder.CandidateIDs, Finder, Finder:Player(), nil, function()
+    for _ = 1, 300 do
+        laid = laid + 1
+        S.ITEMS[30000 + laid] = { 15, 15, 0, 0, 0 }
+    end
+end)
+local seen, twice = {}, false
+for _, id in ipairs(ok and why or {}) do
+    if seen[id] then twice = true end
+    seen[id] = true
+end
+suite.check("rows laid during a rest don't break the walk", ok and not twice, tostring(why))
+local missing = 0
+for _, id in ipairs(ids) do if not seen[id] then missing = missing + 1 end end
+suite.check("and every row listed before is listed still", ok and missing == 0, missing)
+for id = 30001, 30000 + laid do S.ITEMS[id] = nil end
+
 suite.done()

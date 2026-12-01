@@ -698,11 +698,15 @@ function Finder:CandidateIDs(player, from, pause)
     local ids = {}
     -- The whole item table is walked here, thousands of rows: a sliced scan
     -- rests on the way (`pause`), where its first frame used to do it all.
-    local walked = 0
-    for itemID, item in pairs(ns.Sources.ITEMS) do
-        walked = walked + 1
+    -- A row may be laid into the table during a rest (a quest or vendor
+    -- learned), so the walk is over a list of its keys made in one go.
+    local items = ns.Sources.ITEMS
+    local keys = {}
+    for itemID in pairs(items) do keys[#keys + 1] = itemID end
+    for walked, itemID in ipairs(keys) do
         if pause and walked % 200 == 0 then pause() end
-        if item[2] >= floor and item[1] <= player.level and not (list and list:Out(itemID)) then
+        local item = items[itemID]
+        if item and item[2] >= floor and item[1] <= player.level and not (list and list:Out(itemID)) then
             ids[#ids + 1] = itemID
         end
     end
