@@ -4029,3 +4029,17 @@ too high; trust call counts, and time only with the wrappers off.
   moved. Too many things feed it to be sure of, and the shared reads
   took most of its cost.
 - Not seen in game. `/beq perf` from a player would give real times.
+
+## Steady routes (2026-12-01)
+
+Guided travel step 1 (the owner said build it, 2026-12-01, from the guided
+travel mockup). `Logic/Travel.lua` FILE_VERSION 3, the same file in all
+five. A plan worked out on the clock (every `REPLAN` seconds) keeps the way
+you are on unless the new one saves a tenth of the trip or 30 seconds
+(`Travel.SWITCH_SHARE`, `Travel.SWITCH_SECONDS`, `Travel.ClearlyFaster`).
+The kept way is costed from where you stand (`Travel.FromHere`: its first
+walk or the Hearthstone starts here, the rest as it was; each leg from
+`Search` carries its `cost`, and the plan keeps `legs`). A zone change, a
+landing, a new place or the first plan still plan fresh (`Travel.due`). No
+new words, no new saved keys. Tested in `tools/test_travelsteady.lua`, the
+same file in all five, which loads `Logic/Travel.lua` by itself.
