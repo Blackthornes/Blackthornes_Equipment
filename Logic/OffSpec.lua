@@ -446,6 +446,11 @@ local function MakeStandIns(off, main, note)
     end
     -- The off hand follows the main hand: a two-hander standing in empties it.
     if slots[16] and want[17] == false and Items:WornNow(17) then slots[17], any = false, true end
+    -- And a one-hander standing in for a two-hander brings the Main Spec's
+    -- off-hand piece with it: nothing is worn there to stand in for (bug
+    -- pass, 2026-12-01: left out, any two-hander in the bags showed as a
+    -- big Main Spec upgrade).
+    if slots[16] and type(want[17]) == "string" and not Items:WornNow(17) then slots[17], any = want[17], true end
     return any and slots or nil
 end
 
