@@ -438,6 +438,8 @@ function Backup:Next()
     local equip = Equipper()
     if equip and Items:WornNow(step.slot) ~= step.link and ns.Wear and ns.Wear.Find(step.link) then
         local ok = pcall(equip, step.link, step.slot)
+        -- Gear moved by our own hand: reads shared for this piece of work are old.
+        if ns.Items and ns.Items.Forget then ns.Items.Forget() end
         if not ok then ns.Print(L["the game didn't put that on."]) end
     end
     local after = rawget(_G, "C_Timer") and _G.C_Timer.After

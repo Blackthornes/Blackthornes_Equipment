@@ -259,7 +259,7 @@ end
 --- Look and mark, while the sheet shows: the finder's scan when it is up
 --- to date, else the last one stays on show while a new one is made a
 --- slice per frame.
-function SlotUpgrades:Mark()
+function SlotUpgrades:MarkNow()
     if not SlotUpgrades.SheetShown() then return end
     local Finder = ns.Finder
     if not Finder then return end
@@ -270,6 +270,11 @@ function SlotUpgrades:Mark()
     Finder:ScanInBackground(function(scan)
         if SlotUpgrades.SheetShown() then SlotUpgrades:Paint(scan) end
     end)
+end
+
+--- One look, with the bags and worn gear read once for all of it (Items.Scoped).
+function SlotUpgrades:Mark()
+    return ns.Items.Scoped(self.MarkNow, self)
 end
 
 --- Once for a burst of events, and only while the sheet shows.

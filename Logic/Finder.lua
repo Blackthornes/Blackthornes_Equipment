@@ -932,7 +932,7 @@ local function WornStatsRead()
     local read = 0
     for slot = 1, 19 do
         local link = Items:Equipped(slot)
-        if link and Items:Stats(link) then read = read + 1 end
+        if link and Items:HasStats(link) then read = read + 1 end
     end
     return read
 end
@@ -956,7 +956,20 @@ Finder.WornKey = WornKey
 --- then; the count falling then is not a change, and judging meanwhile
 --- would weigh every item against nothing.
 function Finder:WornState()
-    local key, read = WornKey(), WornStatsRead()
+    -- Read once for a piece of work (Items.Scoped): the upgrade quest asks
+    -- for every tab, and each ask read all the worn gear. Kept by what
+    -- stands in for the worn gear (the Off Spec's outfit, the Main Spec's
+    -- pieces), so a look for the other spec reads its own.
+    local shared = Items.Held and Items.Held()
+    local as = Items.wornAs or (Items.mainStandIns and Items.mainStandIns()) or false
+    local memo = shared and shared.wornState
+    local key, read
+    if memo and memo.as == as then
+        key, read = memo.key, memo.read
+    else
+        key, read = WornKey(), WornStatsRead()
+        if shared then shared.wornState = { as = as, key = key, read = read } end
+    end
     if key ~= self.wornKey then
         self.wornKey, self.wornBest = key, read
     elseif read > (self.wornBest or 0) then

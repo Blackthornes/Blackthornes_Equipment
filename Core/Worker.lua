@@ -73,6 +73,10 @@ Pump = function()
     queued = false
     if pumping then return end
     pumping = true
+    -- The bags and worn gear are read once for this frame's share
+    -- (Items.Scoped): a scan asked for the worn gear thousands of times.
+    local items = ns.Items
+    if items and items.Open then items.Open() end
     local clock = Clock()
     local started = clock()
     sliceStarted, sliceCount = started, 0
@@ -112,6 +116,7 @@ Pump = function()
             if SliceSpent(clock) then break end
         end
     end
+    if items and items.Close then items.Close() end
     local ended = clock()
     if ns.Perf and started and ended then ns.Perf:Add("Finder:background slice", ended - started) end
     pumping = false

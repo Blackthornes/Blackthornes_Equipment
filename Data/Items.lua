@@ -56,6 +56,57 @@ local BAG_SLOTS = { "C_Container.GetContainerNumSlots", "GetContainerNumSlots" }
 local SLOT_INFO = { "C_Container.GetContainerItemInfo" }
 local OLD_SLOT_INFO = { "GetContainerItemInfo" }
 
+--------------------------------------------------------------------------------
+-- One read for one piece of work
+--
+-- A bag change was read by six parts of the addon, each walking every bag
+-- slot, and the upgrade quest read the worn gear once for each tab. Nothing
+-- in the game can change while one event is handed round or one timer's
+-- work runs, so inside such a piece of work (Items.Scoped) a bag slot, a
+-- worn slot and whether a link's stats have loaded are each read once and
+-- shared. Outside one, every read asks the game, as before.
+--------------------------------------------------------------------------------
+
+local scopes, held = 0, nil
+
+--- Start sharing reads. Every Open is matched by a Close.
+function Items.Open()
+    scopes = scopes + 1
+    if scopes == 1 then held = { bag = {}, size = {}, worn = {}, stats = {} } end
+end
+
+function Items.Close()
+    if scopes > 0 then scopes = scopes - 1 end
+    if scopes == 0 then held = nil end
+end
+
+--- Run fn(...) with reads shared, and give back what it gives (three at
+--- most). An error is passed on once the sharing has ended.
+function Items.Scoped(fn, ...)
+    Items.Open()
+    local ok, a, b, c = pcall(fn, ...)
+    Items.Close()
+    if not ok then error(a, 0) end
+    return a, b, c
+end
+
+--- Forget what was shared so far: the addon itself just moved gear (put a
+--- piece on), so the next read asks the game again.
+function Items.Forget()
+    if held then held = { bag = {}, size = {}, worn = {}, stats = {} } end
+end
+
+--- The table shared for this piece of work, or nil outside one. Whoever
+--- keeps something in it names its own key; it is gone when the work ends.
+function Items.Held()
+    return held
+end
+
+--- Are reads being shared right now? (For the tests.)
+function Items.Sharing()
+    return held ~= nil
+end
+
 local function CopyLink(link)
     if link:find("item:", 1, true) then return link .. "" end
 end
@@ -128,6 +179,19 @@ function Items:Stats(link)
     local stats = Call(ITEM_STATS, link)
     if type(stats) == "table" then return stats end
     return nil
+end
+
+--- Has the client loaded this link's stats? The game makes a new table for
+--- every answer, so where only yes or no is wanted (the worn gear's key)
+--- it is asked once for a piece of work.
+function Items:HasStats(link)
+    if type(link) ~= "string" then return false end
+    local shared = held and held.stats
+    local known = shared and shared[link]
+    if known ~= nil then return known end
+    known = self:Stats(link) ~= nil
+    if shared then shared[link] = known end
+    return known
 end
 
 --------------------------------------------------------------------------------
@@ -336,6 +400,14 @@ end
 
 --- What is really worn in an inventory slot right now, pole or not.
 function Items:WornNow(slot)
+    local shared = held and held.worn
+    if shared then
+        local known = shared[slot]
+        if known ~= nil then return known or nil end
+        local link = self.PlainLink(Call(WORN_LINK, "player", slot))
+        if slot ~= nil then shared[slot] = link or false end
+        return link
+    end
     return self.PlainLink(Call(WORN_LINK, "player", slot))
 end
 
@@ -399,6 +471,15 @@ end
 --- The link of the item in a bag slot, or nil.
 function Items:InBag(bag, slot)
     if type(bag) ~= "number" or type(slot) ~= "number" then return nil end
+    local shared = held and held.bag
+    if shared then
+        local where = bag * 1000 + slot
+        local known = shared[where]
+        if known ~= nil then return known or nil end
+        local link = self.PlainLink(Call(BAG_LINK, bag, slot))
+        shared[where] = link or false
+        return link
+    end
     return self.PlainLink(Call(BAG_LINK, bag, slot))
 end
 
@@ -450,6 +531,15 @@ end
 
 --- How many slots a bag has (0 when there is no bag there).
 function Items:BagSize(bag)
+    local shared = held and bag ~= nil and held.size
+    if shared then
+        local known = shared[bag]
+        if known == nil then
+            known = tonumber((Call(BAG_SLOTS, bag))) or 0
+            shared[bag] = known
+        end
+        return known
+    end
     local size = Call(BAG_SLOTS, bag)
     return tonumber(size) or 0
 end

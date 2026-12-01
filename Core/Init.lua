@@ -383,12 +383,9 @@ function Perf:Report(count)
     end
 end
 
-eventFrame:SetScript("OnEvent", function(_, event, ...)
-    local list = handlers[event]
-    if not list then return end
-    if ns.NothingChanged(event) then return end
-
-    -- One handler erroring must not swallow the rest.
+-- Hand one event to everything that listens for it. One handler erroring
+-- must not swallow the rest.
+local function Dispatch(list, event, ...)
     for i = 1, #list do
         local entry = list[i]
         if entry then
@@ -412,6 +409,27 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
             end
         end
     end
+end
+
+local function DispatchChanged(list, event, ...)
+    if ns.NothingChanged(event) then return end
+    Dispatch(list, event, ...)
+end
+
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+    local list = handlers[event]
+    if not list then return end
+    -- The bags and the worn gear are read once for everything that hears
+    -- this event (Items.Scoped): the check below and each handler share it.
+    local items = ns.Items
+    if not (items and items.Open) then
+        if ns.NothingChanged(event) then return end
+        return Dispatch(list, event, ...)
+    end
+    items.Open()
+    local ok, err = pcall(DispatchChanged, list, event, ...)
+    items.Close()
+    if not ok then error(err, 0) end
 end)
 
 --------------------------------------------------------------------------------
