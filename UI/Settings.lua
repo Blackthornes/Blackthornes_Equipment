@@ -223,7 +223,7 @@ end
 --- purpose. tools/test_restoredefaults.lua clicks every control and fails
 --- if one writes a key missing here.
 SettingsUI.SETTING_KEYS = {
-    "altTooltipLine", "arrowDanger", "arrowRoute", "arrowTeleports", "autoEquip", "backupWeapons", "bagArrows", "bagSellCoins",
+    "altTooltipLine", "arrowCorpse", "arrowDanger", "arrowRoute", "arrowTeleports", "arrowTrail", "autoEquip", "backupWeapons", "bagArrows", "bagSellCoins",
     "classTraining", "enchantTooltip", "finderAhead",
     "finderGetNow", "finderScale", "finderShow", "finderZoneOnly",
     "hideQuestTracker", "levelUpCard", "mapPins", "otherPlayersGear", "questArrow", "questArrowSize",
@@ -985,6 +985,24 @@ function SettingsUI:BuildQuest()
     end, true)
     controls.arrowDanger:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Gold dots on the minimap show the walk ahead (UI/TravelTrail.lua),
+    -- on unless switched off.
+    local trailRow = pages:Row("quest", 2, L["Trail on Minimap:"],
+        L["Gold dots on the minimap show the walk ahead."])
+    controls.arrowTrail = Widgets.CreateSwitch(trailRow, nil, function(checked)
+        if ns.Travel then ns.Travel:SetTrail(checked) end
+    end, true)
+    controls.arrowTrail:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- When you die, the arrow points to your body (Logic/Travel.lua), on
+    -- unless switched off.
+    local corpseRow = pages:Row("quest", 2, L["Lead Me to My Body:"],
+        L["When you die, the arrow points to your body."])
+    controls.arrowCorpse = Widgets.CreateSwitch(corpseRow, nil, function(checked)
+        if ns.Travel then ns.Travel:SetCorpse(checked) end
+    end, true)
+    controls.arrowCorpse:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- How big the whole arrow is drawn, 100% unless picked (the owner,
     -- 2026-10-26). The arrow keeps its spot.
     local arrowSizeRow = pages:Row("quest", 2, L["Arrow Size:"], nil)
@@ -1273,6 +1291,8 @@ function SettingsUI:Refresh()
     controls.arrowRoute:SetChecked(ns.db.arrowRoute ~= false)
     controls.arrowTeleports:SetChecked(ns.db.arrowTeleports ~= false)
     controls.arrowDanger:SetChecked(ns.db.arrowDanger ~= false)
+    controls.arrowTrail:SetChecked(ns.db.arrowTrail ~= false)
+    controls.arrowCorpse:SetChecked(ns.db.arrowCorpse ~= false)
     controls.arrowSize:SetValue(ns.QuestArrowUI and ns.QuestArrowUI.Size() or 100, true)
     controls.questLogTracked:SetChecked(ns.db.questLogTrackedOnly == true)
     controls.hideQuestTracker:SetChecked(ns.db.hideQuestTracker == true)
@@ -1550,6 +1570,10 @@ if ns.SharedChoices then
             if ns.Travel and ns.Travel.SetTeleports then ns.Travel:SetTeleports(value and true or false) end
         elseif choice == "arrowDanger" then
             if ns.Travel and ns.Travel.SetDanger then ns.Travel:SetDanger(value and true or false) end
+        elseif choice == "arrowTrail" then
+            if ns.Travel and ns.Travel.SetTrail then ns.Travel:SetTrail(value and true or false) end
+        elseif choice == "arrowCorpse" then
+            if ns.Travel and ns.Travel.SetCorpse then ns.Travel:SetCorpse(value and true or false) end
         elseif choice == "arrowSize" then
             if ns.QuestArrowUI then ns.QuestArrowUI:SetSize(value) end
         elseif choice == "muteSounds" then
