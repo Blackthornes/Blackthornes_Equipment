@@ -693,7 +693,8 @@ function Compare:JudgeCarried(link)
     -- While the gear you own is read (UI:ReadBags), a piece judged under the
     -- same verdicts keeps its answer (Compare:KeepCarried).
     local kept = self.carriedKept
-    if kept and type(link) == "string" then
+    -- Never while the Off Spec is judged: a kept answer is the Main Spec's.
+    if kept and type(link) == "string" and not (ns.OffSpec and ns.OffSpec:Inside()) then
         local answer = kept.byLink[link]
         if answer then return answer end
         answer = self:JudgeCarriedNow(link)

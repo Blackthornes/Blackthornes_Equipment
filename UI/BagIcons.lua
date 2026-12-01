@@ -89,9 +89,11 @@ local TOOL_SKILLS = { "Mining", "Skinning", "Herbalism", "Fishing" }
 local TOOL_LINES = { 186, 2946, 393, 2947, 182, 2944, 356 }
 local TOOL_SPELLS = { 2575, 8613 }
 
+local function Index(object, key) return object[key] end
+
 local function Field(object, key)
     if type(object) ~= "table" then return nil end
-    local ok, value = pcall(function() return object[key] end)
+    local ok, value = pcall(Index, object, key)
     if ok then return value end
     return nil
 end
@@ -567,7 +569,24 @@ function BagIcons:Refresh()
     return shown
 end
 
+--- Look again at one bag window.
+---
+--- The game draws an open bag window again for every item looted, and each
+--- redraw judged every piece of gear in it from nothing and worked out the
+--- backup set twice a piece (players said the game hitched while looting).
+--- Now a redraw reads the bags and worn gear once (Items.Scoped), and a
+--- piece keeps its verdict while nothing it leans on has changed: the same
+--- kept verdicts My Gear reads (Compare:KeepCarried under UI.CarriedKey).
 function BagIcons:RefreshFrame(frame)
+    return Items.Scoped(BagIcons.RefreshFrameShared, self, frame)
+end
+
+function BagIcons:RefreshFrameShared(frame)
+    local key = ns.UI and ns.UI.CarriedKey and ns.UI.CarriedKey() or nil
+    return Compare:KeepCarried(key, BagIcons.RefreshFrameNow, self, frame)
+end
+
+function BagIcons:RefreshFrameNow(frame)
     local shown = 0
     for _, button in ipairs(self:Buttons(frame)) do
         local ok, on = pcall(self.UpdateButton, self, button, frame)

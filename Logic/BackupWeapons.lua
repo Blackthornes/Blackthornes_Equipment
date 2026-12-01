@@ -116,6 +116,8 @@ end
 --- Forget what was worked out: gear, bags, level or weights changed.
 function Backup:Forget()
     self.kept = nil
+    local held = Items.Held and Items.Held()
+    if held then held.backupSet = nil end
 end
 
 --- The owned pieces by kind, best first, a few of each: { mains, offs,
@@ -205,6 +207,19 @@ end
 --- piece, for "two"), score, against (what is worn), percent, beats,
 --- worn (the worn main hand's link) }, or nil when there is none.
 function Backup:Set()
+    -- Inside one piece of work (Items.Scoped) the set is worked out once:
+    -- a bag window's redraw asked for it twice for every piece of gear.
+    local held = Items.Held and Items.Held()
+    if not held then return self:SetNow() end
+    local kept = held.backupSet
+    if not kept then
+        kept = { set = self:SetNow() }
+        held.backupSet = kept
+    end
+    return kept.set
+end
+
+function Backup:SetNow()
     local weights, spec = Weights:ForPlayer()
     if not weights then return nil end
     -- A shield tank wants a shield there; a two-hander is not for it.
