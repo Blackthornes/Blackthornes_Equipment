@@ -719,6 +719,14 @@ function Find.AuctionAgeText()
     return L.Format("Prices are from your last scan, %s ago.", ago)
 end
 
+--- A scan finished with the same gear on sale: only the words for how long
+--- ago it was change, on the page and on the open sheet.
+function Find:ScanAgeMoved()
+    if not (self.page and self:IsShown()) then return end
+    if self.auctionAge then self.auctionAge:SetText(Find.AuctionAgeText()) end
+    if self.picked then self:PaintSheet() end
+end
+
 --- The count beside each source's tick box.
 function Find:PaintCounts(counts)
     for kind, label in pairs(self.sourceCounts) do
@@ -1343,7 +1351,10 @@ function Find.AuctionLines(source)
     local lines = {}
     local price = Finder.Money(source.price)
     if price then lines[#lines + 1] = L.Format("Lowest price: %s", price) end
-    local ago = ns.AuctionGear and ns.AuctionGear.Ago(source.at or source.seen)
+    -- The scan's time is asked for now: a pick kept from an older look still
+    -- carries the time of the scan before.
+    local AG = ns.AuctionGear
+    local ago = AG and AG.Ago((AG.LastScan and AG:LastScan()) or source.at or source.seen)
     if source.count and ago then
         lines[#lines + 1] = Colored("muted", L.Format("%d for sale at your last scan, %s ago.", source.count, ago))
     end
