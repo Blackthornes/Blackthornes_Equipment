@@ -4272,3 +4272,14 @@ come before any upload. A tag that exists is never moved. A tag pushed by
 hand still works. So never title a PR "Changelog for X.Y.Z", or merge
 one, before the owner's go-ahead. The same files are in all five addons; a
 fix belongs in all. Tested in `tools/test_release_tag.py`.
+
+## No Forever labels (2026-12-02)
+
+The owner, 2026-12-02: the addons are made for Forever, so nothing is
+tagged, labeled or sorted apart as "Forever" or "Forever's own". Source
+lines lost the green "[Forever]" tag, and Upgrade Quest steps lost the
+note "Seen dropping on Forever." (its locale key is gone too). The
+Dungeons tab's "Forever's own last" sort was taken out in its own PR.
+`tools/test_noforeverlabel.lua` fails on any quoted string in Core, UI or
+Logic that holds "Forever", outside comments and the About note. The same
+rule and test are in every addon.
