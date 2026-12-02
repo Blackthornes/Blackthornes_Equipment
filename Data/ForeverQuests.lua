@@ -600,6 +600,7 @@ ns.ForeverQuests = {
     [7839] = { title = "Vilebranch Hooligans", level = 48, min = 45, giver = "Smith Slagtree", zone = "The Hinterlands", x = 77.6, y = 80.3, side = "H", rewards = {}, money = 10100, xp = 4532 },
     [7840] = { title = "Lard Lost His Lunch", level = 49, min = 44, giver = "Lard", zone = "The Hinterlands", x = 78.2, y = 81.2, side = "H", rewards = { { 287074, 1, 49, true } }, items = { { 19035, 1, true } }, money = 14000, xp = 4550 },
     [7844] = { title = "Cannibalistic Cousins", level = 48, min = 45, giver = "Mystic Yayo'jin", zone = "The Hinterlands", x = 78.8, y = 78.2, side = "H", rewards = {}, money = 10100, xp = 4532 },
+    [7847] = { title = "Return to Primal Torntusk", level = 51, min = 51, giver = "Elder Torntusk", zone = "The Hinterlands", x = 59.6, y = 77.9, side = "H", rewards = { { 270111, 0, 51, false } } },
     [7850] = { title = "Dark Vessels", level = 50, min = 50, giver = "Primal Torntusk", zone = "The Hinterlands", x = 78.2, y = 81.3, side = "H", rewards = { { 270106, 0, 50, false }, { 270107, 0, 50, false }, { 270108, 0, 50, false } } },
     [7862] = { title = "Job Opening: Guard Captain of Revantusk Village", level = 51, min = 50, side = "H", rewards = { { 270225, 0, 51, true } } },
     [7877] = { title = "The Treasure of the Shen'dralar", level = 60, min = 57, giver = "Shen'dralar Ancient", prev = 7461, rewards = { { 18420, 0, 0, false }, { 18421, 0, 0, false }, { 18424, 0, 0, false } } },
