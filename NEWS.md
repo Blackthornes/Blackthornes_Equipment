@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.6.1
+
+Fixes and changes:
+- Windows no longer have the pointed name plate on top. The name sits in the top left corner.
+
 ## 2.6.0
 
 - The Dungeons tab has a Dungeons or Raids pick. Raids have their own list and their own tab in Upgrade Quest.
