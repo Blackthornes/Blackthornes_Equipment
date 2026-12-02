@@ -82,7 +82,7 @@ function DL.BossKey(name)
 end
 
 --- The dungeons with drops for this side: { key, name, low, high, door,
---- raid, forever, count }, Classic's by level, raids after, Forever's last.
+--- raid, forever, count }, by level, raids after.
 function DL:Dungeons(player)
     local S = Sources()
     local DQ = ns.DungeonQuests
@@ -102,9 +102,9 @@ function DL:Dungeons(player)
         end
     end
     table.sort(list, function(a, b)
-        if (a.forever or false) ~= (b.forever or false) then return not a.forever end
         if (a.raid or false) ~= (b.raid or false) then return not a.raid end
-        if (a.low or 0) ~= (b.low or 0) then return (a.low or 0) < (b.low or 0) end
+        local x, y = tonumber(a.low) or 999, tonumber(b.low) or 999
+        if x ~= y then return x < y end
         return a.name < b.name
     end)
     return list

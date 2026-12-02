@@ -6,7 +6,7 @@
 --
 -- Four views along the top:
 --   Quest     each source's pick side by side on the left (Vendor, Quest,
---             Dungeons and Raids, Crafted, each with its gain); the one
+--             Dungeons, Raids, Crafted, each with its gain); the one
 --             picked on the right with why, what it asks of you, its
 --             steps and Also Good.
 --   Tracking  the upgrades tracked, with where to get each.
@@ -167,13 +167,14 @@ function Tab.OverText(quest)
 end
 
 --- The chips for a quest: what the upgrade quest already says it asks,
---- and Needs a group for a dungeon or raid.
+--- and Needs a group for a dungeon, Needs a raid group for a raid.
 function Tab.Chips(quest)
     local chips = {}
     local logic = Logic()
     for _, chip in ipairs(logic and logic:Chips(quest) or {}) do chips[#chips + 1] = chip end
-    local kind = quest.source and quest.source.kind
-    if kind == "dungeon" or kind == "raid" then chips[#chips + 1] = { text = L["Needs a group"], met = false, plain = true } end
+    local tab = quest.source and logic and logic.TabOf(quest.source)
+    if tab == "dungeon" then chips[#chips + 1] = { text = L["Needs a group"], met = false, plain = true } end
+    if tab == "raid" then chips[#chips + 1] = { text = L["Needs a raid group"], met = false, plain = true } end
     return chips
 end
 

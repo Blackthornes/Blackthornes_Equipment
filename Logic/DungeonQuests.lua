@@ -288,11 +288,12 @@ function DQ:Build(everyLevel)
         end)
         list[#list + 1] = dungeon
     end
-    -- Classic's by their levels, raids after dungeons, Forever's own last.
+    -- By their levels, raids after dungeons; none set apart for where it
+    -- came from (the owner, 2026-12-02).
     table.sort(list, function(a, b)
-        if (a.forever or false) ~= (b.forever or false) then return not a.forever end
         if (a.raid or false) ~= (b.raid or false) then return not a.raid end
-        if (a.low or 0) ~= (b.low or 0) then return (a.low or 0) < (b.low or 0) end
+        local x, y = tonumber(a.low) or 999, tonumber(b.low) or 999
+        if x ~= y then return x < y end
         return a.name < b.name
     end)
     return { dungeons = list, done = done, all = all }

@@ -20,6 +20,10 @@
 --   9. A drop you own already (in your bags or bank) is no upgrade to go
 --      get: it says where it is, Upgrades Only hides it, and the count and
 --      Find Upgrades leave it out (a player's report, 2026-11-25).
+--  10. Dungeons and raids never share a list (the owner, 2026-12-02):
+--      Dungeons or Raids at the top, kept for next time, a line on Raids,
+--      RAID or DUNGEON over the names, and a pick on the other list
+--      picks again.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("dungeonstab")
@@ -36,6 +40,7 @@ local ITEMS = {
     ["item:1004"] = Gear("INVTYPE_HEAD", 30),   -- a quest's reward
     ["item:1005"] = Gear("INVTYPE_CHEST", 40),  -- drops in the far dungeon
     ["item:1006"] = Gear("INVTYPE_CHEST", 12),  -- drops in the wing
+    ["item:1007"] = Gear("INVTYPE_CHEST", 60),  -- drops in the raid
 }
 
 local ns = env.Load()
@@ -61,11 +66,13 @@ S.DUNGEONS = {
     ["34"] = { "Alliance Stockade", 18, 24, "Stormwind City", "A" },
     ["189"] = { "Test Monastery", 18, 30, "Tirisfal Glades", "" },
     ["189Library"] = { "Test Monastery Library", 18, 28, "Tirisfal Glades", "" },
+    ["409"] = { "Test Core", 60, 60, "Blackrock Mountain", "", true },
 }
 S.BOSSES = {
     [9101] = { "Lord Test", "43", 20 }, [9102] = { "Lady Test", "43", 21 },
     [9103] = { "Far Boss", "209", 46 }, [9104] = { "Stockade Boss", "34", 24 },
     [9105] = { "Librarian", "189Library", 22 },
+    [9106] = { "Core Lord", "409", 63 },
 }
 S.ITEMS = {
     [1001] = { 15, 18, 0, 0, 0, d = { 9101, 24 } },
@@ -73,6 +80,7 @@ S.ITEMS = {
     [1003] = { 15, 18, 0, 0, 0, d = { 9102, 30 } },
     [1005] = { 15, 18, 0, 0, 0, d = { 9103, 10, 9104, 10 } },
     [1006] = { 15, 18, 0, 0, 0, d = { 9105, 12 } },
+    [1007] = { 15, 18, 0, 0, 0, d = { 9106, 15 } },
 }
 ns.FOREVER_BOSSES, ns.FOREVER_DUNGEON_PLACES = {}, {}
 ns.FOREVER_DUNGEON_QUESTS = {}
@@ -426,6 +434,61 @@ end
 suite.check("Find Upgrades leaves out the one in the bank", not listed)
 notes[guid].bank = nil
 Finder:MarkStale()
+
+--------------------------------------------------------------------------------
+-- 10. Dungeons and raids apart
+--------------------------------------------------------------------------------
+
+Tab:Pick("43")
+Tab:ShowRaids(false)
+Tab:Refresh()
+suite.check("Dungeons lists no raid", Names():find("Test Core", 1, true) == nil, Names())
+suite.check("DUNGEON over the names", Tab.leftHeads[1].label:GetText() == "DUNGEON", Tab.leftHeads[1].label:GetText())
+suite.check("no raid line on Dungeons", not Tab.raidNote:IsShown())
+local dungeonTop = Tab.bodyTop
+Quiet()
+Tab:ShowRaids(true)
+suite.check("Raids lists only the raids", Names() == "Test Core", Names())
+suite.check("RAID over the names", Tab.leftHeads[1].label:GetText() == "RAID", Tab.leftHeads[1].label:GetText())
+suite.check("kept for next time", ns.db.dungeonsShowRaids == true)
+suite.check("the line on Raids shows", Tab.raidNote:IsShown()
+    and Tab.raidNote:GetText():find("big group", 1, true) ~= nil, Tab.raidNote:GetText())
+suite.check("and the lists move down under it", Tab.bodyTop > dungeonTop, Tab.bodyTop .. " " .. dungeonTop)
+suite.check("the dungeon picked was on the other list, so the raid is picked",
+    ns.db.dungeonLootPick == "409", tostring(ns.db.dungeonLootPick))
+text = Lines()
+suite.check("its drops show on the right", text:find("item:1007", 1, true) ~= nil, text)
+suite.check("switching lists starts no scan", scans == 0, scans)
+Tab:ShowRaids(false)
+suite.check("back on Dungeons: the dungeons again", Names():find("Test Caverns", 1, true) ~= nil
+    and Names():find("Test Core", 1, true) == nil, Names())
+suite.check("a dungeon is picked again", ns.db.dungeonLootPick ~= "409", tostring(ns.db.dungeonLootPick))
+suite.check("Dungeons is kept as no saved value", ns.db.dungeonsShowRaids == nil)
+suite.check("the lists move back up", Tab.bodyTop == dungeonTop, Tab.bodyTop .. " " .. dungeonTop)
+
+-- No dungeon is set apart for where it came from: a Forever dungeon sorts
+-- by its levels with the rest.
+do
+    local list = Tab.Sorted({}, nil)
+    local realDungeons = ns.DungeonLoot.Dungeons
+    ns.DungeonLoot.Dungeons = function()
+        return {
+            { key = "a", name = "Old High", low = 40, high = 50, count = 1 },
+            { key = "b", name = "New Low", low = 20, high = 25, forever = true, count = 1 },
+            { key = "c", name = "Unknown", forever = true, count = 1 },
+        }
+    end
+    local read = Tab:Read(Finder.latest)
+    ns.DungeonLoot.Dungeons = realDungeons
+    local names = {}
+    for _, dungeon in ipairs(read) do
+        if dungeon.key == "a" or dungeon.key == "b" or dungeon.key == "c" then names[#names + 1] = dungeon.name end
+    end
+    suite.check("a Forever dungeon sorts by its levels, not last", table.concat(names, ",") == "New Low,Old High,Unknown",
+        table.concat(names, ","))
+    suite.check("Sorted takes an empty list", #list == 0)
+end
+Tab:Refresh()
 
 Compare.Judge, Finder.Build = realJudge, realBuild
 suite.done()

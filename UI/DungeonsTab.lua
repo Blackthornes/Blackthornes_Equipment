@@ -4,8 +4,12 @@
 -- two tabs that each made the player pick the dungeon again. Here it is
 -- picked once.
 --
---   The left   every dungeon and raid: its levels, how many of its drops
---              are upgrades, and how many of its quests are done. A
+--   The bar    Dungeons or Raids (the owner, 2026-12-02: raids are much
+--              harder, so they never share a list), saved account wide as
+--              `dungeonsShowRaids` (true for Raids; never rename it). On
+--              Raids a line under the bar says they need a big group.
+--   The left   every dungeon, or every raid: its levels, how many of its
+--              drops are upgrades, and how many of its quests are done. A
 --              heading sorts. One above the character's level reads Later.
 --   The right  the dungeon picked: each boss with its drops, the drop
 --              chance and the gain, then QUESTS INSIDE with where each
@@ -15,7 +19,8 @@
 -- and Logic/DungeonQuests.lua for the quests. Upgrades Only is this page's
 -- for the session; Hide Finished Quests writes the old tab's saved
 -- `dungeonQuestsHideDone`, and the dungeon picked is the old tab's
--- `dungeonLootPick`. No new saved key.
+-- `dungeonLootPick`. Switching lists picks again when the one picked is
+-- on the other list.
 --
 -- The work it does: the count beside each dungeon comes from the finder's
 -- last whole scan (nothing is judged for it), and only the dungeon picked
@@ -58,6 +63,7 @@ local SLOT_WIDTH = 120
 local GAP = 8
 local FIND_WIDTH = 150
 local BAR_ROW = 28
+local NOTE_ROW = 22
 
 local BOSS_ICON = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
 local DONE_ICON = [[Interface\RaidFrame\ReadyCheck-Ready]]
@@ -190,16 +196,30 @@ function Dungeons:Read(found)
         dungeon.later = Dungeons.IsLater(dungeon, level)
         dungeon.upgrades = counts[dungeon.key] or 0
     end
-    -- Classic's by their levels, raids after, Forever's own last, as the
-    -- old tabs had them; the quest-only ones were added out of order.
+    -- By their levels, then their names; one with no levels known after
+    -- the rest. Every dungeon is the game's own: none is set apart for
+    -- where it came from (the owner, 2026-12-02).
     table.sort(list, function(a, b)
-        if (a.forever or false) ~= (b.forever or false) then return not a.forever end
-        if (a.raid or false) ~= (b.raid or false) then return not a.raid end
-        if (a.low or 0) ~= (b.low or 0) then return (a.low or 0) < (b.low or 0) end
+        local x, y = tonumber(a.low) or 999, tonumber(b.low) or 999
+        if x ~= y then return x < y end
         return a.name < b.name
     end)
     for order, dungeon in ipairs(list) do dungeon.order = order end
     return list, level
+end
+
+--- Is the Raids list showing? Dungeons until the player picks Raids.
+function Dungeons.ShowsRaids()
+    return type(ns.db) == "table" and ns.db.dungeonsShowRaids == true
+end
+
+--- Only the dungeons, or only the raids, of a list read.
+function Dungeons.OfView(list, raids)
+    local kept = {}
+    for _, dungeon in ipairs(list or {}) do
+        if (dungeon.raid == true) == (raids == true) then kept[#kept + 1] = dungeon end
+    end
+    return kept
 end
 
 --- The list in the order a heading asks for. No key: the order read.
@@ -479,6 +499,17 @@ end
 
 function Dungeons:BuildBar(page)
     local FinderUI = ns.FinderUI
+    local view = Widgets.CreatePickBar(page, {
+        min = 0, max = 1, value = Dungeons.ShowsRaids() and 1 or 0,
+        format = function(value) return value == 1 and L["Raids"] or L["Dungeons"] end,
+        onChange = function(value) Dungeons:ShowRaids(value == 1) end,
+    })
+    self.viewBar = view
+    local note = Theme.CreateLabel(page, "small", "muted")
+    note:SetWordWrap(true)
+    note:SetText(Dungeons.RaidNote())
+    self.raidNote = note
+
     local judge = Theme.CreateLabel(page, "small", "muted")
     judge:SetText(L["Main Spec:"])
     local spec = FinderUI.MainSpecChoice(page, 150)
@@ -521,6 +552,7 @@ function Dungeons:BuildBar(page)
     -- Each piece of the bar, with the labels that lead it, laid out by
     -- PlaceBar so nothing sits on top of another in any language.
     self.barGroups = {
+        { item = view },
         { lead = judge, text = L["Main Spec:"], item = spec },
         { lead = offLabel, text = L["Off Spec:"], item = off },
         { lead = findLabel, text = L["Find:"], item = box },
@@ -568,6 +600,19 @@ function Dungeons:PlaceBar()
         x = left + width + 16
     end
     local below = 44 + row * BAR_ROW
+    -- On Raids, a line under the bar says what sets them apart.
+    local note = self.raidNote
+    if note then
+        note:ClearAllPoints()
+        if Dungeons.ShowsRaids() then
+            note:SetPoint("TOPLEFT", page, "TOPLEFT", PAD, -(below - 6))
+            note:SetWidth(room)
+            note:Show()
+            below = below + NOTE_ROW
+        else
+            note:Hide()
+        end
+    end
     self.rule:ClearAllPoints()
     self.rule:SetPoint("TOPLEFT", PAD, -below)
     self.rule:SetPoint("TOPRIGHT", -PAD, -below)
@@ -636,7 +681,8 @@ function Dungeons:BuildLeft(body, width)
     self.leftColumns = { quests = questsRight, upgrades = upgradesRight, levels = levelsRight,
         name = width - levelsRight - LEVELS_WIDTH - GAP - 12 }
     local _, heads = Heads(left, {
-        { key = "name", text = L["DUNGEON OR RAID"], left = 12, width = self.leftColumns.name },
+        { key = "name", text = Dungeons.ShowsRaids() and L["RAID"] or L["DUNGEON"], left = 12,
+            width = self.leftColumns.name },
         { key = "levels", text = L["LEVELS"], right = levelsRight, width = LEVELS_WIDTH },
         { key = "upgrades", text = L["UPGRADES"], right = upgradesRight, width = UPGRADES_WIDTH, justify = "RIGHT" },
         { key = "quests", text = L["QUESTS"], right = questsRight, width = QUESTS_WIDTH, justify = "RIGHT" },
@@ -815,15 +861,7 @@ function Dungeons:Build(area)
     self.body, self.bodyTop = body, top
     -- A narrower window or longer words: the bar wraps, and the lists
     -- move down under it.
-    page:SetScript("OnSizeChanged", function()
-        local now = Dungeons:PlaceBar()
-        if now == Dungeons.bodyTop then return end
-        Dungeons.bodyTop = now
-        body:ClearAllPoints()
-        body:SetPoint("TOPLEFT", PAD, -now)
-        body:SetPoint("BOTTOMRIGHT", -PAD, 12)
-        if page:IsShown() then Dungeons:Draw() end
-    end)
+    page:SetScript("OnSizeChanged", function() Dungeons:Relayout() end)
     local left = math.floor((WIDTH - PAD * 2) * LEFT_SHARE)
     self:BuildLeft(body, left)
     self:BuildRight(body, left)
@@ -836,6 +874,26 @@ function Dungeons:Build(area)
     hint:SetText(L["Click a drop to track it or make it your quest."])
     self.hint = hint
     return page
+end
+
+--- Lay the bar out again and move the lists under it, when the window's
+--- size or the list shown changed. Says whether they moved.
+function Dungeons:Relayout()
+    local page, body = self.page, self.body
+    if not (page and body) then return false end
+    local now = self:PlaceBar()
+    if now == self.bodyTop then return false end
+    self.bodyTop = now
+    body:ClearAllPoints()
+    body:SetPoint("TOPLEFT", PAD, -now)
+    body:SetPoint("BOTTOMRIGHT", -PAD, 12)
+    if page:IsShown() then self:Draw() end
+    return true
+end
+
+--- The line on Raids.
+function Dungeons.RaidNote()
+    return L["Raids need a big group. They are much harder than dungeons, so they have their own list."]
 end
 
 --------------------------------------------------------------------------------
@@ -859,6 +917,7 @@ end
 function Dungeons:PaintHeads()
     local key, flip = self.sortKey, self.sortFlip == true
     for _, head in ipairs(self.leftHeads) do
+        if head.key == "name" then head.label:SetText(Dungeons.ShowsRaids() and L["RAID"] or L["DUNGEON"]) end
         local sorted = head.key == key
         head.label:SetTextColor(Theme.Unpack(sorted and "text" or "heading"))
         head.arrow:SetShown(sorted)
@@ -1066,28 +1125,44 @@ end
 --- Read the dungeons with a scan's counts and draw them.
 function Dungeons:Present(found)
     local ok, list, level = pcall(self.Read, self, found)
-    self.dungeons, self.level = ok and list or {}, ok and level or 0
+    self.allDungeons, self.level = ok and list or {}, ok and level or 0
     if not ok and ns.Debug then ns.Debug("dungeons:", tostring(list)) end
-    if not self:Picked() and self.dungeons[1] then
-        -- The first one at or past the character's level, else the first.
-        local pick
-        for _, dungeon in ipairs(self.dungeons) do
-            if (dungeon.high or 0) >= self.level and not dungeon.raid and not dungeon.forever then
-                pick = dungeon
-                break
-            end
-        end
-        pick = pick or self.dungeons[1]
-        if ns.db then ns.db.dungeonLootPick = pick.key end
-    end
+    self:FillView()
     self.read = true
     self:SyncSpec()
     self:Draw()
 end
 
+--- The list on show, from what was read: the dungeons or the raids. When
+--- the one picked is on the other list, the first one at or past the
+--- character's level is picked, else the first.
+function Dungeons:FillView()
+    self.dungeons = Dungeons.OfView(self.allDungeons, Dungeons.ShowsRaids())
+    if self:Picked() or not self.dungeons[1] then return end
+    local pick
+    for _, dungeon in ipairs(self.dungeons) do
+        if (dungeon.high or 0) >= (self.level or 0) then
+            pick = dungeon
+            break
+        end
+    end
+    pick = pick or self.dungeons[1]
+    if ns.db then ns.db.dungeonLootPick = pick.key end
+end
+
 --------------------------------------------------------------------------------
 -- Clicks
 --------------------------------------------------------------------------------
+
+--- Dungeons or Raids. Kept for next time.
+function Dungeons:ShowRaids(on)
+    on = on == true
+    if type(ns.db) == "table" then ns.db.dungeonsShowRaids = on or nil end
+    if self.viewBar and self.viewBar.SetValue then self.viewBar:SetValue(on and 1 or 0, true) end
+    self.dungeonOffset, self.offset = 0, 0
+    self:FillView()
+    if not self:Relayout() then self:Draw() end
+end
 
 function Dungeons:Pick(key)
     if ns.db then ns.db.dungeonLootPick = key end

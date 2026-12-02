@@ -27,8 +27,16 @@ local Weights = ns.Weights
 local TOOLTIP_SOURCES = 8
 
 -- The tag in front of a source, in its own colour.
-local KIND_COLORS = { vendor = "accent", quest = "quest", dungeon = "dungeon", craft = "craft", auction = "gilt" }
+local KIND_COLORS = { vendor = "accent", quest = "quest", dungeon = "dungeon", raid = "raid", craft = "craft",
+    auction = "gilt" }
 FinderUI.KIND_COLORS = KIND_COLORS
+
+--- The colour a source's tag is drawn in: a raid's drop has its own, apart
+--- from a dungeon's (FinderUI.SourceKind).
+function FinderUI.KindColor(source)
+    if type(source) ~= "table" then return "text" end
+    return KIND_COLORS[FinderUI.SourceKind(source)] or KIND_COLORS[source.kind] or "text"
+end
 
 -- A tick box for each kind of source, in this order. Raids are dungeon
 -- drops from a raid (FinderUI.SourceKind).
@@ -168,7 +176,7 @@ end
 --- character is in shown in green.
 function FinderUI.SourceLine(source, zone)
     zone = zone or (ns.UpgradeQuest and ns.UpgradeQuest.Zone())
-    local line = Colored(KIND_COLORS[source.kind] or "text", Finder.Label(source))
+    local line = Colored(FinderUI.KindColor(source), Finder.Label(source))
         .. "  " .. FinderUI.MarkZone(Finder:Describe(source), zone)
     -- No [Forever] tag (the owner, 2026-12-02): every source is shown the same.
     return line

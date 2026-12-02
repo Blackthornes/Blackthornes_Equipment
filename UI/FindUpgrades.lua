@@ -1022,13 +1022,13 @@ function Find:FillRow(row, line)
     local source = line.sources[1]
     local where = source and FinderUI.WhereOf(line) or ""
     where = FinderUI.MarkZone(where or "", quest and quest.Zone())
-    if source then where = Colored(FinderUI.KIND_COLORS[source.kind] or "text", Finder.Label(source)) .. "  " .. where end
+    if source then where = Colored(FinderUI.KindColor(source), Finder.Label(source)) .. "  " .. where end
     -- A pair: where each of the two comes from.
     local partner = line.pair and line.pairSources and line.pairSources[1]
     if partner then
         local other = FinderUI.WhereOf({ sources = line.pairSources }) or ""
         other = FinderUI.MarkZone(other, quest and quest.Zone())
-        where = where .. "\n+ " .. Colored(FinderUI.KIND_COLORS[partner.kind] or "text", Finder.Label(partner))
+        where = where .. "\n+ " .. Colored(FinderUI.KindColor(partner), Finder.Label(partner))
             .. "  " .. other
     end
     if pick.needs then
