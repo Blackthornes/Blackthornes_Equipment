@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.6.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Dungeons and Raids apart.** The Dungeons tab has a Dungeons or Raids pick. Raids show on their own list and say they need a raid group. Upgrade Quest has a Raids tab after Dungeons.
+- **Your side's quests only.** A Horde character no longer sees or counts Alliance quests in the upgrade lists and the dungeon quest lists, and the other way round.
+- **To change it.** Open Equipment, click Dungeons, then click Dungeons or Raids at the left of the bar.
+- **Fix.** Gear sources and Upgrade Quest steps all show the same way.
+
 ## 2.5.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.

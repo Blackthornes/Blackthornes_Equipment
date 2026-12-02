@@ -23,6 +23,15 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.6.0
+
+- The Dungeons tab has a Dungeons or Raids pick. Raids have their own list and their own tab in Upgrade Quest.
+- You only see quests your side can do.
+- To pick: 1. Open Equipment. 2. Click Dungeons. 3. Click Dungeons or Raids at the left of the bar.
+
+Fixes and changes:
+- Gear sources and Upgrade Quest steps all show the same way.
+
 ## 2.5.0
 
 - The arrow keeps the way you are on unless a new one is clearly quicker, takes the Deeprun Tram, starts with a Mage or Druid teleport you know, and goes around zones far above your level and the other side's towns.
