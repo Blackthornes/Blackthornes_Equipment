@@ -4272,3 +4272,23 @@ come before any upload. A tag that exists is never moved. A tag pushed by
 hand still works. So never title a PR "Changelog for X.Y.Z", or merge
 one, before the owner's go-ahead. The same files are in all five addons; a
 fix belongs in all. Tested in `tools/test_release_tag.py`.
+
+## Quests of the other side (2026-12-02)
+
+The owner asked: a Horde character never sees or counts an Alliance-only
+quest, and the reverse, in the upgrade lists and the dungeon quest lists.
+`Finder.QuestSide(questID)` gives a quest's side from Classic's race bits
+(not a learned row's), the dungeon quest lists, then `ns.QUEST_SIDES`
+(Data/QuestSides.lua). `Finder.SideOpenTo(questID, "A"|"H")` also walks the
+quests before it (`Sources.NEEDS`, `p`, a dungeon row's prev), so a quest
+after an Alliance quest is the Alliance's. `Finder:QuestOpenTo` (gear
+sources, Upgrade Quest, small panel) and `DungeonQuests.ForMe` (lists and
+counts) both ask it. A quest nothing gives a side stays for both.
+
+`tools/quest_sides.py <quest facts .json>` writes Data/QuestSides.lua from
+the facts' `r` (1 Horde, 2 Alliance) for quests whose rows are silent; a
+side seen in game in Data/ForeverQuests.lua that disagrees wins and the
+quest is left out. Rerun it after the other quest data tools. Tested in
+`tools/test_questsides.lua` and `tools/test_quest_sides.py`. Pretend
+quests in tests that take real IDs must clear `Sources.NEEDS` and
+`QUEST_SIDES` for those IDs.
