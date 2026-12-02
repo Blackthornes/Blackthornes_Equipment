@@ -194,3 +194,13 @@ Check: Anything that adds or takes away a place to get gear while the
   with nowhere to get it and skips it until that call.
 Why: Scans worked out sources for about 2,400 items with none on every
   scan; the memo that skips them goes stale without the call (2026-12-01).
+
+## A quest listed or counted
+Lines: DUNGEON_QUESTS|ForeverQuests|Sources\.QUESTS|QUEST_SIDES|QuestOpenTo|ForMe
+Check: Every quest shown or counted asks `Finder.SideOpenTo` (through
+  `Finder:QuestOpenTo` or `DungeonQuests.ForMe`), so a character never sees
+  a quest only the other side can take. A data row with no side is not a
+  quest for both: Data/QuestSides.lua and the quests before it may say one.
+Why: Horde characters were shown and counted Alliance quests whose row
+  named no side (Victory for the Alliance, one of the two Krol'dok No
+  More quests) (2026-12-02).

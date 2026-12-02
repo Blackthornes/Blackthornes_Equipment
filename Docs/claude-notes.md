@@ -4283,3 +4283,23 @@ Dungeons tab's "Forever's own last" sort was taken out in its own PR.
 `tools/test_noforeverlabel.lua` fails on any quoted string in Core, UI or
 Logic that holds "Forever", outside comments and the About note. The same
 rule and test are in every addon.
+
+## Quests of the other side (2026-12-02)
+
+The owner asked: a Horde character never sees or counts an Alliance-only
+quest, and the reverse, in the upgrade lists and the dungeon quest lists.
+`Finder.QuestSide(questID)` gives a quest's side from Classic's race bits
+(not a learned row's), the dungeon quest lists, then `ns.QUEST_SIDES`
+(Data/QuestSides.lua). `Finder.SideOpenTo(questID, "A"|"H")` also walks the
+quests before it (`Sources.NEEDS`, `p`, a dungeon row's prev), so a quest
+after an Alliance quest is the Alliance's. `Finder:QuestOpenTo` (gear
+sources, Upgrade Quest, small panel) and `DungeonQuests.ForMe` (lists and
+counts) both ask it. A quest nothing gives a side stays for both.
+
+`tools/quest_sides.py <quest facts .json>` writes Data/QuestSides.lua from
+the facts' `r` (1 Horde, 2 Alliance) for quests whose rows are silent; a
+side seen in game in Data/ForeverQuests.lua that disagrees wins and the
+quest is left out. Rerun it after the other quest data tools. Tested in
+`tools/test_questsides.lua` and `tools/test_quest_sides.py`. Pretend
+quests in tests that take real IDs must clear `Sources.NEEDS` and
+`QUEST_SIDES` for those IDs.
