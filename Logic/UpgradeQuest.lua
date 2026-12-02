@@ -12,7 +12,7 @@
 -- worn the quest is complete, a banner says so, and the next one is picked.
 --
 -- One quest per kind of source, each on a tab of the panel: Vendor, Quest,
--- Dungeons and Raids, Crafted. The player flips between them freely; each
+-- Dungeons, Raids, Crafted. The player flips between them freely; each
 -- tab keeps its own upgrade until it is worn, and the panel shows the one
 -- picked. The first time, the tab with the upgrade most worth the trip is
 -- picked.
@@ -25,7 +25,8 @@
 --                        while "This zone only" was ticked, `followed` when
 --                        the player chose it in Where to get upgrades
 --   upgradeQuestTab      the tab picked ("vendor", "quest", "dungeon",
---                        "craft")
+--                        "raid", "craft"); a raid's quest saved on
+--                        "dungeon" before raids had a tab moves over once
 --   upgradeQuest         a copy of the picked tab's quest, as versions
 --                        before the tabs kept it; read once into the tabs
 --   upgradeQuestSkipped  { [itemID] = true } upgrades the player ignored
@@ -57,12 +58,15 @@ local UpgradeQuest = ns.NewModule("UpgradeQuest")
 -- session: { [itemID] = true }.
 UpgradeQuest.declined = {}
 
--- The tabs, in the panel's order: the finder's source kind each holds (a
--- raid is a dungeon), its name and its colour, as in the upgrade finder.
+-- The tabs, in the panel's order: the finder's source kind each holds, its
+-- name and its colour, as in the upgrade finder. Raids are much harder
+-- than dungeons (the owner, 2026-12-02), so a raid's drop has a tab of its
+-- own and never takes a dungeon's place (UpgradeQuest.TabOf).
 UpgradeQuest.TABS = {
     { key = "vendor", name = L["Vendor"], color = "accent" },
     { key = "quest", name = L["Quest"], color = "quest" },
-    { key = "dungeon", name = L["Dungeons and Raids"], color = "dungeon" },
+    { key = "dungeon", name = L["Dungeons"], color = "dungeon" },
+    { key = "raid", name = L["Raids"], color = "raid" },
     { key = "craft", name = L["Crafted"], color = "craft" },
 }
 local TABS = UpgradeQuest.TABS
@@ -73,7 +77,8 @@ for _, tab in ipairs(TABS) do IS_TAB[tab.key] = tab end
 local NONE = {
     vendor = L["No vendor sells an upgrade right now."],
     quest = L["No quest reward is an upgrade right now."],
-    dungeon = L["No dungeon or raid drop is an upgrade right now."],
+    dungeon = L["No dungeon drop is an upgrade right now."],
+    raid = L["No raid drop is an upgrade right now."],
     craft = L["No crafted upgrade right now."],
 }
 UpgradeQuest.NONE = NONE
@@ -177,10 +182,22 @@ local function Valid(quest)
     return nil
 end
 
---- The tab a source belongs on, or nil.
+--- The tab a source belongs on, or nil. A raid's drop goes on Raids.
 function UpgradeQuest.TabOf(source)
     local kind = type(source) == "table" and source.kind
+    if kind == "dungeon" and source.raid then return "raid" end
     return IS_TAB[kind] and kind or nil
+end
+
+--- A raid's quest kept on the Dungeons tab, from before raids had a tab of
+--- their own, moves to Raids (or is let go when Raids has one already, so
+--- Dungeons picks a dungeon again).
+local function MoveRaidOff(tabs, char)
+    local quest = tabs.dungeon
+    if not (type(quest) == "table" and type(quest.source) == "table" and quest.source.raid) then return end
+    tabs.dungeon = nil
+    if not Valid(tabs.raid) then tabs.raid = quest end
+    if char.upgradeQuestTab == "dungeon" then char.upgradeQuestTab = "raid" end
 end
 
 --- Each tab's quest: { [tab] = quest }. A quest saved before there were
@@ -197,13 +214,13 @@ function UpgradeQuest:Quests()
             if not IS_TAB[char.upgradeQuestTab] then char.upgradeQuestTab = tab end
         end
     end
+    MoveRaidOff(char.upgradeQuestTabs, char)
     return char.upgradeQuestTabs
 end
 
---- The boxes in Where to get upgrades each tab leans on: Dungeons and
---- Raids stays while either of its two is ticked.
+--- The boxes in Where to get upgrades each tab leans on.
 UpgradeQuest.TAB_BOXES = {
-    vendor = { "vendor" }, quest = { "quest" }, dungeon = { "dungeon", "raid" }, craft = { "craft" },
+    vendor = { "vendor" }, quest = { "quest" }, dungeon = { "dungeon" }, raid = { "raid" }, craft = { "craft" },
 }
 
 --- Is this tab shown? A tab whose boxes are all unticked in the gear
@@ -504,7 +521,7 @@ function UpgradeQuest.BestSource(sources, zone, tab, here, filtered)
     local best, bestEase
     for _, source in ipairs(sources or {}) do
         -- The auction house is no quest: it shows on Find Upgrades only.
-        if source.kind ~= "auction" and (not tab or source.kind == tab) and UpgradeQuest.InZone(source, here)
+        if source.kind ~= "auction" and (not tab or UpgradeQuest.TabOf(source) == tab) and UpgradeQuest.InZone(source, here)
             and (not filtered or UpgradeQuest.WindowAllows(source)) then
             local ease = UpgradeQuest.Ease(source, zone)
             if not best or ease > bestEase then best, bestEase = source, ease end
@@ -2550,7 +2567,7 @@ end
 local TAB_WORDS = {
     vendor = "vendor", vendors = "vendor",
     quest = "quest", quests = "quest", reward = "quest", rewards = "quest",
-    dungeon = "dungeon", dungeons = "dungeon", raid = "dungeon", raids = "dungeon",
+    dungeon = "dungeon", dungeons = "dungeon", raid = "raid", raids = "raid",
     craft = "craft", crafted = "craft", crafting = "craft",
 }
 

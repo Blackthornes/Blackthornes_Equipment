@@ -4292,3 +4292,24 @@ quest is left out. Rerun it after the other quest data tools. Tested in
 `tools/test_questsides.lua` and `tools/test_quest_sides.py`. Pretend
 quests in tests that take real IDs must clear `Sources.NEEDS` and
 `QUEST_SIDES` for those IDs.
+
+## Dungeons and raids apart (2026-12-02)
+
+The owner asked: raids are much harder than dungeons, so they never share a
+list or a pick. The Dungeons tab has a Dungeons or Raids pick bar first on
+its bar (`Dungeons:ShowRaids`, saved account wide as `dungeonsShowRaids`,
+true for Raids, never rename it). On Raids a line under the bar says they
+need a big group, and the name heading reads RAID (DUNGEON on Dungeons).
+Switching picks again when the one picked is on the other list
+(`Dungeons:FillView`). Upgrade Quest has a Raids tab after Dungeons
+(`UpgradeQuest.TabOf` puts a raid's drop there; `BestSource` keeps each tab
+to its own kind; the Raids box in Find Upgrades hides only Raids). A raid's
+quest saved on Dungeons before moves to Raids once (`MoveRaidOff`). A raid
+reads "Needs a raid group". Raids have their own colour, `raid` (#FF7AD9),
+through `FinderUI.KindColor` wherever a source is tagged.
+
+He also said (same day): the addons are made for Forever, so nothing is
+set apart for being Forever's own. The dungeon lists sort by level, then
+name (raids after dungeons in the loot and quest lists), with no
+"Forever's own last". Tested in `tools/test_dungeonstab.lua` (part 10) and
+`tools/test_raidtab.lua`.

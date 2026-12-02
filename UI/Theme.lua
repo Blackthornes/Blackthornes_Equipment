@@ -45,6 +45,7 @@ Theme.colors = {
     loss      = { 0.898, 0.376, 0.310 },   -- #E5604F, a downgrade, or a close button under the mouse
     quest     = { 0.400, 0.690, 1.000 },   -- #66B0FF, a quest reward in the upgrade finder
     dungeon   = { 0.722, 0.522, 1.000 },   -- #B885FF, a dungeon drop in the upgrade finder
+    raid      = { 1.000, 0.478, 0.851 },   -- #FF7AD9, a raid drop: raids are much harder, so they stand apart
     craft     = { 1.000, 0.584, 0.302 },   -- #FF954D, crafted gear in the upgrade finder
     offSpec   = { 0.345, 0.651, 1.000 },   -- #58A6FF, an upgrade only for the Off Spec (Logic/OffSpec.lua)
 
