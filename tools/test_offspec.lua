@@ -238,9 +238,17 @@ suite.check("the sell rule leaves an Off Spec piece alone", ns.BagIcons:Sells(0,
 local advice = ns.Butler:Advise("item:4", 0, 2)
 suite.check("Butler is not told to sell an Off Spec piece", advice ~= nil and advice.sell == false,
     advice and tostring(advice.sell))
+-- Butler is told it is kept, so it says Keep, not Look at it (a Discord
+-- report on 2.5.0: Off Spec boots taken as a quest reward went under Look
+-- at it), and offers it to no alt.
+suite.check("Butler is told the Off Spec piece is kept", advice ~= nil and advice.offSpec == true,
+    advice and tostring(advice.offSpec))
+suite.check("an Off Spec piece is offered to no alt", advice ~= nil and advice.alt == nil)
 ns.charDB.offSpec = nil
 OffSpec:Forget()
 suite.check("with None the same shield sells as before", ns.BagIcons:Sells(0, 2, "item:4", mainOnShield) == true)
+advice = ns.Butler:Advise("item:4", 0, 2)
+suite.check("with None it is no Off Spec piece", advice ~= nil and advice.offSpec == nil)
 ns.charDB.offSpec = "prot"
 OffSpec:Forget()
 _G.C_Container.GetContainerItemInfo, _G.C_TooltipInfo = oldInfo, oldTip

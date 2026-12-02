@@ -96,6 +96,11 @@ otherwise a table:
   the owner, 2026-11-27: Butler said Disenchant for his backup off hand).
   Butler keeps it: never sell, auction, disenchant or mail, and `alt` is
   never set with it. Also `sell` is false.
+- `offSpec`: true for a piece of the Off Spec's outfit (`OffSpec:InOutfit`,
+  while an Off Spec is picked; 2026-12-02, a Discord report on 2.5.0: Off
+  Spec boots taken as a quest reward went under Butler's Look at it).
+  Kept like `backup`: `sell` false, never `alt`. Tested in
+  `tools/test_offspec.lua`.
 - `tool`: true for gathering and profession tools (`BagIcons.IsTool`,
   `BagIcons.TOOLS`) and fishing poles; a tool is never `sell`.
   Gear that is a tool only by its tooltip counts while this class
