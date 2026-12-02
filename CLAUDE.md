@@ -113,6 +113,9 @@ that touches one.
   again, and `tools/test_engine.lua` counts the work: see "The speed
   engine" and "Stutter fixes (2026-12-01)" in Docs/claude-notes.md before
   touching a scan, a bag read or a source learned in play.
+- **Made for Forever** (the owner, 2026-12-02): no badge, tag, note,
+  filter or sort sets Forever's content apart as "Forever" or "Forever's
+  own". `tools/test_noforeverlabel.lua` guards player text.
 - **The client is WoW: Forever** (`## Interface: 16001`, a retail engine,
   classic classes: one trait tree per class, judged by
   `Weights:TraitPoints`). Read client values inside a pcall; register
