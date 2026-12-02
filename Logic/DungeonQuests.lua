@@ -178,6 +178,13 @@ function DQ.ForMe(quest, player)
     if not player then return true end
     if quest.side == "A" and player.faction ~= "A" then return false end
     if quest.side == "H" and player.faction ~= "H" then return false end
+    -- A row that names no side: the other data, and the quests before it
+    -- (Finder.SideOpenTo), so the other side's quests are never counted.
+    local Finder = ns.Finder
+    if quest.questID and Finder and Finder.SideOpenTo
+        and not Finder.SideOpenTo(quest.questID, player.faction) then
+        return false
+    end
     local classes = quest.classes or 0
     if classes ~= 0 and (player.classBit or 0) ~= 0 and Band(classes, player.classBit) == 0 then
         return false

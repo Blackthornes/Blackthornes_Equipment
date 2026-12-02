@@ -364,13 +364,73 @@ function Finder:Chain(questID)
     return chain, unknown
 end
 
+--- The side a quest is kept to by the shipped data: "A", "H", or nil when
+--- either side can take it or nothing says. Classic's race bits first,
+--- then the dungeon quest lists, then Data/QuestSides.lua. A learned row's
+--- race bits are the sides seen offered it, read by QuestOpenTo instead.
+function Finder.QuestSide(questID)
+    if not questID then return nil end
+    local S = ns.Sources
+    local quest = S and S.QUESTS and S.QUESTS[questID]
+    if type(quest) == "table" and not quest.learned then
+        local races = tonumber(quest[4]) or 0
+        local alliance, horde = Band(races, ALLIANCE_RACES) ~= 0, Band(races, HORDE_RACES) ~= 0
+        if alliance and not horde then return "A" end
+        if horde and not alliance then return "H" end
+    end
+    for _, list in ipairs({ ns.DUNGEON_QUESTS, ns.FOREVER_DUNGEON_QUESTS }) do
+        local row = type(list) == "table" and list[questID]
+        if type(row) == "table" and (row[5] == "A" or row[5] == "H") then return row[5] end
+    end
+    local side = type(ns.QUEST_SIDES) == "table" and ns.QUEST_SIDES[questID]
+    if side == "A" or side == "H" then return side end
+    return nil
+end
+
+--- The quests before a quest, for the side walk: all it needs first, and
+--- the one before it on a dungeon quest list.
+local function QuestsBefore(questID)
+    local quest = ns.Sources.QUESTS[questID]
+    local before = {}
+    for _, id in ipairs(Finder.QuestsFirst(questID, quest) or {}) do before[#before + 1] = id end
+    if quest and quest.p then before[#before + 1] = quest.p end
+    for _, list in ipairs({ ns.DUNGEON_QUESTS, ns.FOREVER_DUNGEON_QUESTS }) do
+        local row = type(list) == "table" and list[questID]
+        local prev = type(row) == "table" and tonumber(row[12])
+        if prev and prev > 0 then before[#before + 1] = prev end
+    end
+    return before
+end
+
+--- Can a character of this side ("A" or "H") take a quest, and every
+--- quest it needs first? A quest after an Alliance quest is the
+--- Alliance's too. True when the side cannot be read.
+function Finder.SideOpenTo(questID, faction)
+    if faction ~= "A" and faction ~= "H" then return true end
+    local seen, queue, depth = {}, { questID }, 0
+    while #queue > 0 and depth <= CHAIN_MOST do
+        local nextQueue = {}
+        for _, id in ipairs(queue) do
+            if not seen[id] then
+                seen[id] = true
+                local side = Finder.QuestSide(id)
+                if side and side ~= faction then return false end
+                for _, before in ipairs(QuestsBefore(id)) do nextQueue[#nextQueue + 1] = before end
+            end
+        end
+        queue, depth = nextQueue, depth + 1
+    end
+    return true
+end
+
 --- Is a quest open to this character, all the way down its chain? Each
 --- quest before it must be open to the character's race and class too: a
 --- quest learned on Forever may not say its side, but the one before it
 --- does (Twisted Hatred came after a night elf quest and was offered to a
---- Horde rogue).
+--- Horde rogue). The other side's quests never show (Finder.SideOpenTo).
 function Finder:QuestOpenTo(questID, player)
     if not player then return false end
+    if not Finder.SideOpenTo(questID, player.faction) then return false end
     local seen = {}
     local quest = ns.Sources.QUESTS[questID]
     for _ = 1, CHAIN_MOST + 1 do

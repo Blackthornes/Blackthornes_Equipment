@@ -33,6 +33,7 @@ Data\WeaponTrainers.lua
 Data\Sources.lua
 Data\QuestStarts.lua
 Data\QuestNeeds.lua
+Data\QuestSides.lua
 Data\QuestEnds.lua
 Data\ForeverDrops.lua
 Data\ForeverNPCs.lua
