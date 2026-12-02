@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.6.2
+
+Fixes and changes:
+- Pieces of your Off Spec outfit no longer show as Look at It in Butler.
+
 ## 2.6.1
 
 Fixes and changes:
