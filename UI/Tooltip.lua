@@ -484,9 +484,15 @@ function Tooltip.BackupLine(link)
 end
 
 --- One spec's answer on the tooltip: "+97%", "Upgrade at level 30, +5%",
---- or "no upgrade"; and its colour.
+--- "Worse, -2%", "About the same", "Can't use this" or "no upgrade"; and
+--- its colour.
 function Tooltip.SpecAnswer(result, tone)
-    if type(result) ~= "table" or result.verdict ~= "upgrade" then return L["no upgrade"], "muted" end
+    local verdict = type(result) == "table" and result.verdict or nil
+    if verdict == "downgrade" or verdict == "same" or verdict == "cantuse" then
+        local _, answer = Tooltip.VerdictPair(result)
+        return answer, verdict == "downgrade" and "downgrade" or "muted"
+    end
+    if verdict ~= "upgrade" then return L["no upgrade"], "muted" end
     if result.level or result.train or result.skill then
         local _, answer = Tooltip.VerdictPair(result)
         return answer, "warn"
@@ -494,15 +500,19 @@ function Tooltip.SpecAnswer(result, tone)
     return Compare:HowMuch(result), tone
 end
 
---- The two spec lines, when an Off Spec is picked and the item is an
---- upgrade for either; else nil (the one line as before).
+--- The two spec lines, when an Off Spec is picked and the item is better
+--- or worse for either; else nil (the one line as before). Both show
+--- whichever gear is on, so a piece is weighed for each spec at once (a
+--- Discord report on 2.7.0: worse for the spec worn, the other spec's line
+--- went missing).
 function Tooltip.SpecLines(link, carried, main)
     local OffSpec = ns.OffSpec
     if not (OffSpec and OffSpec:On()) then return nil end
     local off = OffSpec:Judge(link, carried)
-    local mainUp = type(main) == "table" and main.verdict == "upgrade"
-    local offUp = type(off) == "table" and off.verdict == "upgrade"
-    if not (mainUp or offUp) then return nil end
+    local function Moves(result)
+        return type(result) == "table" and (result.verdict == "upgrade" or result.verdict == "downgrade")
+    end
+    if not (Moves(main) or Moves(off)) then return nil end
     local out = {}
     for _, entry in ipairs({ { L["Main Spec:"], main, "upgrade" }, { L["Off Spec:"], off, "offspec" } }) do
         local answer, tone = Tooltip.SpecAnswer(entry[2], entry[3])

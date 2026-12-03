@@ -217,8 +217,8 @@ Find:SetShow("both")
 
 -- 10. The tooltip: a line for each spec.
 local tipLines = ns.Tooltip.SpecLines("item:11", false, Compare:Judge("item:11"))
-suite.check("the tooltip says Main Spec: no upgrade and the Off Spec's gain",
-    tipLines and tipLines[1].label == "Main Spec:" and tipLines[1].answer == "no upgrade"
+suite.check("the tooltip says how the Main Spec weighs it and the Off Spec's gain",
+    tipLines and tipLines[1].label == "Main Spec:" and tipLines[1].answer:find("%+") == nil
     and tipLines[2].label == "Off Spec:" and tipLines[2].answer:find("^%+%d+%%$") ~= nil,
     tipLines and tipLines[2].answer)
 suite.check("no spec lines when neither gains", ns.Tooltip.SpecLines("item:10", false, Compare:Judge("item:10")) == nil)
