@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.7.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Who Makes It.** Gear an alt makes shows a Who Makes It list on the Find Upgrades sheet, over the buttons. It lists each step from the Tradeskills queue to your bags: the queue, the materials mailed to the crafter, anything nobody has, the craft, the mail back, and putting it on. The step waiting now is lit. Done steps get a gold tick. With Butler, the mail and craft steps say Butler fills the mail and shows the craft.
+- **Queued.** Queue It says Queued once Tradeskills holds the craft.
+- **Needs.** Who Makes It needs the new Tradeskills.
+
 ## 2.6.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

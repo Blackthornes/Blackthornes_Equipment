@@ -5,6 +5,9 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "2.7.0", lines = {
+        "Gear an alt makes shows a Who Makes It list on the Find Upgrades sheet, with each step from the Tradeskills queue to your bags. Queue It says Queued once Tradeskills holds the craft. It needs the new Tradeskills.",
+    } },
     { version = "2.6.0", lines = {
         "The Dungeons tab has a Dungeons or Raids pick. Raids have their own list and their own tab in Upgrade Quest.",
         "You only see quests your side can do.",
@@ -15,8 +18,5 @@ ns.WHATS_NEW = {
         "Boat and zeppelin steps tell you when the next one leaves, after your first ride. Walks over a zone line follow the roads and tunnels you have walked.",
         "When you die, the arrow points to your body, and gold dots on the minimap show the walk ahead.",
         "To change any of these: 1. Open Equipment. 2. Click Settings. 3. Open the Upgrade Quest page. 4. Find Use Teleports:, Walk Around Danger:, Trail on Minimap: and Lead Me to My Body: next to Guide Me:.",
-    } },
-    { version = "2.4.1", lines = {
-        "Nothing new to try in this one.",
     } },
 }
