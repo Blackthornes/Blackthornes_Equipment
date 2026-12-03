@@ -273,6 +273,13 @@ recipe ID too; while only materials are listed and the craft can now be
 made, the button reads Queue It again and a click queues the craft
 (`TradeskillsQueue:Label(itemID, source)`). Tested in `tools/test_tsqueue.lua`.
 
+Since 2026-12-03 the Find Upgrades sheet also reads, inside a pcall, for
+gear an alt makes (see "Who Makes It steps"):
+
+```lua
+ts.Queue:TripFor(itemID, recipeID)          -- a table, or nil: the trip from the alt's queue to your bags
+```
+
 The Enchants view (see "Enchants for your gear") uses the same `Ensure`
 and `EnsureBuy` for its Queue it, and asks where a recipe is learned:
 
@@ -4364,3 +4371,31 @@ set apart for being Forever's own. The dungeon lists sort by level, then
 name (raids after dungeons in the loot and quest lists), with no
 "Forever's own last". Tested in `tools/test_dungeonstab.lua` (part 10) and
 `tools/test_raidtab.lua`.
+
+## Who Makes It steps (2026-12-03)
+
+A player asked, the owner said build it from the mockup: gear an alt makes
+(`Crafting:SourceFor` state `alt`) gets a **Who Makes It:** block on the
+Find Upgrades sheet, over the buttons, with each step from the queue to
+your bags. `TradeskillsQueue:Trip(source)` reads Tradeskills'
+`Queue:TripFor(itemID, recipeID)` (its fields are in Tradeskills'
+`Logic/Butler.lua`, "One piece of gear an alt makes"); `TripSteps(trip,
+source, butler)` turns it into `{ kind = "done" | "now" | "next", text,
+when }`, and `TripTitle` names the crafter, profession and skill.
+
+Steps: queued in Tradeskills; who mails the materials to the crafter (sent
+ones tick off, "In X's mail"); materials nobody has, to buy or gather; the
+crafter makes it; the crafter mails it back; take it from the mailbox and
+put it on. With Butler loaded the mail and craft steps say Butler fills the
+mail and shows the craft; without it they say what to do by hand. Before
+the click every step waits; after it the first step not done is the one
+waiting now. `Find:BuildTrip` and `Find:PaintTrip` in `UI/FindUpgrades.lua`
+draw it: a well with dark glass rows in turn, the one waiting now
+`glassActive` with a gold left edge and arrow, done steps muted with a gold
+tick, later ones dim with a small dot. The sheet's Queue It button reads
+Queued through `TradeskillsQueue:Label`, like the Upgrade Quest's.
+
+Hidden when you make it yourself (`mine`), when Tradeskills is off or has
+no TripFor, and whenever Tradeskills answers nil: an alt on the other side
+or another realm, one left out in Butler, gear that binds on pickup. No
+setting. Tested in `tools/test_tsqueue.lua` and `tools/test_findupgrades.lua`.

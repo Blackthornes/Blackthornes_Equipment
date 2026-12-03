@@ -57,6 +57,11 @@ local CELL_GAP = 6
 local ROWS = 22
 -- Lines the mouse wheel moves.
 local WHEEL = 3
+-- Who Makes It: the most steps, a step's least height, where its words start.
+local TRIP_STEPS = 8
+local TRIP_ROW = 24
+local TRIP_TEXT_X = 26
+local TRIP_DONE = [[Interface\RaidFrame\ReadyCheck-Ready]]
 
 -- The sheet lists this many places at most, then "and N more".
 local SHEET_SOURCES = 12
@@ -1416,7 +1421,8 @@ function Find:Actions(line)
     local queue = ns.TradeskillsQueue
     local craft = queue and queue:Available() and queue.CraftSource(pick.sources) or nil
     if craft then
-        actions[#actions + 1] = { key = "queue", text = L["Queue It"], run = function()
+        -- "Queued" once Tradeskills holds it, as the Upgrade Quest's button says.
+        actions[#actions + 1] = { key = "queue", text = queue:Label(pick.itemID, craft), run = function()
             queue:Queue(craft)
             Find:PaintSheet()
         end }
@@ -1501,6 +1507,8 @@ function Find:BuildSheet(left, width)
     why:Hide()
     self.sheetWhy = why
 
+    self:BuildTrip(hold, inner)
+
     self.sheetButtons = {}
     for index = 1, 5 do
         local button
@@ -1520,6 +1528,130 @@ function Find:BuildSheet(left, width)
         button:Hide()
         self.sheetButtons[index] = button
     end
+end
+
+--- Who Makes It: the steps gear an alt makes takes to your bags (a
+--- player asked, the owner said build it, 2026-12-03). A well with a
+--- title line and one dark glass row per step: done steps muted with a
+--- gold tick, the one waiting now lit with a gold left edge, later ones
+--- dim. Read from Tradeskills (TradeskillsQueue:Trip).
+function Find:BuildTrip(hold, inner)
+    local trip = Theme.CreatePanel(hold, "well", "border")
+    trip:Hide()
+    self.sheetTrip = trip
+    local title = Theme.CreateLabel(trip, "normal", "text")
+    title:SetPoint("TOPLEFT", 10, -7)
+    title:SetWordWrap(true)
+    trip.title = title
+    local under = trip:CreateTexture(nil, "ARTWORK")
+    under:SetHeight(1)
+    under:SetColorTexture(Theme.Unpack("border"))
+    trip.under = under
+    trip.rows = {}
+    for index = 1, TRIP_STEPS do
+        local row = CreateFrame("Frame", nil, trip)
+        row.restKey = index % 2 == 0 and "glassAlt" or "glass"
+        row.background = Theme.Fill(row, row.restKey)
+        local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+        line:SetPoint("BOTTOMLEFT")
+        line:SetPoint("BOTTOMRIGHT")
+        line:SetHeight(1)
+        line:SetColorTexture(Theme.Unpack("border", 0.6))
+        local edge = row:CreateTexture(nil, "ARTWORK")
+        edge:SetPoint("TOPLEFT")
+        edge:SetPoint("BOTTOMLEFT")
+        edge:SetWidth(3)
+        edge:SetColorTexture(Theme.Unpack("accentHi"))
+        row.edge = edge
+        local tick = row:CreateTexture(nil, "ARTWORK")
+        tick:SetSize(12, 12)
+        tick:SetPoint("TOPLEFT", 8, -6)
+        tick:SetTexture(TRIP_DONE)
+        pcall(tick.SetDesaturated, tick, true)
+        pcall(tick.SetVertexColor, tick, Theme.Unpack("accent"))
+        row.tick = tick
+        local now = Arrow(row, 11)
+        now:ClearAllPoints()
+        now:SetPoint("TOPLEFT", 9, -6)
+        pcall(now.SetRotation, now, math.pi / 2)
+        pcall(now.SetVertexColor, now, Theme.Unpack("accentHi"))
+        row.now = now
+        local dot = row:CreateTexture(nil, "ARTWORK")
+        dot:SetSize(5, 5)
+        dot:SetPoint("TOPLEFT", 12, -10)
+        dot:SetColorTexture(Theme.Unpack("border"))
+        row.dot = dot
+        local text = Theme.CreateLabel(row, "small", "text")
+        text:SetPoint("TOPLEFT", TRIP_TEXT_X, -5)
+        text:SetWordWrap(true)
+        row.text = text
+        local when = Theme.CreateLabel(row, "tiny", "good")
+        when:SetPoint("TOPRIGHT", -8, -6)
+        row.when = when
+        row:Hide()
+        trip.rows[index] = row
+    end
+end
+
+--- Lay the Who Makes It block from `bottom` up, for the line picked.
+-- @return its height, or 0 when it is hidden
+function Find:PaintTrip(line, bottom, inner)
+    local trip = self.sheetTrip
+    if not trip then return 0 end
+    local queue = ns.TradeskillsQueue
+    local data, source
+    if queue and queue.Trip then
+        data, source = queue:Trip(queue.CraftSource(line.pick.sources))
+    end
+    if not data then
+        trip:Hide()
+        self.tripSteps = nil
+        return 0
+    end
+    local steps = queue.TripSteps(data, source, queue.ButlerOn())
+    self.tripSteps = steps
+    local hold = self.sheetHold
+
+    trip.title:SetWidth(inner - 20)
+    trip.title:SetText(Colored("heading", L["Who Makes It:"]) .. " " .. queue.TripTitle(data, source))
+    local y = 7 + TextHeight(trip.title, "normal", inner - 20) + 7
+    trip.under:ClearAllPoints()
+    trip.under:SetPoint("TOPLEFT", trip, "TOPLEFT", 1, -y)
+    trip.under:SetPoint("TOPRIGHT", trip, "TOPRIGHT", -1, -y)
+    y = y + 1
+
+    for index, row in ipairs(trip.rows) do
+        local step = steps[index]
+        row:SetShown(step ~= nil)
+        if step then
+            local kind = step.kind
+            local whenWidth = 0
+            row.when:SetText(step.when or "")
+            if step.when then whenWidth = Theme.TextWidth("tiny", step.when) + 12 end
+            local width = inner - 2 - TRIP_TEXT_X - 8 - whenWidth
+            row.text:SetWidth(width)
+            row.text:SetText(step.text)
+            row.text:SetTextColor(Theme.Unpack(kind == "now" and "text" or kind == "done" and "muted" or "dim"))
+            row.background:SetColorTexture(Theme.Unpack(kind == "now" and "glassActive" or row.restKey))
+            row.edge:SetShown(kind == "now")
+            row.tick:SetShown(kind == "done")
+            row.now:SetShown(kind == "now")
+            row.dot:SetShown(kind == "next")
+            local tall = math.max(TRIP_ROW, TextHeight(row.text, "small", width) + 10)
+            row:SetHeight(tall)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", trip, "TOPLEFT", 1, -y)
+            row:SetPoint("TOPRIGHT", trip, "TOPRIGHT", -1, -y)
+            y = y + tall
+        end
+    end
+    local height = y + 1
+    trip:SetHeight(height)
+    trip:ClearAllPoints()
+    trip:SetPoint("BOTTOMLEFT", hold, "BOTTOMLEFT", 12, bottom)
+    trip:SetPoint("BOTTOMRIGHT", hold, "BOTTOMRIGHT", -12, bottom)
+    trip:Show()
+    return height
 end
 
 --- Why It's Better: the plain line, a bar for each stat that goes up or
@@ -1816,6 +1948,9 @@ function Find:PaintSheet()
     else
         self.sheetWhy:Hide()
     end
+    -- Who Makes It, over the buttons.
+    local tripHeight = self:PaintTrip(line, foot + 4, inner)
+    if tripHeight > 0 then foot = foot + 4 + tripHeight + 6 end
 
     -- Every place that fits above the buttons, then how many more.
     local okHeight, height = pcall(hold.GetHeight, hold)

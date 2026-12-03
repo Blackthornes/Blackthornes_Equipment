@@ -341,6 +341,40 @@ Find.aheadChoice:Pick(0)
 suite.check("back to Now, the later gear goes", Row(1301) == nil and ns.db.finderAhead == 0, Listed())
 suite.check("never in one go", whole == 0, whole)
 
+-- Who Makes It (2026-12-03): gear an alt makes shows its steps over the
+-- buttons, the one waiting now lit, and Queue It reads Queued.
+local TSQ = ns.TradeskillsQueue
+local realTrip, realSource, realAvailable, realLabel = TSQ.Trip, TSQ.CraftSource, TSQ.Available, TSQ.Label
+TSQ.CraftSource = function() return { kind = "craft", itemID = 1001, state = "alt", who = { "Wyneth Ashdown" },
+    profession = "Tailoring" } end
+TSQ.Available = function() return true end
+TSQ.Label = function() return "Queued" end
+local tripSteps = { stage = "queued", crafterName = "Wyneth Ashdown", skill = 165, mats = {}, short = {},
+    sent = { { from = "Brannoc Hale", itemID = 1001, count = 3 } } }
+TSQ.Trip = function(_, source) return tripSteps, source end
+Gear:ShowTab("find")
+Find.sheetHold:SetHeight(590)
+Click(Row(1001), "LeftButton")
+local trip = Find.sheetTrip
+suite.check("the block shows for gear an alt makes", trip:IsShown())
+suite.check("titled Who Makes It: and the crafter", trip.title:GetText():find("Who Makes It:", 1, true) ~= nil
+    and trip.title:GetText():find("Wyneth Ashdown, Tailoring 165", 1, true) ~= nil, trip.title:GetText())
+local shownRows = 0
+for _, row in ipairs(trip.rows) do if row:IsShown() then shownRows = shownRows + 1 end end
+suite.check("one row per step", shownRows == #Find.tripSteps and shownRows == 4, shownRows)
+suite.check("done steps are muted with a gold tick", trip.rows[1].tick:IsShown() and not trip.rows[1].edge:IsShown())
+suite.check("the one waiting now is lit with a gold left edge", trip.rows[3].edge:IsShown()
+    and trip.rows[3].now:IsShown() and Find.tripSteps[3].kind == "now")
+suite.check("later steps are dim", trip.rows[4].dot:IsShown() and not trip.rows[4].edge:IsShown())
+suite.check("the rows are dark glass in turn", trip.rows[1].restKey == "glass" and trip.rows[2].restKey == "glassAlt")
+suite.check("Queue It reads Queued once Tradeskills holds it", Button("Queued") ~= nil and Button("Queue It") == nil)
+TSQ.Trip = function() return nil end
+Find:PaintSheet()
+suite.check("no trip, no block", not trip:IsShown())
+TSQ.Trip, TSQ.CraftSource, TSQ.Available, TSQ.Label = realTrip, realSource, realAvailable, realLabel
+Find:PaintSheet()
+suite.check("and none for gear nobody on the account makes", not trip:IsShown())
+
 -- The old list's callers open this tab now.
 Gear:Close()
 FinderUI.OpenFind()
