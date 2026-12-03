@@ -207,6 +207,23 @@ end
 --- bags never flips it either. With the Off Spec's gear on, `fill` holds
 --- the steps to its last pieces.
 function SwitchGear:State()
+    local state = self:Where()
+    -- With the Main Spec's gear on, a note of the way back is old: the gear
+    -- went back on by hand, with the game's own gear sets (a Discord report
+    -- on 2.7.0). Kept, it brought back pieces from an old swap. A swap under
+    -- way or waiting on a fight keeps it.
+    if state and state.on == "main" and not self:Busy() then
+        local db = Store()
+        if db and db.swapBack ~= nil then
+            db.swapBack = nil
+            if ns.OffSpec then ns.OffSpec:Forget() end
+            state = self:Where()
+        end
+    end
+    return state
+end
+
+function SwitchGear:Where()
     local off = self:OffTarget()
     if not off then return nil end
     local toOff = SwitchGear.Steps(off)

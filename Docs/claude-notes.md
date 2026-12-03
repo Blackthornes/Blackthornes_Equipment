@@ -3486,6 +3486,20 @@ lists show upgrades for both.
   Spec picked by hand as the same spec, or no earlier one known, still
   counts as None. Tested in `tools/test_offspecauto.lua`, with a guard over
   every class, pick and tree.
+- **Each spec against its own set, whichever is on** (a Discord report on
+  2.7.0, a Resto and Feral druid who swaps with the game's gear sets): with
+  the Feral set on a Resto chest showed "Main Spec: +62%", and with the
+  Resto set on it was 2% worse with no Off Spec line. Three changes:
+  `MakeStandIns` takes the Main Spec's piece in each slot from the best it
+  owns that was worn before (`SwitchGear:WornOnce`, outfit `"known:" ..
+  main`, `MakeOutfit(weights, only)`), never from `charDB.swapBack` alone,
+  so an old note can't hold an old piece and a new piece in the bags is
+  still an upgrade. `SwitchGear:State` lets the note go once the Main
+  Spec's gear is on and no swap is under way (`SwitchGear:Where` is the old
+  State). And `Tooltip.SpecLines` shows both lines when either spec finds
+  the item better or worse ("Worse, -2%", "About the same", "Can't use
+  this", from `VerdictPair`). Tested in `tools/test_offspecbothsets.lua`,
+  with a guard that every piece gets the same verdicts with either set on.
 
 ## Quests needed first (2026-11-25)
 

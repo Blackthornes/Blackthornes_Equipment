@@ -162,8 +162,9 @@ local function BankLinks()
 end
 
 --- Work the outfit out. Must run with Weights.judgeAs set and Items.wornAs
---- not set.
-local function MakeOutfit(weights)
+--- not set. With `only` ({ [link] = true }), a piece in the bags or bank
+--- counts only when it is listed there; what is worn always counts.
+local function MakeOutfit(weights, only)
     local Compare = ns.Compare
     local SLOTS = Compare.SLOTS
     -- The spec judged as now: the Off Spec inside Enter, else the Main.
@@ -194,6 +195,14 @@ local function MakeOutfit(weights)
             have[link] = true
             pieces[#pieces + 1] = { link = link, where = 100000 + index, banked = true }
         end
+    end
+
+    if only then
+        local kept = {}
+        for _, piece in ipairs(pieces) do
+            if piece.worn or only[Items.PlainLink(piece.link) or piece.link] then kept[#kept + 1] = piece end
+        end
+        pieces = kept
     end
 
     local best = {}  -- [slot] = { piece, ... } best first, for pairs two
@@ -311,30 +320,37 @@ end
 
 --- The outfit for the spec judged as now (Weights.judgeAs set), kept until
 --- something it was made from changes.
-local function OutfitNow(spec)
+local function Count(set)
+    local n = 0
+    if type(set) == "table" then for _ in pairs(set) do n = n + 1 end end
+    return n
+end
+
+local function OutfitNow(spec, only)
     local outfit = outfits[spec]
     local now = Now()
     -- With no clock (the tests) every call checks the key; in the game one
     -- frame's calls share one check.
     local timed = now > 0
     if outfit and outfit.spec == spec and (not outfit.partial or (timed and now - outfit.at < PARTIAL_WAIT))
-        and ((timed and outfit.checkedAt == now) or outfit.key == OutfitKey(spec)) then
+        and ((timed and outfit.checkedAt == now)
+            or outfit.key == OutfitKey(spec) .. (only and (";known" .. Count(only)) or "")) then
         outfit.checkedAt = now
         return outfit
     end
     local weights = Weights:ForPlayer()
     if not weights then return nil end
-    local slots, owned, partial = MakeOutfit(weights)
-    outfit = { spec = spec, key = OutfitKey(spec), slots = slots, owned = owned, partial = partial,
+    local slots, owned, partial = MakeOutfit(weights, only)
+    outfit = { spec = spec, key = OutfitKey(spec) .. (only and (";known" .. Count(only)) or ""), slots = slots, owned = owned, partial = partial,
         at = now, checkedAt = now }
     outfits[spec] = outfit
     return outfit
 end
 
-local function Outfit(spec)
+local function Outfit(spec, only)
     local was = making
     making = true
-    local ok, made = pcall(OutfitNow, spec)
+    local ok, made = pcall(OutfitNow, spec, only)
     making = was
     if not ok then error(made, 0) end
     return made
@@ -385,31 +401,43 @@ end
 -- gear, not the gear worn (a Discord report on 2.0.2: the Main Spec's set
 -- in the bags showed as nine upgrades). In each slot where a piece of the
 -- Off Spec's outfit is worn and the Main Spec wants another, Items:Equipped
--- answers with the Main Spec's piece: the one Switch Gear noted on the way
--- there while still carried, else the Main Spec's outfit's. Like a fishing
--- pole in hand, the weapons from before stand in. Nothing is saved.
+-- answers with the Main Spec's piece: the best one owned for it that this
+-- character has worn before (SwitchGear:WornOnce), worn, carried or banked.
+-- So a new Main Spec piece that lands in the bags is still an upgrade. Like
+-- a fishing pole in hand, the weapons from before stand in. Nothing is
+-- saved.
+--
+-- Never Switch Gear's note alone (a Discord report on 2.7.0): a druid who
+-- swaps sets with the game's own gear sets kept a note from an old swap,
+-- so a chest for the Resto set was measured against an old Resto chest
+-- (+62%) while the Feral set was on, and was 2% worse once the Resto set
+-- was on.
 
 local PAIRED = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
-local function Carried(link)
-    return ns.Wear and ns.Wear.Find and ns.Wear.Find(link) ~= nil
+--- The pieces this character has worn, { [link] = true } (Logic/SwitchGear.lua).
+local function Known(...)
+    local switch = ns.SwitchGear
+    if not (switch and switch.WornOnce) then return nil end
+    local ok, known = pcall(switch.WornOnce, switch, ...)
+    return ok and type(known) == "table" and known or nil
 end
 
---- What the stand-ins are made from: the pick, the note and the outfits'.
-local function StandInKey(off, main, note)
-    local parts = { off, main, OutfitKey(off) }
-    if type(note) == "table" then
-        for slot = 1, 19 do parts[#parts + 1] = tostring(note[slot]) end
-    end
+--- What the stand-ins are made from: the pick, the outfits' and the pieces
+--- worn before.
+local function StandInKey(off, main)
+    -- Read as kept, so the first list is still made with the outfits.
+    local db = ns.charDB
+    local parts = { off, main, OutfitKey(off), tostring(Count(type(db) == "table" and db.wornOnce)) }
     return table.concat(parts, ";")
 end
 
 --- The outfit for `spec` (the Off Spec's or "main:" .. the Main Spec's),
 --- made as Enter would make it but without swapping the finder.
-local function OutfitFor(spec, judgeAs)
+local function OutfitFor(spec, judgeAs, only)
     local keptJudge, keptWorn = Weights.judgeAs, Items.wornAs
     Weights.judgeAs, Items.wornAs = judgeAs, nil
-    local ok, made = pcall(Outfit, spec)
+    local ok, made = pcall(Outfit, spec, only)
     Weights.judgeAs, Items.wornAs = keptJudge, keptWorn
     if not ok then
         ns.Debug("offspec:", tostring(made))
@@ -418,22 +446,17 @@ local function OutfitFor(spec, judgeAs)
     return made
 end
 
-local function MakeStandIns(off, main, note)
+local function MakeStandIns(off, main)
     local offOutfit = OutfitFor(off, off)
-    local mainOutfit = OutfitFor("main:" .. main, nil)
-    if not (offOutfit and mainOutfit and offOutfit.owned) then return nil end
-    -- The Main Spec's piece in each slot: noted, else its outfit's.
+    local whole = OutfitFor("main:" .. main, nil)
+    if not (offOutfit and whole and offOutfit.owned) then return nil end
+    -- The Main Spec's piece in each slot: the best it owns that was worn
+    -- before. The first time, what is carried and both outfits count.
+    local known = Known(offOutfit.slots, whole.slots)
+    local mainOutfit = known and OutfitFor("known:" .. main, nil, known) or whole
+    if not mainOutfit then return nil end
     local want = {}
-    for slot = 1, 19 do
-        local noted = type(note) == "table" and note[slot] or nil
-        if type(noted) == "string" and (Carried(noted) or noted == Items:WornNow(slot)) then
-            want[slot] = noted
-        elseif noted == false then
-            want[slot] = false
-        else
-            want[slot] = mainOutfit.slots[slot]
-        end
-    end
+    for slot = 1, 19 do want[slot] = mainOutfit.slots[slot] end
     -- A two-hander wanted leaves the off hand empty.
     local mainHand = want[16] and Items:Info(want[16])
     if mainHand and mainHand.equipLoc == "INVTYPE_2HWEAPON" then want[17] = false end
@@ -480,16 +503,14 @@ function OffSpec:MainStandIns()
     if standIn and now > 0 and standIn.checkedAt == now then return standIn.slots end
     making = true
     local ok, slots = pcall(function()
-        local db = ns.charDB
-        local note = type(db) == "table" and type(db.swapBack) == "table" and db.swapBack or nil
-        local key = StandInKey(off, main, note)
+        local key = StandInKey(off, main)
         if standIn and standIn.key == key then return standIn.slots end
         -- Only while the Off Spec's gear counts as on: with the Main Spec's
         -- gear on and one Off Spec piece swapped in by hand, what is worn
         -- is what the Main Spec is judged against.
         local switch = ns.SwitchGear
         local state = switch and switch:State()
-        local made = state and state.on == "off" and MakeStandIns(off, main, note) or nil
+        local made = state and state.on == "off" and MakeStandIns(off, main) or nil
         standIn = { key = key, slots = made }
         return made
     end)
