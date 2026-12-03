@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.6.3
+
+Fixes and changes:
+- A Druid with Main Spec on Auto sees both spec lines after talents move into the Off Spec's tree.
+
 ## 2.6.2
 
 Fixes and changes:
