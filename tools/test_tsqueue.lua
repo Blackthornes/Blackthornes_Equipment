@@ -146,4 +146,67 @@ _G.BlackthornesTS = { Queue = { Ensure = queue.Ensure } }
 suite.check("an older Tradeskills without the calls shows no button", not TSQ:Available())
 _G.BlackthornesTS = nil
 
+-- Who Makes It (2026-12-03): the steps gear an alt makes takes to your
+-- bags, read from Tradeskills' Queue:TripFor.
+local alt = { kind = "craft", itemID = 3003, state = "alt", who = { "Wyneth Ashdown" }, profession = "Tailoring" }
+TSQ.Fresh = function(source) return source end
+local tripAnswer, asked
+_G.BlackthornesTS = { Queue = { Ensure = queue.Ensure, EnsureBuy = queue.EnsureBuy,
+    TripFor = function(_, itemID, recipeID) asked = { itemID, recipeID } return tripAnswer end } }
+local function Steps(trip, butler)
+    local out = {}
+    for _, step in ipairs(TSQ.TripSteps(trip, alt, butler)) do out[#out + 1] = step.kind .. ":" .. step.text end
+    return table.concat(out, "|")
+end
+
+tripAnswer = { stage = "before", crafterName = "Wyneth Ashdown", skill = 165,
+    mats = { { from = "Brannoc Hale", itemID = 2320, count = 3 } }, sent = {}, short = {} }
+local trip = TSQ:Trip(alt)
+suite.check("an alt's craft asks Tradeskills for its trip", trip == tripAnswer and asked[1] == 3003 and asked[2] == 9003)
+suite.check("titled with the crafter, profession and skill", TSQ.TripTitle(trip, alt) == "Wyneth Ashdown, Tailoring 165",
+    TSQ.TripTitle(trip, alt))
+suite.check("before the click every step waits", Steps(trip, true) ==
+    "next:Queue It puts it in Tradeskills' queue for Wyneth Ashdown."
+    .. "|next:Brannoc Hale has the materials. Butler asks Brannoc Hale to mail them to Wyneth Ashdown."
+    .. "|next:Wyneth Ashdown makes it and mails it to you.", Steps(trip, true))
+
+tripAnswer = { stage = "queued", crafterName = "Wyneth Ashdown", mats = {}, short = {},
+    sent = { { from = "Brannoc Hale", itemID = 2320, count = 3 } } }
+local steps = TSQ.TripSteps(TSQ:Trip(alt), alt, true)
+suite.check("queued: done, then the cloth sent, then the craft waits now", Steps(TSQ:Trip(alt), true) ==
+    "done:Queued in Tradeskills."
+    .. "|done:Brannoc Hale sent Wyneth Ashdown 3 Coarse Thread."
+    .. "|now:Wyneth Ashdown makes it. Butler shows the craft when you log in on Wyneth Ashdown."
+    .. "|next:Wyneth Ashdown mails it to you. Butler fills the mail at the mailbox."
+    .. "|next:Put it on when it comes.", Steps(TSQ:Trip(alt), true))
+suite.check("the cloth says where it is", steps[2].when == "In Wyneth Ashdown's mail", steps[2].when)
+
+tripAnswer = { stage = "queued", crafterName = "Wyneth Ashdown", sent = {}, short = {},
+    mats = { { from = "Brannoc Hale", itemID = 2320, count = 3 } } }
+suite.check("without Butler the mail step says what to do by hand", Steps(TSQ:Trip(alt), false) ==
+    "done:Queued in Tradeskills."
+    .. "|now:Mail Wyneth Ashdown 3 Coarse Thread from Brannoc Hale."
+    .. "|next:Wyneth Ashdown makes it and mails it to you."
+    .. "|next:Put it on when it comes.", Steps(TSQ:Trip(alt), false))
+
+tripAnswer = { stage = "mailed", crafterName = "Wyneth Ashdown", inMail = true, mats = {}, sent = {}, short = {} }
+steps = TSQ.TripSteps(TSQ:Trip(alt), alt, true)
+suite.check("it arrived: take it from the mailbox", steps[#steps].kind == "now"
+    and steps[#steps].text == "Take it from the mailbox and put it on." and steps[3].when == "In your mail")
+
+tripAnswer = { stage = "before", unread = true, mats = {}, sent = {}, short = {} }
+suite.check("a recipe Tradeskills hasn't read says to open the profession", Steps(TSQ:Trip(alt), true) ==
+    "now:Log in on Wyneth Ashdown and open Tailoring once, so Tradeskills can read the recipe."
+    .. "|next:Then Queue It queues the craft.", Steps(TSQ:Trip(alt), true))
+
+tripAnswer = { stage = "queued", mine = true }
+suite.check("made here: no steps", TSQ:Trip(alt) == nil)
+tripAnswer = { stage = "queued" }
+suite.check("only an alt's craft has steps", TSQ:Trip({ kind = "craft", itemID = 3001, state = "known" }) == nil)
+_G.BlackthornesTS.Queue.TripFor = function() error("boom") end
+suite.check("an error in Tradeskills shows no steps", TSQ:Trip(alt) == nil)
+_G.BlackthornesTS.Queue.TripFor = nil
+suite.check("an older Tradeskills without TripFor shows no steps", TSQ:Trip(alt) == nil)
+_G.BlackthornesTS = nil
+
 suite.done()

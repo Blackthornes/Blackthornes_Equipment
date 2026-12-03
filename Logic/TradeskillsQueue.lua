@@ -211,6 +211,133 @@ function TSQueue:Queue(source)
     return false
 end
 
+--------------------------------------------------------------------------------
+-- Who Makes It: the steps from the queue to your bags
+--------------------------------------------------------------------------------
+
+-- A player asked, the owner said build it (2026-12-03): Queue It on gear
+-- an alt makes already queues it for that alt, and Butler tells the alt
+-- with the materials to mail them and the crafter to mail it back. The
+-- Find Upgrades sheet shows each step, read from Tradeskills'
+-- Queue:TripFor (Docs/claude-notes.md, "Who Makes It steps").
+
+--- Tradeskills' trip for a piece an alt makes, or nil: no Tradeskills,
+--- not an alt's craft, made here, or nothing Tradeskills will show.
+function TSQueue:Trip(source)
+    source = TSQueue.Fresh(source)
+    if not (source and source.itemID and source.state == "alt") then return nil end
+    local queue = TSQueueModule()
+    if not (queue and type(queue.TripFor) == "function") then return nil end
+    local ok, trip = pcall(queue.TripFor, queue, source.itemID, RecipeOf(source.itemID))
+    if not ok or type(trip) ~= "table" or trip.mine then return nil end
+    return trip, source
+end
+
+--- Butler is loaded: it fills the mails and shows the crafts.
+function TSQueue.ButlerOn()
+    return type(_G.BlackthornesButler) == "table"
+end
+
+--- "3 Bolt of Silk Cloth": the client's name, else the data's.
+local function Count(item)
+    local material = ns.Crafts and ns.Crafts.MATERIALS and ns.Crafts.MATERIALS[item.itemID]
+    local name = PlainName(item.itemID) or (material and material[1]) or L["materials"]
+    return ("%d %s"):format(tonumber(item.count) or 0, name)
+end
+
+--- "3 Bolt of Silk Cloth, 2 Blue Dye" for each sender: { { from, text } }.
+local function BySender(list)
+    local order, by = {}, {}
+    for _, item in ipairs(list or {}) do
+        local from = type(item.from) == "string" and item.from or L["an alt"]
+        if not by[from] then
+            by[from] = {}
+            order[#order + 1] = from
+        end
+        by[from][#by[from] + 1] = Count(item)
+    end
+    local out = {}
+    for _, from in ipairs(order) do out[#out + 1] = { from = from, text = table.concat(by[from], ", ") } end
+    return out
+end
+
+--- The block's title after "Who Makes It:": the crafter, their profession
+--- and skill.
+function TSQueue.TripTitle(trip, source)
+    local who = trip.crafterName or (source.who and source.who[1]) or L["an alt"]
+    local profession = source.profession
+    if not profession then return who end
+    if trip.skill then return ("%s, %s %d"):format(who, profession, trip.skill) end
+    return ("%s, %s"):format(who, profession)
+end
+
+--- The steps, in order: { kind = "done" | "now" | "next", text, when }.
+--- The first step not done is the one waiting now.
+-- @param butler true when Butler is loaded to fill the mails
+function TSQueue.TripSteps(trip, source, butler)
+    local who = trip.crafterName or (source.who and source.who[1]) or L["an alt"]
+    local steps = {}
+    local function Add(done, text, when)
+        steps[#steps + 1] = { kind = done and "done" or "next", text = text, when = when }
+    end
+    local stage = trip.stage
+
+    if trip.unread then
+        Add(false, L.Format("Log in on %s and open %s once, so Tradeskills can read the recipe.",
+            who, source.profession or L["the profession"]))
+        Add(false, L["Then Queue It queues the craft."])
+    elseif stage == "before" then
+        Add(false, L.Format("Queue It puts it in Tradeskills' queue for %s.", who))
+        for _, sender in ipairs(BySender(trip.mats)) do
+            Add(false, butler and L.Format("%s has the materials. Butler asks %s to mail them to %s.", sender.from, sender.from, who)
+                or L.Format("Mail %s %s from %s.", who, sender.text, sender.from))
+        end
+        Add(false, L.Format("%s makes it and mails it to you.", who))
+    else
+        Add(true, L["Queued in Tradeskills."])
+        if stage == "queued" then
+            for _, sender in ipairs(BySender(trip.sent)) do
+                Add(true, L.Format("%s sent %s %s.", sender.from, who, sender.text),
+                    L.Format("In %s's mail", who))
+            end
+            for _, sender in ipairs(BySender(trip.mats)) do
+                Add(false, butler and L.Format("%s mails %s %s. Butler fills the mail at the mailbox.", sender.from, who, sender.text)
+                    or L.Format("Mail %s %s from %s.", who, sender.text, sender.from))
+            end
+            for _, item in ipairs(trip.short or {}) do
+                Add(false, L.Format("Buy or gather %s. It's on Tradeskills' shopping list.", Count(item)))
+            end
+            if butler then
+                Add(false, L.Format("%s makes it. Butler shows the craft when you log in on %s.", who, who))
+                Add(false, L.Format("%s mails it to you. Butler fills the mail at the mailbox.", who))
+            else
+                Add(false, L.Format("%s makes it and mails it to you.", who))
+            end
+            Add(false, L["Put it on when it comes."])
+        elseif stage == "made" then
+            Add(true, L.Format("%s made it.", who))
+            Add(false, butler and L.Format("%s mails it to you. Butler fills the mail at the mailbox.", who)
+                or L.Format("%s mails it to you.", who))
+            Add(false, L["Put it on when it comes."])
+        else
+            Add(true, L.Format("%s made it.", who))
+            Add(true, L.Format("%s mailed it to you.", who), trip.inMail and L["In your mail"] or nil)
+            Add(false, L["Take it from the mailbox and put it on."])
+        end
+    end
+
+    -- Before the click every step waits; after it, the first one left is now.
+    if stage ~= "before" or trip.unread then
+        for _, step in ipairs(steps) do
+            if step.kind == "next" then
+                step.kind = "now"
+                break
+            end
+        end
+    end
+    return steps
+end
+
 --- Open Tradeskills on its Queue tab.
 function TSQueue:ShowQueue()
     local queue = TSQueueModule()
