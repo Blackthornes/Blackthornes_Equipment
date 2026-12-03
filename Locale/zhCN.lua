@@ -1182,7 +1182,7 @@ L["over %s"] = "替换 %s"
 -- UI/DungeonsTab.lua and UI/TrainingTab.lua (rework step 5)
 L["DUNGEON"] = "地下城"
 L["RAID"] = "团队副本"
-L["Raids need a big group. They are much harder than dungeons, so they have their own list."] = "团队副本需要一大群人。它们比地下城难得多，所以有自己的列表。"
+L["Raids need a big group."] = "团队副本需要一大群人。"
 L["LEVELS"] = "等级"
 L["UPGRADES"] = "提升"
 L["QUESTS"] = "任务"

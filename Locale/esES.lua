@@ -1182,7 +1182,7 @@ L["over %s"] = "en lugar de %s"
 -- UI/DungeonsTab.lua and UI/TrainingTab.lua (rework step 5)
 L["DUNGEON"] = "MAZMORRA"
 L["RAID"] = "BANDA"
-L["Raids need a big group. They are much harder than dungeons, so they have their own list."] = "Las bandas necesitan un grupo grande. Son mucho más difíciles que las mazmorras, así que tienen su propia lista."
+L["Raids need a big group."] = "Las bandas necesitan un grupo grande."
 L["LEVELS"] = "NIVELES"
 L["UPGRADES"] = "MEJORAS"
 L["QUESTS"] = "MISIONES"
