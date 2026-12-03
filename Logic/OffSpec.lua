@@ -61,9 +61,15 @@ end
 -- The pick
 --------------------------------------------------------------------------------
 
---- The Off Spec saved for this character, or nil for None. A pick the class
---- has no weights for, or the same spec the Main Spec judges as, counts as
---- None, so no work is done twice.
+--- The Off Spec judged for this character, or nil for None. A pick the
+--- class has no weights for counts as None.
+---
+--- With the Main Spec on Auto, talents moved into the Off Spec's tree make
+--- the two the same (a Resto and Feral druid who goes Feral). The Off Spec
+--- then judges the spec the Main Spec judged as last (`charDB.lastMainSpec`,
+--- never rename it), so both sets are still judged, each against its own
+--- gear. With none known yet, or a Main Spec picked by hand as the same
+--- spec, it counts as None, so no work is done twice.
 function OffSpec:Key()
     local db = ns.charDB
     local key = type(db) == "table" and db.offSpec or nil
@@ -71,8 +77,15 @@ function OffSpec:Key()
     local class = Weights:PlayerClass()
     local specs = class and Weights.SPECS[class]
     if not (specs and specs[key]) then return nil end
-    if key == Weights:MainSpec() then return nil end
-    return key
+    local main, why = Weights:MainSpec()
+    if key ~= main then
+        if main and specs[main] and db.lastMainSpec ~= main then db.lastMainSpec = main end
+        return key
+    end
+    if why == "picked" then return nil end
+    local last = db.lastMainSpec
+    if type(last) == "string" and last ~= main and specs[last] then return last end
+    return nil
 end
 
 --- Is an Off Spec picked?

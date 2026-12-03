@@ -3469,6 +3469,16 @@ lists show upgrades for both.
   Tested in `tools/test_offspecbank.lua`.
 - Tested in `tools/test_offspec.lua` and `tools/test_ratingsandcap.lua`.
   Not yet seen in game.
+- **Auto on the Off Spec's tree** (a Discord report, 2026-12-02): with
+  Main on Auto, talents moved into the Off Spec's tree made the two the
+  same and the Off Spec quietly went to None, so a Resto and Feral druid
+  saw one spec. Now `OffSpec:Key` judges the spec the Main Spec judged as
+  last instead (`charDB.lastMainSpec`, per character, never rename; written
+  by `OffSpec:Key` whenever the two differ). The saved pick is unchanged,
+  so Settings still shows it; `OffSpec:Name` names the spec judged. A Main
+  Spec picked by hand as the same spec, or no earlier one known, still
+  counts as None. Tested in `tools/test_offspecauto.lua`, with a guard over
+  every class, pick and tree.
 
 ## Quests needed first (2026-11-25)
 
