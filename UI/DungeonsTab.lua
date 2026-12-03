@@ -893,7 +893,7 @@ end
 
 --- The line on Raids.
 function Dungeons.RaidNote()
-    return L["Raids need a big group. They are much harder than dungeons, so they have their own list."]
+    return L["Raids need a big group."]
 end
 
 --------------------------------------------------------------------------------

@@ -1182,7 +1182,7 @@ L["over %s"] = "à la place de %s"
 -- UI/DungeonsTab.lua and UI/TrainingTab.lua (rework step 5)
 L["DUNGEON"] = "DONJON"
 L["RAID"] = "RAID"
-L["Raids need a big group. They are much harder than dungeons, so they have their own list."] = "Les raids demandent un grand groupe. Ils sont bien plus durs que les donjons, alors ils ont leur propre liste."
+L["Raids need a big group."] = "Les raids demandent un grand groupe."
 L["LEVELS"] = "NIVEAUX"
 L["UPGRADES"] = "AMÉLIORATIONS"
 L["QUESTS"] = "QUÊTES"

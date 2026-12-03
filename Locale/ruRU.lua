@@ -1181,7 +1181,7 @@ L["over %s"] = "вместо %s"
 -- UI/DungeonsTab.lua and UI/TrainingTab.lua (rework step 5)
 L["DUNGEON"] = "ПОДЗЕМЕЛЬЕ"
 L["RAID"] = "РЕЙД"
-L["Raids need a big group. They are much harder than dungeons, so they have their own list."] = "Для рейдов нужна большая группа. Они намного сложнее подземелий, поэтому у них свой список."
+L["Raids need a big group."] = "Для рейдов нужна большая группа."
 L["LEVELS"] = "УРОВНИ"
 L["UPGRADES"] = "УЛУЧШЕНИЯ"
 L["QUESTS"] = "ЗАДАНИЯ"
