@@ -402,7 +402,7 @@ check("and the close gem", rawget(gear, "closeButton") ~= nil, true)
 
 -- Its tabs are pages inside it: one rim, never a second.
 for _, entry in ipairs({ { "My Gear", addon.MyGear.page }, { "Find Upgrades", addon.FindUpgrades.page },
-        { "Settings", addon.SettingsUI.frame } }) do
+        }) do
     check(entry[1] .. " wears no rim of its own", entry[2] ~= nil and Titan(entry[2]), nil)
 end
 

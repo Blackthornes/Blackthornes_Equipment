@@ -107,7 +107,7 @@ local function ListPage(kit, module, key)
             pcall(Window.scroll.SetHeight, Window.scroll, kit.y)
         end
     end
-    local frame = copy:Build(adapter, key, kit.width - 28)
+    local frame = copy:Build(adapter, key, kit.width - 22)
     if not frame then return end
     kit.y = top + (frame.fixedHeight or 200)
     kit:OnSync(function()

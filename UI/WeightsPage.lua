@@ -361,7 +361,7 @@ function WeightsPage:BuildRow(entry)
     -- The whole name, wrapped in the room left of the buttons.
     row.label = Theme.CreateLabel(row, "small", "text")
     row.label:SetPoint("LEFT", MARK, 0)
-    row.label:SetWidth(self.columnWidth - MARK - (BUTTON * 2 + BOX + 12) - 12)
+    row.label:SetWidth(self.columnWidth - MARK - (BUTTON * 2 + BOX + 12) - 6)
     row.label:SetJustifyH("LEFT")
     if row.label.SetWordWrap then row.label:SetWordWrap(true) end
     row.label:SetText(LabelText(entry))

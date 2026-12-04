@@ -574,8 +574,8 @@ suite.check("/beq quest dungeons", Quest:Tab() == "dungeon")
 
 -- The tab is picked on the panel or typed; Settings has no row for it
 -- (the owner, 2026-10-15).
-ns.SettingsUI:Show()
-suite.check("Settings has no quest tab row", ns.SettingsUI.controls.questTab == nil)
+local questRows = env.SettingsRows(ns, "equipment", "quest")
+suite.check("Settings has no quest tab row", questRows["Quest Tab:"] == nil and questRows["Tab:"] == nil)
 ns.HandleSlash("quest vendor")
 suite.check("/beq quest vendor picks one", Quest:Tab() == "vendor", Quest:Tab())
 ns.SettingsUI:Hide()
@@ -606,11 +606,17 @@ ns.HandleSlash("quest")
 
 -- Ignore and Switch are on the panel and typed; Settings keeps Ignored
 -- (the owner, 2026-10-15), which opens the Upgrade Quest tab's list.
-ns.SettingsUI:Show()
-local controls = ns.SettingsUI.controls
+local questRows = env.SettingsRows(ns, "equipment", "quest")
 local function Click(button) button:GetScript("OnClick")(button) end
-suite.check("Settings has no Ignore or Switch button",
-    controls.questSkip == nil and controls.questSwitch == nil)
+-- Every button on the page, by its words.
+local buttonWords = {}
+for _, row in pairs(questRows) do
+    for _, frame in ipairs({ row, unpack(env.Descendants(row)) }) do
+        local label = rawget(frame, "label")
+        if type(label) == "table" and label.GetText then buttonWords[tostring(label:GetText())] = true end
+    end
+end
+suite.check("Settings has no Ignore or Switch button", not buttonWords["Ignore"] and not buttonWords["Switch"])
 local skippedID = Quest:Current() and Quest:Current().itemID
 ns.HandleSlash("quest ignore")
 suite.check("/beq quest ignore ignores", skippedID and ns.charDB.upgradeQuestSkipped[skippedID] == true
@@ -618,18 +624,15 @@ suite.check("/beq quest ignore ignores", skippedID and ns.charDB.upgradeQuestSki
 ns.HandleSlash("quest switch")
 suite.check("/beq quest switch with nothing on offer says so",
     env.ChatText():find("no new upgrade is on offer", 1, true) ~= nil)
-Click(controls.questReset)
+Click(questRows["Quest Panel:"].control)
 suite.check("the Ignored button opens the Upgrade Quest tab's list", ns.GearWindow.tab == "quest"
     and ns.QuestTab:View() == "ignored")
 Quest:RestoreAll()
 suite.check("and Restore all brings them back", next(ns.charDB.upgradeQuestSkipped) == nil)
-suite.check("Settings has no Open button for a window that is a tab", controls.questOpen == nil
-    and controls.openWindow == nil and controls.find == nil and controls.dungeonQuests == nil
-    and controls.dungeonLoot == nil and controls.weights == nil)
+suite.check("Settings has no Open button for a window that is a tab", not buttonWords["Open"])
 ns.HandleSlash("quest")
-ns.SettingsUI:Show()
 
-local box = ns.SettingsUI.controls.upgradeQuest
+local box = env.SettingsControl(ns, "equipment", "gear", "Upgrade Quest:")
 suite.check("the settings box is ticked while it is on", box:GetChecked())
 box:GetScript("OnClick")(box)
 suite.check("unticking it turns it off", ns.db.upgradeQuest == false and not Panel.frame:IsShown())

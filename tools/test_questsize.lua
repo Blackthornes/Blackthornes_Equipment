@@ -80,7 +80,7 @@ ns.HandleSlash("settings")
 local sizeRow = env.SettingsRows(ns, "equipment", "quest")["Panel Size:"]
 local buttons = { sizeRow.control:GetChildren() }
 suite.check("Settings has Small, Normal and Large", #buttons == 3)
-suite.check("the row has no hover", sizeRow.hover == nil)
+suite.check("the row has no hover", rawget(sizeRow, "hover") == nil)
 buttons[3]._scripts.OnClick(buttons[3], "LeftButton")
 suite.check("Large draws it at 120%", near(ns.db.questScale, 1.2) and near(frame._scale, 1.2), frame._scale)
 
