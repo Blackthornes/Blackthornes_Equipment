@@ -513,6 +513,12 @@ function Tooltip.SpecLines(link, carried, main)
         return type(result) == "table" and (result.verdict == "upgrade" or result.verdict == "downgrade")
     end
     if not (Moves(main) or Moves(off)) then return nil end
+    -- One spec's own piece (worn, or its set's piece in the bags) shows
+    -- them only when the other spec gains from it: the gear worn said
+    -- "no upgrade" and "Worse, -100%" on every piece (bug pass, 2026-12-04).
+    local function Own(result) return type(result) == "table" and result.verdict == "equipped" end
+    local function Gains(result) return type(result) == "table" and result.verdict == "upgrade" end
+    if (Own(main) or Own(off)) and not (Gains(main) or Gains(off)) then return nil end
     local out = {}
     for _, entry in ipairs({ { L["Main Spec:"], main, "upgrade" }, { L["Off Spec:"], off, "offspec" } }) do
         local answer, tone = Tooltip.SpecAnswer(entry[2], entry[3])

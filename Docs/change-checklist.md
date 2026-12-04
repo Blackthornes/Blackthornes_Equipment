@@ -204,3 +204,13 @@ Check: Every quest shown or counted asks `Finder.SideOpenTo` (through
 Why: Horde characters were shown and counted Alliance quests whose row
   named no side (Victory for the Alliance, one of the two Krol'dok No
   More quests) (2026-12-02).
+
+## An item link kept or matched
+Lines: charDB\.[A-Za-z]+\[[a-z]*[Ll]ink|\[link\] = true|wornOnce|swapBack|known\[
+Check: A link kept in the save, or matched against one read at another
+  time, is keyed by `Items.SteadyKey` (the link without the level and spec
+  number), never by the whole link. Test it with links that carry a level
+  and a level-up in between.
+Why: The game writes the character's level into every item link, so the
+  list of pieces worn before missed every piece after a level-up, and the
+  Main Spec's set showed as upgrades over the Off Spec's set (2026-12-04).

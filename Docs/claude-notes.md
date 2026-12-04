@@ -4413,3 +4413,30 @@ Hidden when you make it yourself (`mine`), when Tradeskills is off or has
 no TripFor, and whenever Tradeskills answers nil: an alt on the other side
 or another realm, one left out in Butler, gear that binds on pickup. No
 setting. Tested in `tools/test_tsqueue.lua` and `tools/test_findupgrades.lua`.
+
+## Bug pass fixes (2026-12-04)
+
+Four fixes, each with a test that fails without it.
+
+- **Links carry the level.** Forever writes the character's level and a
+  spec number into every item link (the ninth and tenth numbers after
+  "item:"), so the same piece has a new link after each level-up.
+  `Items.SteadyKey(link)` (Data/Items.lua) is the link without them.
+  `charDB.wornOnce` is now `{ [key] = true }` by `SwitchGear.WornKey`
+  (never rename it); a list kept by whole link is read once and kept by
+  the new keys (`Steady` in Logic/SwitchGear.lua). Ask
+  `SwitchGear.WasWorn(known, link)`, never index the list with a link.
+  Anything else kept by link across a level-up should use the same key.
+  `tools/test_wornoncelevel.lua` plays links with a level in them.
+- **A new Off Spec piece waiting.** With the Off Spec's gear on,
+  `MakeStandIns` (Logic/OffSpec.lua) lets the Main Spec's piece stand in
+  for every worn piece the Main Spec would swap, not only pieces of the
+  Off Spec's outfit: a better Off Spec piece in the bags takes the worn
+  one out of the outfit. `tools/test_offpiecewaiting.lua`.
+- **A spec's own piece has no spec lines.** `Tooltip.SpecLines` gives
+  nothing when either verdict is "equipped" unless the other spec gains.
+  `tools/test_ownpiecelines.lua`.
+- **Who Makes It rows.** `Find:TripRow(index)` makes a row when a trip
+  has more steps than the eight made at the start
+  (`tools/test_findupgrades.lua`). A very long trip on a short sheet has
+  not been seen in game.

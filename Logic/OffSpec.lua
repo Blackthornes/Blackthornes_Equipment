@@ -162,8 +162,9 @@ local function BankLinks()
 end
 
 --- Work the outfit out. Must run with Weights.judgeAs set and Items.wornAs
---- not set. With `only` ({ [link] = true }), a piece in the bags or bank
---- counts only when it is listed there; what is worn always counts.
+--- not set. With `only` (the pieces worn before, SwitchGear:WornOnce), a
+--- piece in the bags or bank counts only when it is listed there; what is
+--- worn always counts.
 local function MakeOutfit(weights, only)
     local Compare = ns.Compare
     local SLOTS = Compare.SLOTS
@@ -200,7 +201,7 @@ local function MakeOutfit(weights, only)
     if only then
         local kept = {}
         for _, piece in ipairs(pieces) do
-            if piece.worn or only[Items.PlainLink(piece.link) or piece.link] then kept[#kept + 1] = piece end
+            if piece.worn or ns.SwitchGear.WasWorn(only, piece.link) then kept[#kept + 1] = piece end
         end
         pieces = kept
     end
@@ -399,8 +400,8 @@ end
 --------------------------------------------------------------------------------
 -- With the Off Spec's gear on, the Main Spec is judged against its own
 -- gear, not the gear worn (a Discord report on 2.0.2: the Main Spec's set
--- in the bags showed as nine upgrades). In each slot where a piece of the
--- Off Spec's outfit is worn and the Main Spec wants another, Items:Equipped
+-- in the bags showed as nine upgrades). In each slot where the Main Spec
+-- wants another piece than the one worn, Items:Equipped
 -- answers with the Main Spec's piece: the best one owned for it that this
 -- character has worn before (SwitchGear:WornOnce), worn, carried or banked.
 -- So a new Main Spec piece that lands in the bags is still an upgrade. Like
@@ -415,7 +416,7 @@ end
 
 local PAIRED = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
---- The pieces this character has worn, { [link] = true } (Logic/SwitchGear.lua).
+--- The pieces this character has worn (Logic/SwitchGear.lua, WornOnce).
 local function Known(...)
     local switch = ns.SwitchGear
     if not (switch and switch.WornOnce) then return nil end
@@ -465,7 +466,13 @@ local function MakeStandIns(off, main)
     for slot = 1, 19 do
         local worn = Items:WornNow(slot)
         local partner = PAIRED[slot]
-        if worn and offOutfit.owned[worn] then
+        -- Every piece worn counts as the Off Spec's here, its gear being on.
+        -- Not only the pieces of its outfit: a better Off Spec piece
+        -- waiting in the bags takes the worn one's place in the outfit, and
+        -- the Main Spec was then weighed against the Off Spec's piece worn,
+        -- so every Main Spec piece for that slot showed as better (bug
+        -- pass, 2026-12-04).
+        if worn then
             if partner then
                 -- A ring or trinket: stands in only when neither of the
                 -- Main Spec's two is this one; then the one not worn.
