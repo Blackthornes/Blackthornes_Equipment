@@ -115,9 +115,76 @@ Window:Hide()
 ns.SettingsUI:ShowAllAddons()
 suite.check("the gear opens the one Settings window", Window.frame:IsShown() ~= false and Window.addon == "all")
 
--- Until its own pages move in, Equipment offers its own Settings.
-Window:PickAddon("equipment")
-local rows = Labels("equipment", "open")
-suite.check("Equipment opens its own Settings for now", rows[1] == "Equipment Settings:", tostring(rows[1]))
+-- Step 4: Equipment's own pages. A page is built inside a pcall, so one
+-- that stops part way shows only as missing rows.
+local entry = One.hub.entries["equipment"]
+local keys = {}
+for _, page in ipairs(entry.pages or {}) do keys[#keys + 1] = page.key end
+suite.check("Equipment lists its five pages", table.concat(keys, " ") == "gear weights quest characters panels",
+    table.concat(keys, " "))
+local last = { gear = "Backup Weapon Set:", quest = "Hide Game's Tracker:", panels = "Upgrade Quest:" }
+local onPage = {}
+for _, key in ipairs(keys) do
+    Window:ShowPage("equipment", key)
+    local rows = Labels("equipment", key)
+    if last[key] then
+        suite.check("the " .. key .. " page builds to its last row", rows[#rows] == last[key], tostring(rows[#rows]))
+    end
+    for _, label in ipairs(rows) do onPage[key .. ":" .. label] = true end
+end
+-- The list pages draw their module's list into the page.
+for _, key in ipairs({ "weights", "characters" }) do
+    local copy = ns.OnePages[key]
+    suite.check("the " .. key .. " page draws its list", copy ~= nil and copy.frame and copy.frame ~= rawget(ns.WeightsPage, "frame")
+        and copy.frame ~= rawget(ns.CharactersPage, "frame"))
+    local content = Window:Content("equipment", key)
+    suite.check("the " .. key .. " page is as tall as its list", content.kit.y > 100, tostring(content.kit.y))
+end
+
+-- Nothing lost: every row of the old Gear, Upgrade Quest and Windows pages
+-- has a place (the shared rows went to All Addons in step 1).
+local moved = {
+    ["Sell Coins:"] = "gear:Sell Coin on Bag Gear:", ["Level Up Card:"] = "gear:Level-Up Card:",
+    ["Other Players' Gear:"] = "gear:Upgrades on Others:", ["Upgrade Hunts:"] = "panels:Upgrade Hunts:",
+    ["Next Place:"] = "quest:Next Place:", ["Window Size:"] = "all",
+    ["Use TomTom:"] = "all", ["Guide Me:"] = "all", ["Use Teleports:"] = "all", ["Walk Around Danger:"] = "all",
+    ["Trail on Minimap:"] = "all", ["Lead Me to My Body:"] = "all", ["Arrow Size:"] = "all",
+}
+local oldPage = { gear = "gear", quest = "quest", general = "panels" }
+local seen = 0
+for old, new in pairs(oldPage) do
+    for _, row in ipairs(ns.SettingsUI.pages.pages[old].rows or {}) do
+        local label = row.labelText
+        if label then
+            seen = seen + 1
+            local goes = moved[label]
+            local ok = goes == "all" or (goes and onPage[goes]) or onPage[new .. ":" .. label]
+                or (old == "quest" and onPage["gear:" .. label]) or (old == "general" and onPage["panels:" .. label])
+            suite.check("the old " .. old .. " row " .. label .. " has a place", ok == true)
+        end
+    end
+end
+for _, cell in ipairs(ns.SettingsUI.showGrid or {}) do seen = seen + 1 end
+suite.check("the old pages had their rows", seen > 15, seen)
+local grid = { "Upgrade Arrows:", "Sell Coin on Bag Gear:", "Take Reward Button:", "Upgrades in Chat:", "Level-Up Card:",
+    "Character Sheet:", "Upgrade Banner:", "Upgrade Tracker:", "Map Pins:", "Upgrade Quest:", "Quest Arrow:",
+    "Class Training:", "Show My Character:", "Upgrades on Others:", "Put On Upgrades:", "Ask at Dungeon Doors:",
+    "Backup Weapon Set:" }
+for _, label in ipairs(grid) do suite.check("Gear has the old grid's " .. label, onPage["gear:" .. label] == true) end
+
+-- Rows write the keys they always have.
+Window:ShowPage("equipment", "gear")
+local coins = Control("equipment", "gear", "Sell Coin on Bag Gear:")
+ns.db.bagSellCoins = nil
+Window:ShowPage("equipment", "gear")
+coins:GetScript("OnClick")(coins)
+suite.check("Sell Coin on Bag Gear writes bagSellCoins", ns.db.bagSellCoins == false)
+local others = Control("equipment", "gear", "Upgrades on Others:")
+others:GetScript("OnClick")(others)
+suite.check("Upgrades on Others writes otherPlayersGear", ns.db.otherPlayersGear == true)
+Window:ShowPage("equipment", "quest")
+local tracked = Control("equipment", "quest", "Tracked Only:")
+tracked:GetScript("OnClick")(tracked)
+suite.check("Tracked Only writes questLogTrackedOnly", ns.db.questLogTrackedOnly == true)
 
 suite.done()

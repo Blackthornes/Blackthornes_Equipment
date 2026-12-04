@@ -4596,3 +4596,24 @@ right end, with the hand-drawn scroll bar.
 - Tested in `tools/test_onesettings.lua`, which also checks that every row
   of the old Tooltips, Sounds and Sharing pages has a place on the new
   ones.
+
+### Equipment's own pages (step 4, 2026-12-04)
+
+`UI/SettingsOnePages.lua` builds Equipment's five pages in the one
+window: Gear, Stat Weights, Upgrade Quest, Characters and Panels
+(`ns.OnePages.PAGES`, `ns.OnePages.Build(key, kit)`). It loads before
+`UI/Settings.lua`, whose Join passes `pages` and `page`. Words are the
+Equipment word table's; the old Settings pages stay until step 5.
+
+- Every row writes the key the old page writes (`ns.db`, `ns.charDB.spec`,
+  the modules' own setters). The old Show on Screen grid became one switch
+  a row under On Screen.
+- Stat Weights and Characters are lists, not rows: a copy of
+  `ns.WeightsPage` / `ns.CharactersPage` (`setmetatable({ frame = false },
+  { __index = module })`) builds into the page through a small stand-in
+  for the old pages object, and grows the page in `UpdateScroll`. The two
+  modules' click handlers now call the copy that drew them (`page:` in
+  place of the module name), so both copies answer their own clicks.
+- Tested in `tools/test_onesettings.lua`: each page builds to its last
+  row, the list pages draw their lists, every old row has a place, and
+  rows write their keys.

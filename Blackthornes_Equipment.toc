@@ -118,6 +118,7 @@ UI\DungeonsTab.lua
 UI\TrainingTab.lua
 UI\WeightsPage.lua
 UI\CharactersPage.lua
+UI\SettingsOnePages.lua
 UI\Settings.lua
 UI\Tooltip.lua
 UI\BagIcons.lua

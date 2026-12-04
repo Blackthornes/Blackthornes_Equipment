@@ -1672,5 +1672,10 @@ if ns.OneSettings and SettingsUI.WriteShared then
         restoreHover = L["Puts Equipment's settings back to how they started. Your gear, characters and stat weights stay."],
         open = function() SettingsUI:Show() end,
         parts = SettingsUI.OneSettingsParts,
+        -- Equipment's own pages, in UI/SettingsOnePages.lua.
+        pages = ns.OnePages and ns.OnePages.PAGES,
+        page = function(pageKey, kit)
+            if ns.OnePages then ns.OnePages.Build(pageKey, kit) end
+        end,
     })
 end

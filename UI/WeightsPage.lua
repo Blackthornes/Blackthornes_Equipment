@@ -249,6 +249,7 @@ function WeightsPage:Build(pages, key, width)
 end
 
 function WeightsPage:BuildPickers()
+    local page = self
     local panel = self.frame
 
     local classLabel = Theme.CreateLabel(panel, "small", "text")
@@ -263,7 +264,7 @@ function WeightsPage:BuildPickers()
     end
     local classWidth = Widgets.DropdownWidth(classOptions, BOX)
     self.classPicker = Widgets.CreateDropdown(panel, classOptions, function(class)
-        WeightsPage:PickClass(class)
+        page:PickClass(class)
     end, { width = classWidth })
     self.classPicker:SetPoint("TOPLEFT", MARK + Theme.TextWidth("small", L["Class:"]) + 10, -2)
 
@@ -280,19 +281,19 @@ function WeightsPage:BuildPickers()
     end
     local specWidth = Widgets.DropdownWidth(specNames, BOX)
     self.specPicker = Widgets.CreateDropdown(panel, {}, function(spec)
-        WeightsPage:PickSpec(spec)
+        page:PickSpec(spec)
     end, { width = specWidth })
     self.specPicker:SetPoint("LEFT", specLabel, "RIGHT", 10, 0)
 
     self.allStats = Widgets.CreateSwitch(panel, L["Every stat"], function()
-        WeightsPage:Refresh()
+        page:Refresh()
     end, false)
     self.allStats:SetPoint("LEFT", self.specPicker, "RIGHT", 22, 0)
 
     -- Shown only while something differs from the built-in weights.
     local resetText = L["Use the Built-in Weights"]
     self.reset = Widgets.CreateButton(panel, resetText, function()
-        WeightsPage:ResetSpec()
+        page:ResetSpec()
     end, { width = math.max(160, Theme.TextWidth("small", resetText) + 24), height = 22 })
     self.reset:SetPoint("TOPRIGHT", 0, -2)
 
@@ -313,6 +314,7 @@ end
 --- One stat: a gold bar when changed, its name, and [- value +]. A dark
 --- glass row, as every list is.
 function WeightsPage:BuildRow(entry)
+    local page = self
     local row = CreateFrame("Button", nil, self.frame)
     row:SetSize(self.columnWidth, ROW_HEIGHT)
     row.entry = entry
@@ -340,7 +342,7 @@ function WeightsPage:BuildRow(entry)
     row.mark:SetWidth(2)
     row.mark:SetColorTexture(Theme.Unpack("accent"))
 
-    row.plus = Widgets.CreateButton(row, "+", function() WeightsPage:Step(row, 1) end,
+    row.plus = Widgets.CreateButton(row, "+", function() page:Step(row, 1) end,
         { width = BUTTON, height = 20 })
     row.plus:SetPoint("RIGHT", -4, 0)
 
@@ -352,7 +354,7 @@ function WeightsPage:BuildRow(entry)
     Theme.Recess(well)
     row.well = well
 
-    row.minus = Widgets.CreateButton(row, "-", function() WeightsPage:Step(row, -1) end,
+    row.minus = Widgets.CreateButton(row, "-", function() page:Step(row, -1) end,
         { width = BUTTON, height = 20 })
     row.minus:SetPoint("RIGHT", well, "LEFT", -4, 0)
 
@@ -375,13 +377,13 @@ function WeightsPage:BuildRow(entry)
     row.box = box
 
     box:SetScript("OnEnterPressed", function(self)
-        WeightsPage:Commit(row, self:GetText())
+        page:Commit(row, self:GetText())
         self:ClearFocus()
     end)
     box:SetScript("OnEscapePressed", function(self)
         row.editing = false
         self:ClearFocus()
-        WeightsPage:Refresh()
+        page:Refresh()
     end)
     box:SetScript("OnEditFocusGained", function(self)
         row.editing = true
@@ -392,10 +394,10 @@ function WeightsPage:BuildRow(entry)
         -- Back to sunk: a dim edge with its top in shadow.
         Theme.SetBorderColor(well, "border", 0.8)
         well.borderTextures[1]:SetColorTexture(0.024, 0.020, 0.012, 1)
-        if row.editing then WeightsPage:Commit(row, self:GetText()) end
+        if row.editing then page:Commit(row, self:GetText()) end
     end)
 
-    row:SetScript("OnEnter", function(self) WeightsPage:ShowRowTooltip(self) end)
+    row:SetScript("OnEnter", function(self) page:ShowRowTooltip(self) end)
 
     -- The row's own buttons and box take the mouse from it, so leaving the
     -- row through one of them has to put the row out too.
