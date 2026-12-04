@@ -4640,8 +4640,10 @@ Locations, `SETTING_KEYS` (now with `huntsSeeThrough` and
 - The share switch (`shareData`, North America only) moved from About to
   All Addons' Sharing page: `OneSettingsParts.sharing` is answered through
   a metatable only in the region, so elsewhere no empty Sharing page shows.
-- `UI/OneSettings.lua` is FILE_VERSION 2 in all five (Sister Addons on
-  What's New, `OneSettings:Refresh()`).
+- `UI/OneSettings.lua` is FILE_VERSION 3 in all five (2: Sister Addons on
+  What's New, `OneSettings:Refresh()`; 3: `Window:Open` shows the window
+  before it picks a page, so a page that skips a hidden window is drawn
+  on the first open).
 - Tests reach rows through `env.SettingsRows` and `env.SettingsControl`
   in `tools/testenv.lua`; the list pages through `ns.OnePages.weights` and
   `ns.OnePages.characters`. `tools/test_settingsscroll.lua` went with the

@@ -52,7 +52,7 @@ local ADDON, ns = ...
 
 local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
 
-local FILE_VERSION = 2
+local FILE_VERSION = 3
 
 local OneSettings = {}
 ns.OneSettings = OneSettings
@@ -1191,10 +1191,12 @@ function Window:Open(addonKey, pageKey)
         self.lastPage = self.lastPage or {}
         self.lastPage[self.addon] = pageKey
     end
-    self:PickAddon(self.addon)
-    if self.find and self.find.SetText then pcall(self.find.SetText, self.find, "") end
+    -- Shown before the page is drawn: a list that skips a hidden window
+    -- (Butler's) was left empty on the first open (FILE_VERSION 3).
     self.frame:Show()
     if self.frame.Raise then self.frame:Raise() end
+    self:PickAddon(self.addon)
+    if self.find and self.find.SetText then pcall(self.find.SetText, self.find, "") end
     return list
 end
 

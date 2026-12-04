@@ -11,7 +11,7 @@ for _, module in ipairs(ns.moduleOrder) do
 end
 
 local One = ns.OneSettings
-suite.check("the shared file loaded", One ~= nil and One.FILE_VERSION == 2)
+suite.check("the shared file loaded", One ~= nil and One.FILE_VERSION == 3)
 suite.check("Equipment joined", One.hub.entries["equipment"] ~= nil and One.hub.entries["equipment"].name == "Equipment")
 suite.check("this copy draws the window", One.Drawer().api == One)
 
