@@ -4,6 +4,17 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.8.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Spec names.** Tooltip lines name each spec, Main Spec first. With a Restoration Main Spec and a Feral Combat Off Spec they read "Restoration: +97%" and "Feral Combat: +42%".
+- **Fix.** Each spec is weighed against its own set of gear, whichever set you have on.
+- **Fix.** Gear you wore before a level-up still counts as worn.
+- **Fix.** A better Off Spec piece waiting in your bags no longer makes every Main Spec piece for that slot show better stats.
+- **Fix.** Gear you are wearing no longer shows spec lines for the spec it belongs to.
+- **Fix.** Who Makes It shows every step of a long trip.
+
 ## 2.7.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

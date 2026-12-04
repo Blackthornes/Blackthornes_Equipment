@@ -23,6 +23,17 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.8.0
+
+- Tooltip lines name each spec, Main Spec first. With a Restoration Main Spec and a Feral Combat Off Spec they read "Restoration: +97%" and "Feral Combat: +42%".
+
+Fixes and changes:
+- Each spec is weighed against its own set of gear, whichever set you have on.
+- Gear you wore before a level-up still counts as worn.
+- A better Off Spec piece waiting in your bags no longer makes every Main Spec piece for that slot show better stats.
+- Gear you are wearing no longer shows spec lines for the spec it belongs to.
+- Who Makes It shows every step of a long trip.
+
 ## 2.7.0
 
 - Gear an alt makes shows a Who Makes It list on the Find Upgrades sheet, with each step from the Tradeskills queue to your bags. Queue It says Queued once Tradeskills holds the craft. It needs the new Tradeskills.
