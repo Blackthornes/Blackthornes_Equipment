@@ -133,8 +133,8 @@ for _, r in ipairs(Find.rows) do
     local l = r:IsShown() and rawget(r, "line")
     if l and l.pair and l.pair.owned then row = r end
 end
-suite.check("the row says with the sword, in your bags", row
-    and row.item:GetText():find("with item:3, in your bags", 1, true) ~= nil, row and row.item:GetText())
+suite.check("the row's hover says with the sword, in your bags", row and row.notes[1]
+    and row.notes[1][1]:find("with item:3, in your bags", 1, true) ~= nil, row and row.item:GetText())
 suite.check("tagged Pair, under Off Hand", row and row.item:GetText():find("Pair", 1, true) ~= nil
     and row.slot:GetText() ~= "Both Hands", row and row.slot:GetText())
 
@@ -160,7 +160,7 @@ for _, r in ipairs(Find.rows) do
 end
 suite.check("Find Upgrades lists it, tagged Backup", backupRow
     and backupRow.item:GetText():find("Backup", 1, true) ~= nil
-    and backupRow.item:GetText():find("in your backup set", 1, true) ~= nil,
+    and backupRow.notes[1] and backupRow.notes[1][1]:find("in your backup set", 1, true) ~= nil,
     backupRow and backupRow.item:GetText())
 
 -- 5.

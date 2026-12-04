@@ -296,7 +296,7 @@ local function ShowTooltip(row)
             GameTooltip:AddLine(L.Format("Not a quest yet: %s", why), wr, wg, wb, true)
         else
             GameTooltip:AddLine(L["Click to follow it on the quest panel"], Theme.Unpack("good"))
-            GameTooltip:AddLine(L["It becomes your upgrade quest, with steps to get it. A green Quest tag marks it here."], r, g, b, true)
+            GameTooltip:AddLine(L["It becomes your upgrade quest, with steps to get it."], r, g, b, true)
         end
     end
     if FinderUI.Place(pick) then

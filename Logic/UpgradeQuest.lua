@@ -2788,7 +2788,8 @@ function UpgradeQuest:Chips(quest)
     local want = ns.ForeverItems and ns.ForeverItems[quest.itemID] and ns.ForeverItems[quest.itemID].req
     want = tonumber(want) or (item and tonumber(item[1])) or 0
     if want > 1 then
-        chips[#chips + 1] = { text = L.Format("Needs level %d", want), met = level >= want }
+        chips[#chips + 1] = { text = L.Format("Needs level %d", want), short = L.Format("Level %d", want),
+            met = level >= want }
     end
     if source.kind == "dungeon" and tonumber(source.minLevel) then
         chips[#chips + 1] = { text = L.Format("Dungeon from %d", source.minLevel), met = level >= source.minLevel }
@@ -2799,7 +2800,8 @@ function UpgradeQuest:Chips(quest)
             local chain, unknown = finder:Chain(source.questID)
             left = #chain + (unknown and 1 or 0)
         end
-        chips[#chips + 1] = { text = L.Format("Part of a %d quest chain", source.chain + 1), met = left == 0 }
+        chips[#chips + 1] = { text = L.Format("Part of a %d quest chain", source.chain + 1),
+            short = L.Format("part of a %d quest chain", source.chain + 1), met = left == 0 }
     end
     local craft = ns.Crafts and ns.Crafts.ITEMS[quest.itemID]
     local rep = (item and item.r) or (craft and craft.f)

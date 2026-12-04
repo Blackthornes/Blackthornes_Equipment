@@ -132,7 +132,7 @@ suite.check("the zone you stand in is green", Row(1201).where:GetText():find("|c
 suite.check("each source counts its upgrades", Find.sourceCounts.vendor:GetText() == "5"
     and Find.sourceCounts.quest:GetText() == "0" and Find.sourceCounts.craft:GetText() == "0",
     Find.sourceCounts.vendor:GetText())
-suite.check("the footer counts them", Find.footer:GetText():find("5 upgrades you can go and get.", 1, true) == 1,
+suite.check("the footer counts them", Find.footer:GetText():find("5 upgrades.", 1, true) == 1,
     Find.footer:GetText())
 suite.check("the rows are dark glass in turn", Find.rows[1].restKey == "glass" and Find.rows[2].restKey == "glassAlt")
 suite.check("it never scans in one go", whole == 0, whole)
@@ -175,7 +175,7 @@ suite.check("ticked again they come back", Listed() == "1201,1102,1002,1101,1001
 
 Find.slotChoice:Pick(1)
 suite.check("the slot drop-down narrows to Head", Listed() == "1102,1101" and ns.db.findSlot == 1, Listed())
-suite.check("the footer says what is hidden", Find.footer:GetText():find("Your filters hide 3 more.", 1, true) ~= nil,
+suite.check("the footer says what is hidden", Find.footer:GetText():find("3 hidden by your filters.", 1, true) ~= nil,
     Find.footer:GetText())
 Find.slotChoice:Pick(0)
 suite.check("All Slots shows every slot again", Listed() == "1201,1102,1002,1101,1001" and ns.db.findSlot == nil
@@ -331,7 +331,7 @@ suite.check("the sheet says what it waits on", Find.sheetNotes:GetText():find("Y
 suite.check("and why it can't be a quest yet", Find.sheetWhy:IsShown()
     and Find.sheetWhy:GetText():find("Not a quest yet:", 1, true) == 1 and Button("Make It My Quest").dimmed == true,
     Find.sheetWhy:GetText())
-suite.check("the footer explains amber", Find.footer:GetText():find("Amber gear is for later", 1, true) ~= nil,
+suite.check("the footer has no amber helper line", Find.footer:GetText():find("Amber gear is for later", 1, true) == nil,
     Find.footer:GetText())
 Quiet()
 Gear:ShowTab("gear")
