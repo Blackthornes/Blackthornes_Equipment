@@ -26,7 +26,7 @@ local ITEMS = {
     ["item:11"] = { loc = "INVTYPE_CHEST", class = ARMOR, subclass = LEATHER, stats = Resto(12) },
     ["item:12"] = { loc = "INVTYPE_HEAD", class = ARMOR, subclass = LEATHER, stats = Resto(12) },
     ["item:13"] = { loc = "INVTYPE_WEAPON", class = WEAPON, subclass = MACE, stats = Resto(15) },
-    -- A head for both: the Resto set would gain from it, and Feral wears it.
+    -- A head for both: the best Feral head, and better for Resto than its set's.
     ["item:50"] = { loc = "INVTYPE_HEAD", class = ARMOR, subclass = LEATHER,
         stats = { ITEM_MOD_AGILITY_SHORT = 16, ITEM_MOD_STRENGTH_SHORT = 16, ITEM_MOD_INTELLECT_SHORT = 14,
             ITEM_MOD_SPIRIT_SHORT = 14 } },
@@ -47,6 +47,8 @@ local FERAL_BAGS = { [0] = { [1] = "item:1", [2] = "item:2", [3] = "item:3", [4]
 
 local ns = env.Load()
 _G.UnitClass = function() return "Druid", "DRUID", 11 end
+-- A druid holds one weapon (an earlier suite may have left this set).
+_G.CanDualWield = function() return false end
 _G.UnitFactionGroup = function() return "Alliance", "Alliance" end
 _G.UnitRace = function() return "Night Elf", "NightElf", 4 end
 _G.UnitGUID = function() return "Player-1-00000001" end
@@ -115,11 +117,12 @@ for _, set in ipairs({ { "Resto", WearResto, RESTO_ON, FERAL_ON }, { "Feral", We
         offer:find("Main Spec: Worse", 1, true) ~= nil and offer:find("Off Spec:", 1, true) ~= nil, offer)
 end
 
--- 4. Feral wears a head the Resto set gains from.
-local both = { [5] = "item:1", [1] = "item:50", [16] = "item:3" }
-Wear(both, RESTO_BAGS, { 7, 25, 5 })
-local text = Lines("item:50", false)
-suite.check("a worn piece the other spec gains from shows both lines",
+-- 4. The Resto set is on; the Feral set's head in the bags is better for
+-- Resto too.
+local bags = { [0] = { [1] = "item:1", [2] = "item:50", [3] = "item:3", [4] = "item:30" } }
+Wear(RESTO_ON, bags, { 7, 5, 25 })
+local text = Lines("item:50", true)
+suite.check("one spec's own piece the other spec gains from shows both lines",
     text:find("Main Spec: +", 1, true) ~= nil and text:find("Off Spec:", 1, true) ~= nil, text)
 
 suite.done()

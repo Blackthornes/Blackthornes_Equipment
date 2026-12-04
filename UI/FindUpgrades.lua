@@ -57,7 +57,8 @@ local CELL_GAP = 6
 local ROWS = 22
 -- Lines the mouse wheel moves.
 local WHEEL = 3
--- Who Makes It: the most steps, a step's least height, where its words start.
+-- Who Makes It: the rows made at the start (more are made when a trip has
+-- more steps), a step's least height, where its words start.
 local TRIP_STEPS = 8
 local TRIP_ROW = 24
 local TRIP_TEXT_X = 26
@@ -1548,49 +1549,57 @@ function Find:BuildTrip(hold, inner)
     under:SetColorTexture(Theme.Unpack("border"))
     trip.under = under
     trip.rows = {}
-    for index = 1, TRIP_STEPS do
-        local row = CreateFrame("Frame", nil, trip)
-        row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-        row.background = Theme.Fill(row, row.restKey)
-        local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-        line:SetPoint("BOTTOMLEFT")
-        line:SetPoint("BOTTOMRIGHT")
-        line:SetHeight(1)
-        line:SetColorTexture(Theme.Unpack("border", 0.6))
-        local edge = row:CreateTexture(nil, "ARTWORK")
-        edge:SetPoint("TOPLEFT")
-        edge:SetPoint("BOTTOMLEFT")
-        edge:SetWidth(3)
-        edge:SetColorTexture(Theme.Unpack("accentHi"))
-        row.edge = edge
-        local tick = row:CreateTexture(nil, "ARTWORK")
-        tick:SetSize(12, 12)
-        tick:SetPoint("TOPLEFT", 8, -6)
-        tick:SetTexture(TRIP_DONE)
-        pcall(tick.SetDesaturated, tick, true)
-        pcall(tick.SetVertexColor, tick, Theme.Unpack("accent"))
-        row.tick = tick
-        local now = Arrow(row, 11)
-        now:ClearAllPoints()
-        now:SetPoint("TOPLEFT", 9, -6)
-        pcall(now.SetRotation, now, math.pi / 2)
-        pcall(now.SetVertexColor, now, Theme.Unpack("accentHi"))
-        row.now = now
-        local dot = row:CreateTexture(nil, "ARTWORK")
-        dot:SetSize(5, 5)
-        dot:SetPoint("TOPLEFT", 12, -10)
-        dot:SetColorTexture(Theme.Unpack("border"))
-        row.dot = dot
-        local text = Theme.CreateLabel(row, "small", "text")
-        text:SetPoint("TOPLEFT", TRIP_TEXT_X, -5)
-        text:SetWordWrap(true)
-        row.text = text
-        local when = Theme.CreateLabel(row, "tiny", "good")
-        when:SetPoint("TOPRIGHT", -8, -6)
-        row.when = when
-        row:Hide()
-        trip.rows[index] = row
-    end
+    for index = 1, TRIP_STEPS do self:TripRow(index) end
+end
+
+--- The block's row for one step, made when first needed: a trip can have
+--- more steps than the rows made at the start (bug pass, 2026-12-04: a
+--- craft short of five materials lost its last steps).
+function Find:TripRow(index)
+    local trip = self.sheetTrip
+    if trip.rows[index] then return trip.rows[index] end
+    local row = CreateFrame("Frame", nil, trip)
+    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
+    row.background = Theme.Fill(row, row.restKey)
+    local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    line:SetPoint("BOTTOMLEFT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetHeight(1)
+    line:SetColorTexture(Theme.Unpack("border", 0.6))
+    local edge = row:CreateTexture(nil, "ARTWORK")
+    edge:SetPoint("TOPLEFT")
+    edge:SetPoint("BOTTOMLEFT")
+    edge:SetWidth(3)
+    edge:SetColorTexture(Theme.Unpack("accentHi"))
+    row.edge = edge
+    local tick = row:CreateTexture(nil, "ARTWORK")
+    tick:SetSize(12, 12)
+    tick:SetPoint("TOPLEFT", 8, -6)
+    tick:SetTexture(TRIP_DONE)
+    pcall(tick.SetDesaturated, tick, true)
+    pcall(tick.SetVertexColor, tick, Theme.Unpack("accent"))
+    row.tick = tick
+    local now = Arrow(row, 11)
+    now:ClearAllPoints()
+    now:SetPoint("TOPLEFT", 9, -6)
+    pcall(now.SetRotation, now, math.pi / 2)
+    pcall(now.SetVertexColor, now, Theme.Unpack("accentHi"))
+    row.now = now
+    local dot = row:CreateTexture(nil, "ARTWORK")
+    dot:SetSize(5, 5)
+    dot:SetPoint("TOPLEFT", 12, -10)
+    dot:SetColorTexture(Theme.Unpack("border"))
+    row.dot = dot
+    local text = Theme.CreateLabel(row, "small", "text")
+    text:SetPoint("TOPLEFT", TRIP_TEXT_X, -5)
+    text:SetWordWrap(true)
+    row.text = text
+    local when = Theme.CreateLabel(row, "tiny", "good")
+    when:SetPoint("TOPRIGHT", -8, -6)
+    row.when = when
+    row:Hide()
+    trip.rows[index] = row
+    return row
 end
 
 --- Lay the Who Makes It block from `bottom` up, for the line picked.
@@ -1620,8 +1629,9 @@ function Find:PaintTrip(line, bottom, inner)
     trip.under:SetPoint("TOPRIGHT", trip, "TOPRIGHT", -1, -y)
     y = y + 1
 
-    for index, row in ipairs(trip.rows) do
+    for index = 1, math.max(#steps, #trip.rows) do
         local step = steps[index]
+        local row = step and self:TripRow(index) or trip.rows[index]
         row:SetShown(step ~= nil)
         if step then
             local kind = step.kind

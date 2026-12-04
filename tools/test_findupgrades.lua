@@ -368,6 +368,30 @@ suite.check("the one waiting now is lit with a gold left edge", trip.rows[3].edg
 suite.check("later steps are dim", trip.rows[4].dot:IsShown() and not trip.rows[4].edge:IsShown())
 suite.check("the rows are dark glass in turn", trip.rows[1].restKey == "glass" and trip.rows[2].restKey == "glassAlt")
 suite.check("Queue It reads Queued once Tradeskills holds it", Button("Queued") ~= nil and Button("Queue It") == nil)
+-- Every step shows, however many (bug pass, 2026-12-04): the block drew
+-- eight rows at most, so a craft short of five materials or more lost
+-- "mails it to you" and "Put it on when it comes."
+tripSteps = { stage = "queued", crafterName = "Wyneth Ashdown", skill = 165,
+    sent = { { from = "Brannoc Hale", itemID = 1001, count = 3 } },
+    mats = { { from = "Cara Lee", itemID = 1002, count = 2 }, { from = "Dan Poe", itemID = 1003, count = 1 } },
+    short = { { itemID = 1004, count = 2 }, { itemID = 1005, count = 1 }, { itemID = 1006, count = 4 },
+        { itemID = 1007, count = 1 }, { itemID = 1008, count = 2 } } }
+Find:PaintSheet()
+shownRows = 0
+for _, row in ipairs(trip.rows) do if row:IsShown() then shownRows = shownRows + 1 end end
+suite.check("a long trip has more than eight steps", #Find.tripSteps > 8, #Find.tripSteps)
+suite.check("and every one of them shows", shownRows == #Find.tripSteps, shownRows .. " of " .. #Find.tripSteps)
+local lastRow = trip.rows[#Find.tripSteps]
+suite.check("the last row says the last step", lastRow ~= nil and lastRow.text:GetText() == Find.tripSteps[#Find.tripSteps].text)
+suite.check("the rows past eight are dark glass in turn too", trip.rows[9] ~= nil and trip.rows[9].restKey == "glass"
+    and trip.rows[10] ~= nil and trip.rows[10].restKey == "glassAlt")
+tripSteps = { stage = "queued", crafterName = "Wyneth Ashdown", skill = 165, mats = {}, short = {},
+    sent = { { from = "Brannoc Hale", itemID = 1001, count = 3 } } }
+Find:PaintSheet()
+shownRows = 0
+for _, row in ipairs(trip.rows) do if row:IsShown() then shownRows = shownRows + 1 end end
+suite.check("a short trip after a long one hides the rows left over", shownRows == 4, shownRows)
+
 TSQ.Trip = function() return nil end
 Find:PaintSheet()
 suite.check("no trip, no block", not trip:IsShown())

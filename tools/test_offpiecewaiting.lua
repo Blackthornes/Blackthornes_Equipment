@@ -50,6 +50,8 @@ local FERAL_BAGS = { [0] = { [1] = "item:1", [2] = "item:2", [3] = "item:3", [4]
 
 local ns = env.Load()
 _G.UnitClass = function() return "Druid", "DRUID", 11 end
+-- A druid holds one weapon (an earlier suite may have left this set).
+_G.CanDualWield = function() return false end
 _G.UnitFactionGroup = function() return "Alliance", "Alliance" end
 _G.UnitRace = function() return "Night Elf", "NightElf", 4 end
 _G.UnitGUID = function() return "Player-1-00000001" end
