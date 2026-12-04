@@ -389,8 +389,7 @@ suite.check("the game's tracker is never hidden or shown by the addon", not touc
 -- Settings and the probe
 --------------------------------------------------------------------------------
 
-ns.SettingsUI:Show()
-local controls = ns.SettingsUI.controls
+local controls = { hideQuestTracker = env.SettingsControl(ns, "equipment", "quest", "Hide Game's Tracker:") }
 controls.hideQuestTracker:GetScript("OnClick")(controls.hideQuestTracker)
 suite.check("Settings ticks the same setting", ns.db.hideQuestTracker == true and Hidden())
 controls.hideQuestTracker:GetScript("OnClick")(controls.hideQuestTracker)

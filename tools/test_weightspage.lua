@@ -8,11 +8,13 @@ local suite = env.NewSuite("weightspage")
 local ns = env.Load()
 _G.UnitClass = function() return "Hunter", "HUNTER" end
 
-local WeightsUI, Weights = ns.WeightsPage, ns.Weights
+local Weights = ns.Weights
 
 ns.HandleSlash("weights")
-suite.check("/beq weights opens Settings on Stat Weights", WeightsUI:IsShown() and ns.SettingsUI:IsShown()
-    and ns.GearWindow.tab == "settings" and ns.db.settingsPage == "weights")
+-- The one Settings window draws a copy of the page (UI/SettingsOnePages.lua).
+local WeightsUI = ns.OnePages.weights
+suite.check("/beq weights opens Settings on Stat Weights", WeightsUI ~= nil and ns.SettingsUI:IsShown()
+    and ns.OneSettings.Window.addon == "equipment" and ns.OneSettings.Window.page == "weights")
 suite.check("there is no window of its own", ns.WeightsUI == nil and _G.BlackthornesEquipmentWeights == nil)
 suite.check("on the player's class", WeightsUI.class == "HUNTER", WeightsUI.class)
 suite.check("and the spec gear is judged by", WeightsUI.spec == "beast", WeightsUI.spec)
@@ -115,10 +117,10 @@ suite.check("reset puts every weight back",
     not Weights:IsCustom("HUNTER", "beast") and Row("crit").box:GetText() == "12")
 
 -- Another page and back: the page keeps the class and spec picked.
-ns.SettingsUI.pages:Show("gear")
-suite.check("on another page it is not showing", not WeightsUI:IsShown())
-ns.SettingsUI.pages:Show("weights")
-suite.check("picked from the list it shows again", WeightsUI:IsShown() and WeightsUI.class == "HUNTER")
+ns.OneSettings.Window:PickPage("gear")
+suite.check("on another page it is not showing", ns.OneSettings.Window.page == "gear")
+ns.OneSettings.Window:PickPage("weights")
+suite.check("picked from the list it shows again", ns.OneSettings.Window.page == "weights" and WeightsUI.class == "HUNTER")
 
 -- Dark glass rows, the stats down the left and the weapon kinds down the
 -- right, each with room for its whole name.

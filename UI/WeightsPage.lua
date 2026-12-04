@@ -211,7 +211,7 @@ local function Heads(panel, x, width, text)
     return left, right
 end
 
---- Build the page on Settings' pages (UI/SettingsPages.lua), `width` wide.
+--- Build the page on the one Settings window (through UI/SettingsOnePages.lua), `width` wide.
 function WeightsPage:Build(pages, key, width)
     if self.frame then return self.frame end
     local page = pages and pages.pages[key or WeightsPage.KEY]
@@ -361,7 +361,7 @@ function WeightsPage:BuildRow(entry)
     -- The whole name, wrapped in the room left of the buttons.
     row.label = Theme.CreateLabel(row, "small", "text")
     row.label:SetPoint("LEFT", MARK, 0)
-    row.label:SetWidth(self.columnWidth - MARK - (BUTTON * 2 + BOX + 12) - 12)
+    row.label:SetWidth(self.columnWidth - MARK - (BUTTON * 2 + BOX + 12) - 6)
     row.label:SetJustifyH("LEFT")
     if row.label.SetWordWrap then row.label:SetWordWrap(true) end
     row.label:SetText(LabelText(entry))

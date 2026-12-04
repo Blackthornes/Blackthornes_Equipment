@@ -4558,7 +4558,7 @@ under them; the picked addon's pages in the middle; that page's rows on
 the right, one setting a row on dark glass, the control at the row's
 right end, with the hand-drawn scroll bar.
 
-- `UI/OneSettings.lua`, FILE_VERSION 1, is the same file in all five (a
+- `UI/OneSettings.lua`, FILE_VERSION 2, is the same file in all five (a
   fix to it belongs in all five). Every copy signs up in
   `_G.BlackthornesOneSettings`; the highest FILE_VERSION builds the window
   (the first loaded on a tie). `ns.OneSettings:Join(key, entry)`,
@@ -4617,3 +4617,34 @@ Equipment word table's; the old Settings pages stay until step 5.
 - Tested in `tools/test_onesettings.lua`: each page builds to its last
   row, the list pages draw their lists, every old row has a place, and
   rows write their keys.
+
+### The old pages out (step 5, 2026-12-04)
+
+The old Settings tab's pages are gone: `UI/SettingsPages.lua` (and its
+TOC line) and the page code in `UI/Settings.lua`. What stays there: the
+spec picks (`SpecChoices`, `SetSpec`, `OffSpecChoices`, `SetOffSpec`,
+`SpecHint`), `WeaponsHint`, `RedrawArrows`, `StyleDescription`, Window
+Locations, `SETTING_KEYS` (now with `huntsSeeThrough` and
+`questPanelSeeThrough`, written by the Panels page since step 4),
+`RestoreDefaults`, the game's AddOns options entry, the slash commands,
+`WriteShared` and the Join.
+
+- The Equipment window's Settings tab (`Gear:ShowTab("settings")`,
+  `Gear:Open("settings")`) opens the one Settings window and leaves the
+  tab showing lit. Settings is no page of the window (`Gear.pages.settings`
+  is nil).
+- `SettingsUI:Show(page)` opens Equipment's pages; old page names map
+  through `SettingsUI.OLD_PAGES` (`general` is Panels, `tooltips` is All
+  Addons' Tooltips, `all` and `about` open All Addons). `Hide`, `IsShown`,
+  `Toggle` ask the one window; `Refresh` calls `OneSettings:Refresh()`.
+- The share switch (`shareData`, North America only) moved from About to
+  All Addons' Sharing page: `OneSettingsParts.sharing` is answered through
+  a metatable only in the region, so elsewhere no empty Sharing page shows.
+- `UI/OneSettings.lua` is FILE_VERSION 3 in all five (2: Sister Addons on
+  What's New, `OneSettings:Refresh()`; 3: `Window:Open` shows the window
+  before it picks a page, so a page that skips a hidden window is drawn
+  on the first open).
+- Tests reach rows through `env.SettingsRows` and `env.SettingsControl`
+  in `tools/testenv.lua`; the list pages through `ns.OnePages.weights` and
+  `ns.OnePages.characters`. `tools/test_settingsscroll.lua` went with the
+  old pages.

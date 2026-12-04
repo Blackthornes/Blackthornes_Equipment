@@ -458,8 +458,7 @@ do
     ArrowUI:Draw(true)
     suite.check("and on: TomTom again", not dial:IsShown() and Count() == 1)
 
-    ns.SettingsUI:Show()
-    local box = ns.SettingsUI.controls.useTomTom
+    local box = env.SettingsControl(ns, "all", "arrows", "Use TomTom:")
     suite.check("Settings has the TomTom switch, ticked", box and box:GetChecked() == true)
     box:GetScript("OnClick")(box)
     suite.check("which unticks it", ns.db.useTomTom == false and Count() == 0)
@@ -509,15 +508,15 @@ env.bags[0] = {}
 -- Settings and /beq arrow check
 --------------------------------------------------------------------------------
 
-ns.SettingsUI:Show()
-suite.check("Settings has the switch", ns.SettingsUI.controls.questArrow:GetChecked() == true)
-ns.SettingsUI.controls.questArrow:GetScript("OnClick")(ns.SettingsUI.controls.questArrow)
+local arrowSwitch = env.SettingsControl(ns, "equipment", "gear", "Quest Arrow:")
+suite.check("Settings has the switch", arrowSwitch:GetChecked() == true)
+arrowSwitch:GetScript("OnClick")(arrowSwitch)
 suite.check("which turns it off", not Arrow.IsOn() and ns.db.questArrow == false)
-ns.SettingsUI.controls.questArrow:GetScript("OnClick")(ns.SettingsUI.controls.questArrow)
+arrowSwitch:GetScript("OnClick")(arrowSwitch)
 suite.check("and on", Arrow.IsOn())
 
 env.chat = {}
-suite.check("the check is typed only", ns.SettingsUI.controls.questArrowCheck == nil)
+suite.check("the check is typed only", env.SettingsRows(ns, "equipment", "quest")["Arrow Check:"] == nil)
 ns.HandleSlash("arrow check")
 local text = env.ChatText()
 suite.check("/beq arrow check runs", text:find("quest arrow check", 1, true) ~= nil, text)
