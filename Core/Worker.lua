@@ -31,6 +31,8 @@ Worker.SLICE_MIN = 1.5
 -- finishes a little later and nothing on screen waits for it. A job that
 -- is not gentle, or one hurried (Worker.Hurry) because a page now waits on
 -- it, brings every job back to the full share.
+-- A share that took longer than this is counted apart by the speed check.
+Worker.LONG_MS = 8
 Worker.GENTLE_MS = 1.5
 Worker.GENTLE_PART = 0.08
 Worker.GENTLE_MIN = 0.5
@@ -170,7 +172,12 @@ Pump = function()
     end
     if items and items.Close then items.Close() end
     local ended = clock()
-    if ns.Perf and started and ended then ns.Perf:Add("Finder:background slice", ended - started) end
+    if ns.Perf and started and ended then
+        ns.Perf:Add("Finder:background slice", ended - started)
+        -- A share that ran well past its time: one step that could not be
+        -- cut short (the speed check counts them).
+        if ended - started > Worker.LONG_MS then ns.Perf:Add("Finder:long slice", ended - started) end
+    end
     pumping = false
     PumpSoon()
 end

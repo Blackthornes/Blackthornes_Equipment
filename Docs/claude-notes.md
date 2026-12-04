@@ -4450,3 +4450,58 @@ Four fixes, each with a test that fails without it.
   has more steps than the eight made at the start
   (`tools/test_findupgrades.lua`). A very long trip on a short sheet has
   not been seen in game.
+
+## Gentle scans and kept item facts (2026-12-04)
+
+The owner still felt a few seconds of stutter at a level-up and on
+hovering gear, and players reported the same. Nothing a player sees
+changed, but a scan nobody waits on ends later (about three times as many
+frames), so the Level Up card and the character sheet's marks come a
+little later. The scripts are in the project files under
+`Docs/handoff/equipment-stutter/` (`run4.lua` plays a real save). The
+fake game's times are far too low for a scan; trust its counts of what is
+asked of the game. Real times need `/beq perf` from the game.
+
+What was found: a level-up (the Level Up card), a hover over a character
+sheet slot (`Finder:Latest`) and the upgrade quest's own look each start a
+full scan, which took a quarter of every frame until it ended. The first
+scan of a session read about 1,400 tooltips, and every scan asked the
+game for each item's stats again.
+
+- **Gentle jobs** (`Core/Worker.lua`): `Worker:Run(build, finish, calm,
+  gentle)` gives back the job. A gentle job is one nothing on screen waits
+  for. While every job under way is gentle, a share is `GENTLE_PART`
+  (0.08) of a frame, at most `GENTLE_MS` (1.5 ms), never under
+  `GENTLE_MIN` (0.5): about 1.3 ms at 60 frames a second, where it was 4.
+  `Worker.Hurry(job)` makes one full again.
+  `Finder:ScanInBackground(done, gentle)` passes it on; a caller without
+  it (an open page) hurries a gentle scan under way. Gentle today: the
+  Level Up card, `Finder:Latest` (a hover), the character sheet's marks,
+  `UpgradeQuest:FreshScan`, and the login gear list when nothing waits on
+  it. The Equipment window's pages, Search Again and the Off Spec's scans
+  keep the full share. **A new caller with nothing on screen waiting must
+  pass `true`.**
+- **Stats kept for the session** (`Items:Stats`): by item ID then link,
+  once the client has the whole item. Dropped for an item when the game
+  says it loaded again (GET_ITEM_INFO_RECEIVED) and for all at a level-up
+  (`Items.ForgetStats`). Read only: never change a table it hands back.
+- **Tooltip facts kept between sessions** (`Items.Facts`, the account
+  save's `itemFacts`, never rename it): `classes[itemID]` is false or the
+  "Classes:" names joined by commas, `schools[itemID]` is false or the
+  school damage table, for a plain "item:ID" link only. Dropped when the
+  game's build or language changes and after `Items.FACTS_DAYS` (7), since
+  a hotfix can change an item with no new build. A tooltip with a line
+  that can't be read (an instance) is never kept. A second session's
+  first scan read 18 tooltips where the first read 1,416; the save grows
+  by about 20 KB.
+- `FinderUI.LevelOf` reads the level `Items:Info` kept before it asks the
+  game (the Level Up card asked 198 times in one frame).
+- `/beq perf` keeps 30 rows and counts worker shares over 8 ms as
+  "Finder:long slice".
+- Tested in `tools/test_smoothness.lua`.
+- Not done: a level-up still judges everything again and reads every
+  stat again (stats are dropped at a level in case any scale with it); a
+  scan makes 5 to 7 MB of garbage, most of it in `Finder:SourcesFor` and
+  `Compare:Judge`; the first bag open of a session reads a tooltip for
+  each piece of gear in the bags.
+- Not seen in game.

@@ -713,8 +713,14 @@ end
 --- client's, else the data's. Nil when it asks for none.
 function FinderUI.LevelOf(pick)
     if pick.at then return pick.at end
+    -- What the item reader kept first (Items:Info): a list asked the game
+    -- for every row's level each time it was drawn.
+    local link = pick.link or (pick.itemID and ("item:%d"):format(pick.itemID))
+    local kept = ns.Items and type(link) == "string" and ns.Items:Info(link)
     local info = (_G.C_Item and _G.C_Item.GetItemInfo) or _G.GetItemInfo
-    if type(info) == "function" then
+    if kept and kept.minLevel then
+        if kept.minLevel > 0 then return kept.minLevel end
+    elseif type(info) == "function" then
         local ok, _, _, _, _, level = pcall(info, pick.link or pick.itemID)
         if ok and tonumber(level) and level > 0 then return level end
     end

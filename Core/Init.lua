@@ -714,7 +714,7 @@ ns.RegisterHiddenCommand("perf", function(rest)
         return
     end
     -- Kept for Claude too, as the probe is (2026-10-11).
-    ns.KeepCheck("perf", Perf.Report, Perf, 15)
+    ns.KeepCheck("perf", Perf.Report, Perf, 30)
 end)
 
 SLASH_BLACKTHORNESEQUIPMENT1 = "/beq"

@@ -55,6 +55,8 @@ local BAG_LINK = { "C_Container.GetContainerItemLink", "GetContainerItemLink" }
 local BAG_SLOTS = { "C_Container.GetContainerNumSlots", "GetContainerNumSlots" }
 local SLOT_INFO = { "C_Container.GetContainerItemInfo" }
 local OLD_SLOT_INFO = { "GetContainerItemInfo" }
+local TIP_BY_LINK = { "C_TooltipInfo.GetHyperlink" }
+local TIP_BY_ID = { "C_TooltipInfo.GetItemByID" }
 
 --------------------------------------------------------------------------------
 -- One read for one piece of work
@@ -355,10 +357,10 @@ function Items:SchoolDamage(link)
 
     -- By link first, so a random roll's own line is read; by item ID when
     -- the client has only that (Tradeskills reads sell prices that way).
-    local data = Call({ "C_TooltipInfo.GetHyperlink" }, link)
+    local data = Call(TIP_BY_LINK, link)
     if type(data) ~= "table" then
         local itemID = tonumber(link:match("item:(%d+)"))
-        if itemID then data = Call({ "C_TooltipInfo.GetItemByID" }, itemID) end
+        if itemID then data = Call(TIP_BY_ID, itemID) end
     end
     if type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
 
@@ -412,7 +414,7 @@ function Items:ClassesOnTooltip(itemID)
 
     local format = type(_G.ITEM_CLASSES_ALLOWED) == "string" and _G.ITEM_CLASSES_ALLOWED or "Classes: %s"
     local pattern = "^" .. format:gsub("([%%%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
-    local data = Call({ "C_TooltipInfo.GetItemByID" }, itemID)
+    local data = Call(TIP_BY_ID, itemID)
     if type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
 
     local found, lines, unread = false, 0, 0
@@ -463,10 +465,10 @@ end
 function Items:SellPrice(link)
     link = self.PlainLink(link)
     if not link then return nil end
-    local data = Call({ "C_TooltipInfo.GetHyperlink" }, link)
+    local data = Call(TIP_BY_LINK, link)
     if type(data) ~= "table" then
         local itemID = tonumber(link:match("item:(%d+)"))
-        if itemID then data = Call({ "C_TooltipInfo.GetItemByID" }, itemID) end
+        if itemID then data = Call(TIP_BY_ID, itemID) end
     end
     local sellType = SellPriceLineType()
     local ok, price = pcall(function()

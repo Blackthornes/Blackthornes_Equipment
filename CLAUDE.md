@@ -116,7 +116,9 @@ that touches one.
   (`ns.NothingChanged`); `/beq perf` times the big pieces. Big jobs run
   on the frame worker (`ns.Worker:Run`), a gear swap judges only its slot
   again, and `tools/test_engine.lua` counts the work: see "The speed
-  engine" and "Stutter fixes (2026-12-01)" in Docs/claude-notes.md before
+  engine", "Stutter fixes (2026-12-01)" and "Gentle scans and kept item
+  facts (2026-12-04)" (a scan nothing on screen waits for is gentle; the
+  save's `itemFacts`, never rename it) in Docs/claude-notes.md before
   touching a scan, a bag read or a source learned in play.
 - **Made for Forever** (the owner, 2026-12-02): no badge, tag, note,
   filter or sort sets Forever's content apart as "Forever" or "Forever's
