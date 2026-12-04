@@ -757,7 +757,7 @@ function UpgradeQuest:FreshScan()
             UpgradeQuest.staleScans = finder:Fresh() and 0 or (UpgradeQuest.staleScans or 0) + 1
             -- Finished at once (no timers): the caller picks it up below.
             if not UpgradeQuest.updating then UpgradeQuest:UpdateSoon(0) end
-        end)
+        end, true)
     end
     found = finder:Fresh()
     if found then return found end

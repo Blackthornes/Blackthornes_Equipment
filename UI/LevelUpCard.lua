@@ -446,7 +446,7 @@ function Card:TryShow()
         Finder:ScanInBackground(function(scan)
             Card.asking = nil
             if scan and Card.pending == wait and not InFight() then Card:Present(scan, wait) end
-        end)
+        end, true)
         return false
     end
     return self:Present(found, wait)

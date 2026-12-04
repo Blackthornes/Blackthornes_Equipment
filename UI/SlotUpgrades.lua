@@ -269,7 +269,7 @@ function SlotUpgrades:MarkNow()
     if Finder.latest then self:Paint(Finder.latest) end
     Finder:ScanInBackground(function(scan)
         if SlotUpgrades.SheetShown() then SlotUpgrades:Paint(scan) end
-    end)
+    end, true)
 end
 
 --- One look, with the bags and worn gear read once for all of it (Items.Scoped).

@@ -175,7 +175,7 @@ function GearList:Make(done)
         GearList.making = nil
         GearList.ready = true
         if done then pcall(done) end
-    end, true)
+    end, true, done == nil)
     return true
 end
 

@@ -171,14 +171,48 @@ function Items:Kind(itemID)
     return equipLoc, tonumber(classID), tonumber(subclassID)
 end
 
---- The raw stats table for a link (ITEM_MOD_* keys), or nil.
+-- The stats the game gave for a link, by item ID then link, once the
+-- client had the whole item. The game makes a new table for every answer
+-- and a scan asked about a thousand links, each scan. A link's stats don't
+-- change while it is loaded, so they are kept until the game says the item
+-- loaded again (Items:OnItemInfo) or the character gains a level
+-- (Items.ForgetStats). Read only: never change a table Stats hands back.
+local statsOf = {}
+
+--- The raw stats table for a link (ITEM_MOD_* keys), or nil. Read only.
 function Items:Stats(link)
     link = self.PlainLink(link)
     if not link then return nil end
 
+    local id = tonumber(link:match("item:(%d+)"))
+    local bucket = id and statsOf[id]
+    local kept = bucket and bucket[link]
+    if kept then return kept end
+
     local stats = Call(ITEM_STATS, link)
-    if type(stats) == "table" then return stats end
-    return nil
+    if type(stats) ~= "table" then return nil end
+    -- Kept only once the client has the whole item (Info keeps it then).
+    if id and (infoOf[link] or (self:Info(link) and infoOf[link])) then
+        if not bucket then
+            bucket = {}
+            statsOf[id] = bucket
+        end
+        bucket[link] = stats
+    end
+    return stats
+end
+
+--- Forget the stats kept for one item, or for every item with no ID.
+function Items.ForgetStats(itemID)
+    itemID = tonumber(itemID)
+    if itemID then statsOf[itemID] = nil else statsOf = {} end
+end
+
+--- How many items have stats kept (for the tests).
+function Items.StatsKept()
+    local count = 0
+    for _ in pairs(statsOf) do count = count + 1 end
+    return count
 end
 
 --- Has the client loaded this link's stats? The game makes a new table for
@@ -820,6 +854,9 @@ local function Redraw()
 end
 
 function Items:OnItemInfo(_, itemID)
+    -- The game loaded this item again: read its stats afresh next time.
+    local okID, id = pcall(tonumber, itemID)
+    if okID and id then statsOf[id] = nil end
     if not self:Waiting(itemID) or redrawSoon then return end
     redrawSoon = true
     local timer = rawget(_G, "C_Timer")
@@ -832,4 +869,5 @@ end
 
 function Items:OnEnable()
     ns.RegisterEvent(self, "GET_ITEM_INFO_RECEIVED", self.OnItemInfo)
+    ns.RegisterEvent(self, "PLAYER_LEVEL_UP", function() Items.ForgetStats() end)
 end
