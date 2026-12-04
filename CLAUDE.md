@@ -74,6 +74,10 @@ that touches one.
   with the English, in the "du" voice. `About.NOTE` is the owner's own.
   A hover says only what the player needs: no second sentence that
   restates the first or says why (the owner, 2026-12-03).
+  Cut taglines, helper text and secondary labels. If a screen needs them
+  to make sense, fix the layout. Keep a one-sentence hover where a control
+  can't explain itself. This covers new and changed screens only; do not
+  sweep old ones (the owner, 2026-12-04).
 - **Plain prose everywhere** (the owner, 2026-11-21): notes, commits, PRs
   and replies as well as player words. Say plainly what you mean, with no
   stock figures of speech. Use a short word where one will do. Cut every
