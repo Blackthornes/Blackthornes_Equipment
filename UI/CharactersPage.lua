@@ -105,6 +105,7 @@ end
 
 --- A column heading that sorts by its column.
 function Characters:Heading(x, text, by, tip)
+    local page = self
     local panel = self.frame
     local button = CreateFrame("Button", nil, panel)
     button:SetPoint("TOPLEFT", x, 0)
@@ -122,7 +123,7 @@ function Characters:Heading(x, text, by, tip)
     arrow:SetVertexColor(Theme.Unpack("accent"))
     arrow:Hide()
     button.arrow = arrow
-    button:SetScript("OnClick", function() Characters:SortBy(by) end)
+    button:SetScript("OnClick", function() page:SortBy(by) end)
     button:SetScript("OnEnter", function(self)
         label:SetTextColor(Theme.Unpack("accent"))
         if tip and GameTooltip then
@@ -185,6 +186,7 @@ end
 
 --- One character's row: name, level and class, the Skip tick, and Forget.
 function Characters:BuildRow(index)
+    local page = self
     local panel, width = self.frame, self.width
     local row = CreateFrame("Button", nil, panel)
     row:SetSize(width, ROW_HEIGHT)
@@ -228,7 +230,7 @@ function Characters:BuildRow(index)
     local confirmWidth = math.max(70, Theme.TextWidth("small", L["Confirm"]) + 24,
         Theme.TextWidth("small", L["Forget"]) + 24)
     row.forget = Widgets.CreateButton(row, L["Forget"], function()
-        Characters:ForgetClicked(row)
+        page:ForgetClicked(row)
     end, { width = confirmWidth, height = 20 })
     row.forget:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 
@@ -265,6 +267,7 @@ end
 
 --- Turn a row's Forget to Confirm, or back.
 function Characters:Arm(row, on)
+    local page = self
     row.armed = on and true or false
     row.armedAt = on and (type(GetTime) == "function" and GetTime() or 0) or nil
     row.armedKey = on and row.key or nil
@@ -274,7 +277,7 @@ function Characters:Arm(row, on)
     if on and C_Timer and C_Timer.After then
         local at = row.armedAt
         C_Timer.After(self.FORGET_ARMED, function()
-            if row.armed and row.armedAt == at then Characters:Arm(row, false) end
+            if row.armed and row.armedAt == at then page:Arm(row, false) end
         end)
     end
 end
