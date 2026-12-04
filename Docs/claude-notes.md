@@ -4505,3 +4505,17 @@ game for each item's stats again.
   `Compare:Judge`; the first bag open of a session reads a tooltip for
   each piece of gear in the bags.
 - Not seen in game.
+
+## Brighter words on see-through panels (2026-12-04)
+
+The owner picked "Brighter Words, Thin Outline". While a panel in
+`UI/SeeThrough.lua` (hunts, quest, the small panel) is see-through and the
+mouse is off it, every word gets the font's OUTLINE flag and the greys
+(`muted`, `dim`) turn `mutedSeeThrough` (#EFE6CF). `Theme.WordsOverWorld(frame, on)`
+in `UI/Theme.lua` does it, the same as in Farmer, and keeps each word's own
+flags and color; it wraps that word's `SetTextColor` and `SetFont` once, so a
+redraw while see-through keeps the look and still updates what comes back.
+Words that already have OUTLINE or THICKOUTLINE are left alone. The shadow
+keeps its old rule. The step box (`UI/TravelCard.lua`, the same in all five)
+colors its grey lines parchment as it makes them. Tested in
+`tools/test_seethroughwords.lua` and `tools/test_stepbox.lua`.
