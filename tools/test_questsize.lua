@@ -77,11 +77,10 @@ suite.check("/beq quest size tiny changes nothing", near(ns.db.questScale, 1.15)
 suite.check("and says what it takes", env.chat[#env.chat]:find("50%% to 150%%"), env.chat[#env.chat])
 
 ns.HandleSlash("settings")
-local SettingsUI = ns.SettingsUI
-SettingsUI.pages:Show("quest")
-local buttons = SettingsUI.controls.questSizes
+local sizeRow = env.SettingsRows(ns, "equipment", "quest")["Panel Size:"]
+local buttons = { sizeRow.control:GetChildren() }
 suite.check("Settings has Small, Normal and Large", #buttons == 3)
-suite.check("the row has no description", SettingsUI.questSizeRow.description == "")
+suite.check("the row has no hover", sizeRow.hover == nil)
 buttons[3]._scripts.OnClick(buttons[3], "LeftButton")
 suite.check("Large draws it at 120%", near(ns.db.questScale, 1.2) and near(frame._scale, 1.2), frame._scale)
 

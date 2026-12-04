@@ -273,7 +273,13 @@ function Tab:BuildBars(page)
             Tab:Sync()
         end,
     })
-    if ns.SettingsPages and ns.SettingsPages.FitStepper then ns.SettingsPages.FitStepper(style, words) end
+    -- Wide enough for the longest style's words.
+    local widest = 0
+    for _, word in pairs(words) do
+        local ok, width = pcall(Theme.TextWidth, "small", word)
+        if ok and type(width) == "number" and width > widest then widest = width end
+    end
+    style:SetWidth(math.max(100, math.ceil(widest) + 22 * 2 + 4 * 2 + 12))
     style:SetPoint("TOPRIGHT", -PAD, -10)
     self.styleChoice = style
     local styleLabel = Theme.CreateLabel(page, "small", "muted", "RIGHT")

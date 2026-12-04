@@ -84,8 +84,7 @@ suite.check("with its link", list[2].link and list[2].link:find("Hitem:1002", 1,
 suite.check("an item not yet sent is asked for", asked[7777] == true)
 
 -- Settings: the button opens the window and counts what is ignored.
-Settings:Show()
-local button = Settings.controls.questReset
+local button = env.SettingsControl(ns, "equipment", "quest", "Quest Panel:")
 suite.check("Settings counts the ignored", button.label:GetText() == "Ignored (2)", button.label:GetText())
 button:GetScript("OnClick")(button, "LeftButton")
 suite.check("and opens the Upgrade Quest tab on Ignored", ns.GearWindow.tab == "quest" and Tab:View() == "ignored")

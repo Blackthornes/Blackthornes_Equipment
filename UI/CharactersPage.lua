@@ -140,7 +140,7 @@ function Characters:Heading(x, text, by, tip)
     return button
 end
 
---- Build the page on Settings' pages (UI/SettingsPages.lua), `width` wide.
+--- Build the page on the one Settings window (through UI/SettingsOnePages.lua), `width` wide.
 function Characters:Build(pages, key, width)
     if self.frame then return self.frame end
     local page = pages and pages.pages[key or Characters.KEY]

@@ -584,7 +584,7 @@ local function TintSlices(parts, r, g, b, a)
     for _, texture in ipairs(parts) do texture:SetVertexColor(r, g, b, a or 1) end
 end
 
---- A settings row (SettingsPages' Page:Row, Tradeskills' CreateRow) flips
+--- A settings row (the one Settings window's Kit:Row) flips
 --- the first switch on it when clicked anywhere, so the switch is easy to
 --- hit. Only rows that ask for it (`flipsSwitch`) take one.
 local function JoinRow(parent, control)

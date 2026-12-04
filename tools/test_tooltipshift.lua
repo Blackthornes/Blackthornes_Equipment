@@ -37,14 +37,15 @@ suite.check("and nothing is written to the save", ns.db.tooltipShift == nil)
 suite.check("an Always line shows", Shift:Shows("upgrade"))
 
 -- The Settings stepper.
-ns.SettingsUI:Show()
-local controls = ns.SettingsUI.controls
+local controls = {
+    tooltip = env.SettingsControl(ns, "all", "tooltips", "Tooltip Line:"),
+    enchantTooltip = env.SettingsControl(ns, "all", "tooltips", "Best Enchant:"),
+}
 suite.check("the tooltip stepper starts on Always", controls.tooltip:GetValue() == 2, controls.tooltip:GetValue())
-suite.check("and says so", controls.tooltip.text:GetText() == "Always", controls.tooltip.text:GetText())
 suite.check("the enchant stepper too", controls.enchantTooltip:GetValue() == 2)
 suite.check("opening Settings wrote nothing", ns.db.tooltipShift == nil)
 
-controls.tooltip:SetValue(1)
+controls.tooltip.choose(1)
 suite.check("Shift keeps the choice", ns.db.tooltipShift and ns.db.tooltipShift.upgrade == true)
 suite.check("and leaves the line on", ns.db.tooltipLine ~= false)
 suite.check("it is held back with Shift up", not Shift:Shows("upgrade"))
@@ -72,11 +73,11 @@ suite.check("and no hint", #tip._lines == 2, #tip._lines)
 shiftDown = false
 
 -- Off and back to Always.
-controls.tooltip:SetValue(0)
+controls.tooltip.choose(0)
 suite.check("Off turns the line off", ns.db.tooltipLine == false)
-controls.tooltip:Sync()
+ns.OneSettings:Refresh()
 suite.check("and reads Off", controls.tooltip:GetValue() == 0)
-controls.tooltip:SetValue(2)
+controls.tooltip.choose(2)
 suite.check("Always turns it on", ns.db.tooltipLine == true)
 suite.check("and clears the Shift choice", ns.db.tooltipShift.upgrade == nil)
 suite.check("so it shows with Shift up", Shift:Shows("upgrade"))
@@ -88,7 +89,7 @@ suite.check("and the verdict is back on the tooltip", #tip._lines == 2
     and tip._lines[2]:find("Upgrade, ", 1, true) ~= nil, tip._lines[2])
 
 -- The enchant line on Shift, on a worn piece.
-controls.enchantTooltip:SetValue(1)
+controls.enchantTooltip.choose(1)
 tip._scripts.OnTooltipCleared(tip)
 tip._lines = {}
 postCall(tip, { id = 1, hyperlink = "item:1" })

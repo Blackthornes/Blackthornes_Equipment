@@ -273,10 +273,11 @@ suite.check("/beq spec auto leaves the Off Spec alone", ns.charDB.offSpec == "ho
 
 -- 12. Settings: the Off Spec row, and the drop-down on Find Upgrades.
 Gear:ShowTab("settings")
-local controls = ns.SettingsUI.controls
-suite.check("Settings has the Off Spec drop-down, set to the pick", controls.offSpec ~= nil
-    and controls.offSpec:GetValue() == ns.SettingsUI:OffSpecIndex())
-controls.offSpec:Pick(1)
+suite.check("the Settings tab opens the one Settings window", ns.SettingsUI:IsShown())
+local offSpec = env.SettingsControl(ns, "equipment", "gear", "Off Spec:")
+suite.check("Settings has the Off Spec drop-down, set to the pick", offSpec ~= nil
+    and offSpec:GetValue() == ns.SettingsUI:OffSpecChoices()[ns.SettingsUI:OffSpecIndex()])
+offSpec.choose("none")
 suite.check("picking None in Settings turns it off", ns.charDB.offSpec == nil)
 local choices = ns.SettingsUI:OffSpecChoices()
 local protIndex

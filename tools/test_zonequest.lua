@@ -86,7 +86,7 @@ suite.check("in the finder's words", Panel.QuestLevelsText(0) == "Up to my level
 suite.check("Settings is shut", not ns.SettingsUI:IsShown())
 Option("Settings").run()
 suite.check("the Settings line opens it", ns.SettingsUI:IsShown())
-suite.check("on its Upgrade quest page", ns.SettingsUI.pages.shown == "quest", ns.SettingsUI.pages.shown)
+suite.check("on its Upgrade Quest page", ns.OneSettings.Window.page == "quest", ns.OneSettings.Window.page)
 ns.SettingsUI:Hide()
 
 --------------------------------------------------------------------------------
@@ -221,13 +221,9 @@ suite.check("and keeps the other tab's quest", On("quest") == 1004, On("quest"))
 zone = "Elwynn Forest"
 Quest:OnEvent("ZONE_CHANGED_NEW_AREA")
 suite.check("while a full tab keeps its quest on a new zone", On("vendor") == 1002, On("vendor"))
-ns.SettingsUI:Show()
-suite.check("Settings shows it unticked", not ns.SettingsUI.controls.questZoneSwap:GetChecked())
-local T = ns.Theme
-suite.check("both Settings boxes fit their row", 150 + 20 + T.TextWidth("small", "Solo only") <= 150 + 92 - 6
-    and 150 + 92 + 20 + T.TextWidth("small", "Zone swap") <= 330,
-    T.TextWidth("small", "Solo only") .. " " .. T.TextWidth("small", "Zone swap"))
-ns.SettingsUI.controls.questZoneSwap:GetScript("OnClick")(ns.SettingsUI.controls.questZoneSwap)
+local _, zoneSwap = env.SettingsControl(ns, "equipment", "quest", "Quest Filters:"):GetChildren()
+suite.check("Settings shows it unticked", not zoneSwap:GetChecked())
+zoneSwap:GetScript("OnClick")(zoneSwap)
 suite.check("Settings ticks it back on", ns.db.upgradeQuestZoneSwap == true and Quest:ZoneSwap())
 Panel:Refresh()
 suite.check("and the panel follows", Option("Change on a New Zone").checked)

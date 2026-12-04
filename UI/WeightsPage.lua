@@ -211,7 +211,7 @@ local function Heads(panel, x, width, text)
     return left, right
 end
 
---- Build the page on Settings' pages (UI/SettingsPages.lua), `width` wide.
+--- Build the page on the one Settings window (through UI/SettingsOnePages.lua), `width` wide.
 function WeightsPage:Build(pages, key, width)
     if self.frame then return self.frame end
     local page = pages and pages.pages[key or WeightsPage.KEY]
