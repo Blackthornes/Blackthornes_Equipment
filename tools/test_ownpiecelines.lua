@@ -94,7 +94,12 @@ local function Lines(link, carried)
     return table.concat(out, " / ")
 end
 local function HasSpecLines(text)
-    return text:find("Main Spec:", 1, true) ~= nil or text:find("Off Spec:", 1, true) ~= nil
+    -- A spec line starts with its spec's name; the one verdict line reads
+    -- "Worse for Restoration: -100%".
+    for line in (" / " .. text):gmatch(" / ([^/]+)") do
+        if line:find("^Restoration: ") or line:find("^Feral Combat: ") then return true end
+    end
+    return false
 end
 
 WearResto()
@@ -114,7 +119,7 @@ for _, set in ipairs({ { "Resto", WearResto, RESTO_ON, FERAL_ON }, { "Feral", We
     end
     local offer = Lines("item:20", false)
     suite.check("with the " .. set[1] .. " set on, a chest on offer still shows both lines",
-        offer:find("Main Spec: Worse", 1, true) ~= nil and offer:find("Off Spec:", 1, true) ~= nil, offer)
+        offer:find("Restoration: Worse", 1, true) ~= nil and offer:find("Feral Combat:", 1, true) ~= nil, offer)
 end
 
 -- 4. The Resto set is on; the Feral set's head in the bags is better for
@@ -123,6 +128,6 @@ local bags = { [0] = { [1] = "item:1", [2] = "item:50", [3] = "item:3", [4] = "i
 Wear(RESTO_ON, bags, { 7, 5, 25 })
 local text = Lines("item:50", true)
 suite.check("one spec's own piece the other spec gains from shows both lines",
-    text:find("Main Spec: +", 1, true) ~= nil and text:find("Off Spec:", 1, true) ~= nil, text)
+    text:find("Restoration: +", 1, true) ~= nil and text:find("Feral Combat:", 1, true) ~= nil, text)
 
 suite.done()

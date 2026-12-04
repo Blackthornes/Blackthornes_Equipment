@@ -3500,6 +3500,16 @@ lists show upgrades for both.
   the item better or worse ("Worse, -2%", "About the same", "Can't use
   this", from `VerdictPair`). Tested in `tools/test_offspecbothsets.lua`,
   with a guard that every piece gets the same verdicts with either set on.
+- Spec names on the tooltip (Discord, 2026-12-04; the owner said build
+  it): every spec line names its spec, "Restoration: +97%" and "Feral
+  Combat: +42%", Main first, and the one line says "Restoration: Upgrade,
+  +12%" where it said "For Restoration:". `Tooltip.SpecLabel(name)`
+  (locale key `"%s:"`), `Tooltip.MainSpecName` and `OffSpecName` (falling
+  back to "Main Spec" and "Off Spec"); the backup weapon line
+  (`PartnerLine`) names the Main Spec too. A verdict with no spec name
+  keeps "For %s:" (class or "You"). Settings, My Gear, Find Upgrades and
+  Dungeons keep their "Main Spec:" and "Off Spec:" pickers. Tested in
+  `tools/test_offspec.lua`.
 
 ## Quests needed first (2026-11-25)
 

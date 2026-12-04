@@ -36,7 +36,7 @@ suite.check("the data processor is hooked", ns.Tooltip.installed["tooltip block"
 local tip = _G.GameTooltip
 postCall(tip, { id = 2, hyperlink = "item:2" })
 suite.check("the block starts with a blank row", tip._lines[1] == " ", tip._lines[1])
-suite.check("the line goes on", tip._lines[2] == "For Beast Mastery: Upgrade, +50%", tip._lines[2])
+suite.check("the line goes on", tip._lines[2] == "Beast Mastery: Upgrade, +50%", tip._lines[2])
 
 postCall(tip, { id = 2, hyperlink = "item:2" })
 suite.check("but only once", #tip._lines == 2, #tip._lines)
@@ -196,7 +196,7 @@ suite.check("the block has no source part from Equipment", not ns.TooltipBlock:P
 
 -- The block's names and answers.
 local pair = { ns.Tooltip.VerdictPair({ verdict = "upgrade", specName = "Fury", percent = 12 }) }
-suite.check("an upgrade names the spec", pair[1] == "For Fury:" and pair[2] == "Upgrade, +12%", pair[2])
+suite.check("an upgrade names the spec", pair[1] == "Fury:" and pair[2] == "Upgrade, +12%", pair[2])
 pair = { ns.Tooltip.VerdictPair({ verdict = "upgrade", specName = "Fury", percent = 12, level = 24 }) }
 suite.check("a level wait is said", pair[2] == "Upgrade at level 24, +12%", pair[2])
 pair = { ns.Tooltip.VerdictPair({ verdict = "downgrade", specName = "Fury", percent = -4 }) }
@@ -230,7 +230,7 @@ ns.TooltipBlock:Provide("Butler:holders", "holders", 1, function()
     return { { "You Have:", "3" } }
 end)
 local lines = Show("item:2", 2)
-local verdictAt, haveAt = Find(lines, "For Beast Mastery: Upgrade, +50%"), Find(lines, "You Have: 3")
+local verdictAt, haveAt = Find(lines, "Beast Mastery: Upgrade, +50%"), Find(lines, "You Have: 3")
 suite.check("the verdict comes after every Blackthornes line", verdictAt and haveAt and verdictAt > haveAt,
     table.concat(lines, " | "))
 local blanks = 0
@@ -249,7 +249,7 @@ end
 lines = Show("item:2", 2)
 ns.TooltipBlock.PlaceRule = realRule
 local otherAt = Find(lines, "Other Addon: 12g")
-verdictAt = Find(lines, "For Beast Mastery: Upgrade, +50%")
+verdictAt = Find(lines, "Beast Mastery: Upgrade, +50%")
 suite.check("below another addon's line", otherAt and verdictAt and verdictAt > otherAt,
     table.concat(lines, " | "))
 suite.check("under a blank row of its own", lines[verdictAt - 1] == " ", lines[verdictAt - 1])
@@ -260,7 +260,7 @@ suite.check("and still the last line", verdictAt == #lines, #lines)
 local before = #tip._lines
 postCall(tip, { id = 2, hyperlink = "item:2" })
 local count = 0
-for _, line in ipairs(tip._lines) do if line == "For Beast Mastery: Upgrade, +50%" then count = count + 1 end end
+for _, line in ipairs(tip._lines) do if line == "Beast Mastery: Upgrade, +50%" then count = count + 1 end end
 suite.check("the verdict goes on once a showing", count == 1, count)
 
 -- Why It's Better rides with the verdict at the bottom; on Shift it goes
@@ -268,7 +268,7 @@ suite.check("the verdict goes on once a showing", count == 1, count)
 ns.db.whyTooltip = nil
 ns.Tooltip.ForgetLines()
 lines = Show("item:2", 2)
-verdictAt = Find(lines, "For Beast Mastery: Upgrade, +50%")
+verdictAt = Find(lines, "Beast Mastery: Upgrade, +50%")
 suite.check("why it's better sits under the verdict, at the bottom", verdictAt and #lines == verdictAt + 1
     and lines[#lines]:find("Agility", 1, true) ~= nil, table.concat(lines, " | "))
 local savedShiftKey = _G.IsShiftKeyDown
@@ -276,13 +276,13 @@ _G.IsShiftKeyDown = function() return false end
 ns.db.tooltipShift = { upgrade = true }
 ns.Tooltip.ForgetLines()
 lines = Show("item:2", 2)
-suite.check("verdict on Shift: held back, the hint last", Find(lines, "For Beast Mastery: Upgrade, +50%") == nil
+suite.check("verdict on Shift: held back, the hint last", Find(lines, "Beast Mastery: Upgrade, +50%") == nil
     and lines[#lines] == "Hold Shift for more.", table.concat(lines, " | "))
 _G.IsShiftKeyDown = function() return true end
 ns.Tooltip.ForgetLines()
 lines = Show("item:2", 2)
 suite.check("and with Shift held it goes after why it's better",
-    lines[#lines] == "For Beast Mastery: Upgrade, +50%", table.concat(lines, " | "))
+    lines[#lines] == "Beast Mastery: Upgrade, +50%", table.concat(lines, " | "))
 ns.db.tooltipShift = nil
 _G.IsShiftKeyDown = savedShiftKey
 ns.db.whyTooltip = false
