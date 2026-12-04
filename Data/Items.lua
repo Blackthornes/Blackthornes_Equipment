@@ -582,6 +582,23 @@ function Items.LinkKey(link)
     return link:match("item:[^|%[]+") or link
 end
 
+--- A piece's link as it stays from one level to the next: its item string
+--- with the character's level and spec number taken out. The game writes
+--- both into every link (the ninth and tenth numbers after "item:"), so a
+--- link kept at level 45 is not the link the same piece has at 46 (bug
+--- pass, 2026-12-04). For anything kept by link across a level-up.
+function Items.SteadyKey(link)
+    local key = Items.LinkKey(link)
+    if not key then return nil end
+    local fields = {}
+    for field in (key .. ":"):gmatch("([^:]*):") do fields[#fields + 1] = field end
+    -- "item", the ID, then the level ninth and the spec tenth after it.
+    if #fields < 10 then return key end
+    fields[10] = ""
+    if fields[11] then fields[11] = "" end
+    return table.concat(fields, ":")
+end
+
 --- Everything in the bags with how many, ammo without its count, as one
 --- string: the same string means nothing changed but the ammo spent.
 --- While a fishing pole is in hand, it reads as still in the bags where its
