@@ -246,6 +246,58 @@ Items.SCHOOLS = SCHOOLS
 local schoolCache = {}
 local NO_SCHOOLS = {}
 
+--------------------------------------------------------------------------------
+-- Tooltip facts kept between sessions
+--
+-- The first scan of a session read about 1,400 tooltips (a "Classes:" line
+-- and school damage for each piece of gear), and players felt it as a
+-- stutter at their first level-up or first hover. What a tooltip says of an
+-- item only changes with the game, so both facts are kept in the account
+-- save as `itemFacts` (never rename it): `classes[itemID]` is false or the
+-- names joined by commas, `schools[itemID]` is false or the table, for a
+-- plain "item:ID" link only (a roll has its own line). All of it is dropped
+-- when the game's build or language changes, or after FACTS_DAYS, since a
+-- hotfix can change an item without a new build. Only a tooltip whose every
+-- line could be read is kept: in an instance lines can be secret.
+--------------------------------------------------------------------------------
+
+Items.FACTS_DAYS = 7
+local factsNow
+
+--- The game's build and language as one string, or nil when it won't say.
+local function FactsStamp()
+    local build = rawget(_G, "GetBuildInfo")
+    local locale = rawget(_G, "GetLocale")
+    if type(build) ~= "function" or type(locale) ~= "function" then return nil end
+    local ok, version, number = pcall(build)
+    local okLocale, language = pcall(locale)
+    if not (ok and okLocale and type(version) == "string" and type(language) == "string") then return nil end
+    return ("%s.%s.%s"):format(version, tostring(number), language)
+end
+
+--- The facts kept in the save, started afresh when they are another
+--- build's or too old. Nil when there is no save or the game won't name
+--- its build (nothing is kept between sessions then).
+function Items.Facts()
+    local db = ns.db
+    if type(db) ~= "table" then return nil end
+    if factsNow and db.itemFacts == factsNow then return factsNow end
+    local stamp = FactsStamp()
+    if not stamp then return nil end
+    local clock = rawget(_G, "time")
+    local okNow, now = pcall(clock or os.time)
+    if not okNow or type(now) ~= "number" then return nil end
+    local facts = db.itemFacts
+    if type(facts) ~= "table" or facts.stamp ~= stamp or type(facts.at) ~= "number"
+        or now < facts.at or now - facts.at > Items.FACTS_DAYS * 86400
+        or type(facts.classes) ~= "table" or type(facts.schools) ~= "table" then
+        facts = { stamp = stamp, at = now, classes = {}, schools = {} }
+        db.itemFacts = facts
+    end
+    factsNow = facts
+    return facts
+end
+
 --- The school a line names and by how much, or nil for any other line.
 function Items.SchoolLine(text)
     if type(text) ~= "string" then return nil end
@@ -291,6 +343,16 @@ function Items:SchoolDamage(link)
     local known = schoolCache[link]
     if known then return known end
 
+    -- A plain item's answer from an earlier session.
+    local plainID = tonumber(link:match("^item:(%d+)$"))
+    local facts = plainID and Items.Facts()
+    local saved = facts and facts.schools[plainID]
+    if saved ~= nil then
+        saved = type(saved) == "table" and saved or NO_SCHOOLS
+        schoolCache[link] = saved
+        return saved
+    end
+
     -- By link first, so a random roll's own line is read; by item ID when
     -- the client has only that (Tradeskills reads sell prices that way).
     local data = Call({ "C_TooltipInfo.GetHyperlink" }, link)
@@ -300,10 +362,11 @@ function Items:SchoolDamage(link)
     end
     if type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
 
-    local found, lines = {}, 0
+    local found, lines, unread = {}, 0, 0
     for _, line in ipairs(data.lines) do
         lines = lines + 1
         local text = LineText(line)
+        if text == nil then unread = unread + 1 end
         local stat, amount = Items.SchoolLine(text)
         if not stat then stat, amount = Items.HealthLine(text) end
         if stat then found[stat] = (found[stat] or 0) + amount end
@@ -313,7 +376,10 @@ function Items:SchoolDamage(link)
     if next(found) == nil then found = NO_SCHOOLS end
     -- A tooltip for an item the client has not loaded yet is one line
     -- ("Retrieving item information"); that is not "none", so not kept.
-    if lines > 1 then schoolCache[link] = found end
+    if lines > 1 then
+        schoolCache[link] = found
+        if facts and unread == 0 then facts.schools[plainID] = found ~= NO_SCHOOLS and found or false end
+    end
     return found
 end
 
@@ -331,15 +397,29 @@ function Items:ClassesOnTooltip(itemID)
     local known = classLines[itemID]
     if known ~= nil then return known end
 
+    -- The answer from an earlier session.
+    local facts = Items.Facts()
+    local saved = facts and facts.classes[itemID]
+    if saved == false then
+        classLines[itemID] = false
+        return false
+    elseif type(saved) == "string" then
+        local set = {}
+        for name in saved:gmatch("[^,]+") do set[name] = true end
+        classLines[itemID] = set
+        return set
+    end
+
     local format = type(_G.ITEM_CLASSES_ALLOWED) == "string" and _G.ITEM_CLASSES_ALLOWED or "Classes: %s"
     local pattern = "^" .. format:gsub("([%%%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
     local data = Call({ "C_TooltipInfo.GetItemByID" }, itemID)
     if type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
 
-    local found, lines = false, 0
+    local found, lines, unread = false, 0, 0
     for _, line in ipairs(data.lines) do
         lines = lines + 1
         local list = LineText(line)
+        if list == nil then unread = unread + 1 end
         list = list and list:match(pattern)
         if list then
             found = {}
@@ -351,7 +431,15 @@ function Items:ClassesOnTooltip(itemID)
             end
         end
     end
-    if lines > 1 then classLines[itemID] = found end
+    if lines > 1 then
+        classLines[itemID] = found
+        if facts and unread == 0 then
+            local names = {}
+            for name in pairs(found or {}) do names[#names + 1] = name end
+            table.sort(names)
+            facts.classes[itemID] = found and table.concat(names, ",") or false
+        end
+    end
     return found
 end
 
