@@ -108,6 +108,8 @@ function env.InstallClient()
     -- The tooltip block hooks the game once for every copy; each suite
     -- starts with a game nobody hooked.
     _G.BlackthornesTooltipBlock = nil
+    -- The one Settings window's sign-up list, likewise.
+    _G.BlackthornesOneSettings = nil
 
     -- A default-sized minimap, and a cursor parked somewhere unambiguous so a
     -- simulated drag lands at a known angle.

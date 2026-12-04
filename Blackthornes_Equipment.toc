@@ -104,6 +104,7 @@ UI\TooltipBlock.lua
 UI\SettingsPages.lua
 UI\SharedMinimap.lua
 UI\SharedWindow.lua
+UI\OneSettings.lua
 UI\Minimap.lua
 UI\MainWindow.lua
 UI\FinderShared.lua
