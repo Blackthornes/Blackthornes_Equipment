@@ -15,8 +15,19 @@ for _, module in ipairs(ns.moduleOrder) do
     if module.OnEnable then module:OnEnable() end
 end
 
-SettingsUI:Show()
-local controls = SettingsUI.controls
+-- Every control on Equipment's pages of the one Settings window and its
+-- rows on All Addons' Tooltips, and the ones inside a row's holder too.
+local controls = {}
+local function Collect(addon, page)
+    local _, rows = env.SettingsRows(ns, addon, page)
+    for index, row in ipairs(rows) do
+        for depth, frame in ipairs(env.Descendants(row.frame)) do
+            controls[("%s %s %02d %s %02d"):format(addon, page, index, tostring(row.label), depth)] = frame
+        end
+    end
+end
+for _, page in ipairs(ns.OneSettings.hub.entries["equipment"].pages) do Collect("equipment", page.key) end
+Collect("all", "tooltips")
 
 --------------------------------------------------------------------------------
 -- Poke every control and see which saved keys it writes.
@@ -58,6 +69,14 @@ end
 -- drop-downs and steppers hold a setting.
 local function Poke(control)
     if type(control) ~= "table" then return false end
+    -- A choice row of the one Settings window: another choice.
+    if rawget(control, "choose") and rawget(control, "options") then
+        local now = control.GetValue and control:GetValue()
+        for _, option in ipairs(control.options) do
+            if option.value ~= now then control.choose(option.value) return true end
+        end
+        return false
+    end
     if rawget(control, "Pick") and rawget(control, "options") then
         local now = control.GetValue and control:GetValue()
         for _, option in ipairs(control.options) do
@@ -82,9 +101,7 @@ end
 
 local written = {}
 local names = {}
-for name in pairs(controls) do
-    if name ~= "restoreDefaults" then names[#names + 1] = name end
-end
+for name in pairs(controls) do names[#names + 1] = name end
 table.sort(names)
 -- Twice round: a box greyed out until another is ticked takes a click the
 -- second time.
@@ -134,11 +151,14 @@ ns.db.someSavedData = { [123] = 4 }
 local reloads = 0
 _G.ReloadUI = function() reloads = reloads + 1 end
 
-local button = controls.restoreDefaults
-suite.check("the Set Default button is on the page", button ~= nil)
+-- Hold timers here: the fake game runs them at once, which would put the
+-- Confirm words straight back.
+_G.C_Timer.After = function() end
+_G.GetTime = function() return 100 end
+local button = env.SettingsControl(ns, "all", "panels", "Equipment Settings:")
+suite.check("the Set Default button is on All Addons' Panels page", button ~= nil)
 button:GetScript("OnClick")(button)
-suite.check("the first click asks to confirm", button.armed == true and button.label:GetText() == "Confirm",
-    button.label:GetText())
+suite.check("the first click asks to confirm", button.label:GetText() == "Confirm", button.label:GetText())
 suite.check("and changes nothing yet", reloads == 0 and ns.db.settingsRestored == nil)
 
 local function Skip(key) return listed[key] or key == "settingsRestored" end
@@ -159,8 +179,7 @@ for _, key in ipairs(SettingsUI.CHAR_SETTING_KEYS or {}) do
     end
 end
 suite.check("the game reloads once", reloads == 1, reloads)
-suite.check("the button is back to Set Default", button.armed == false
-    and button.label:GetText() == "Set Default")
+suite.check("the button is back to Set Default", button.label:GetText() == "Set Default")
 
 
 local changed = {}

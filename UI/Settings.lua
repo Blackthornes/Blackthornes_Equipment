@@ -158,8 +158,8 @@ SettingsUI.SETTING_KEYS = {
     "altTooltipLine", "arrowCorpse", "arrowDanger", "arrowRoute", "arrowTeleports", "arrowTrail", "autoEquip", "backupWeapons", "bagArrows", "bagSellCoins",
     "classTraining", "enchantTooltip", "finderAhead",
     "finderGetNow", "finderScale", "finderShow", "finderZoneOnly",
-    "hideQuestTracker", "levelUpCard", "mapPins", "otherPlayersGear", "questArrow", "questArrowSize",
-    "questLevelsAbove", "questLogTrackedOnly", "questScale", "rewardButton",
+    "hideQuestTracker", "huntsSeeThrough", "levelUpCard", "mapPins", "otherPlayersGear", "questArrow", "questArrowSize",
+    "questLevelsAbove", "questLogTrackedOnly", "questPanelSeeThrough", "questScale", "rewardButton",
     "settingsDescriptions", "showMyCharacter", "showTracker", "slotUpgrades", "soloQuestsOnly",
     "suffixLine", "swapAtDoors", "tooltipLine", "tooltipShift", "upgradeChat",
     "upgradeQuest", "upgradeQuestBiggest", "upgradeQuestStepOnly",
@@ -240,7 +240,7 @@ end
 function SettingsUI.StyleDescription(style)
     local lines = ns.UpgradeQuest and ns.UpgradeQuest.StyleLines(style) or {}
     if #lines == 0 then return "" end
-    return L["This sets:"] .. " " .. table.concat(lines, ", ")
+    return L["This sets:"] .. " " .. table.concat(lines, ", ")  -- house-ok: a hover's lead-in, moved from the old page
 end
 
 --- The Equipment window's size, the one its grip saves.
@@ -492,6 +492,17 @@ SettingsUI.OneSettingsParts = {
         ShiftRow(kit, L["Best Enchant:"], L["Names the best enchant for a piece you wear."], "enchantTooltip", "enchant")
     end,
 }
+
+-- The old About page's share switch, on All Addons' Sharing page in North
+-- America only, off until turned on (Logic/Contribute.lua). Asked for each
+-- time, so outside North America Equipment adds no Sharing page.
+local function SharePart(kit)
+    kit:Switch(L["Share your data with Blackthornes to improve the Equipment AddOn."], nil,
+        function() return ns.db.shareData == true end, function(on) ns.Contribute:SetOn(on) end)
+end
+setmetatable(SettingsUI.OneSettingsParts, { __index = function(_, key)
+    if key == "sharing" and ns.Contribute and ns.Contribute:InRegion() then return SharePart end
+end })
 
 if ns.OneSettings and SettingsUI.WriteShared then
     ns.OneSettings:Join("equipment", {

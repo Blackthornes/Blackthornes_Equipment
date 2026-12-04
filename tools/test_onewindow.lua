@@ -62,26 +62,11 @@ suite.check("the old Dungeon Quests key shows Dungeons in the page area", ns.Dun
 suite.check("and My Gear stepped aside", not ns.MyGear:IsShown())
 suite.check("the one window stays up", hub.frame:IsShown() and Hosted())
 SettingsUI:Show()
-suite.check("Settings opened by itself goes in as a tab", SettingsUI.frame:GetParent() == Gear.area
-    and SettingsUI:IsShown() and not ns.DungeonsTab:IsShown() and Gear.strip.selected == "settings")
-suite.check("All Addons is off the list there, behind the one window's gear",
-    SettingsUI.pages:Hidden("all"))
-
--- Show Descriptions makes the pages taller. They scroll; the one window
--- keeps its size.
-do
-    local oneBefore = hub.frame:GetHeight()
-    local before = SettingsUI.pages.need[2]
-    SettingsUI.pages:ShowDescriptions(true)
-    local need = SettingsUI.pages.need
-    suite.check("descriptions on: the pages say how tall they are", type(need) == "table" and need[2] >= before)
-    suite.check("Settings asks the window for width only", Gear.needs.settings ~= nil
-        and Gear.needs.settings[1] == need[1] and Gear.needs.settings[2] == nil)
-    suite.check("so the one window does not grow", hub.frame:GetHeight() == oneBefore, hub.frame:GetHeight())
-    SettingsUI.pages:ShowDescriptions(false)
-end
+suite.check("Settings opens the one Settings window, not a tab", SettingsUI:IsShown()
+    and ns.DungeonsTab:IsShown() and Gear.tab == "instances" and Gear.strip.selected == "instances")
+SettingsUI:Hide()
 Gear:Open("loot")
-suite.check("the old Dungeon Loot key takes Settings' place", ns.DungeonsTab:IsShown() and not SettingsUI:IsShown())
+suite.check("the old Dungeon Loot key opens Dungeons", ns.DungeonsTab:IsShown())
 
 -- Swapping to another addon on the rail hands the Equipment window back
 -- without closing the one window, so Equipment never falls back to its own.
@@ -108,34 +93,31 @@ suite.check("the Equipment window is back on its own", Gear.frame:GetParent() ==
 suite.check("hidden, with its pages", not Gear.frame:IsShown() and not ns.DungeonsTab:IsShown()
     and not ns.MyGear:IsShown())
 suite.check("with its grip", Gear.sizeGrip:IsShown())
-suite.check("Settings stays in its page area", SettingsUI.frame:GetParent() == Gear.area)
 
 -- 5.
 local other = {}
 SW:Join({ key = "pets", order = 3, name = "Pets", db = function() return other end })
-SettingsUI:Show()
-suite.check("Settings opens in the one window", Hosted() and Gear.frame:GetParent() == hub.frame.area
-    and SettingsUI:IsShown())
+Gear:Open("gear")
+suite.check("the Equipment window opens in the one window", Hosted() and Gear.frame:GetParent() == hub.frame.area)
 SettingsUI:SetOneWindow(false)
 local onHideAgain = hub.frame:GetScript("OnHide")
 if onHideAgain then onHideAgain(hub.frame) end
-suite.check("unticked in every save", ns.db.oneWindow == false and other.oneWindow == false)
-SettingsUI:Show()
-suite.check("Settings opens in Equipment's own window again", not Hosted()
-    and Gear.frame:GetParent() == UIParent and Gear.frame:IsShown() and SettingsUI:IsShown())
+suite.check("the Settings switch turns it off in every save", ns.db.oneWindow == false and other.oneWindow == false)
+Gear:Open("gear")
+suite.check("the Equipment window opens on its own again", not Hosted()
+    and Gear.frame:GetParent() == UIParent and Gear.frame:IsShown())
+Gear:Close()
 SettingsUI:SetOneWindow(true)
-suite.check("ticked again in every save", ns.db.oneWindow == true and other.oneWindow == true)
-suite.check("and Settings moves into the one window", Hosted() and Gear.frame:GetParent() == hub.frame.area
-    and SettingsUI:IsShown() and Gear.tab == "settings")
+suite.check("and back on in every save", ns.db.oneWindow == true and other.oneWindow == true)
+Gear:Open("gear")
+suite.check("so it opens in the one window", Hosted() and Gear.frame:GetParent() == hub.frame.area)
 
 -- 6. Window Position's Set Default while hosted leaves the window where it is
 -- (a player's report, 2026-10-31: it pulled the page out of the one window).
-rawset(SettingsUI.frame, "_point", nil)
 rawset(Gear.frame, "_point", nil)
 SettingsUI:ResetPositions()
-suite.check("Set Default keeps Settings in the one window", Hosted()
-    and SettingsUI.frame:GetParent() == Gear.area and Gear.frame:GetParent() == hub.frame.area
-    and rawget(SettingsUI.frame, "_point") == nil and rawget(Gear.frame, "_point") == nil)
+suite.check("Set Default keeps the window in the one window", Hosted()
+    and Gear.frame:GetParent() == hub.frame.area and rawget(Gear.frame, "_point") == nil)
 
 SW.SetOn(false)
 _G.BlackthornesWindow = nil

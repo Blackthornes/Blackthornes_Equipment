@@ -11,7 +11,7 @@ for _, module in ipairs(ns.moduleOrder) do
 end
 
 local One = ns.OneSettings
-suite.check("the shared file loaded", One ~= nil and One.FILE_VERSION == 1)
+suite.check("the shared file loaded", One ~= nil and One.FILE_VERSION == 2)
 suite.check("Equipment joined", One.hub.entries["equipment"] ~= nil and One.hub.entries["equipment"].name == "Equipment")
 suite.check("this copy draws the window", One.Drawer().api == One)
 
@@ -86,11 +86,6 @@ local tips = Labels("all", "tooltips")
 for _, label in ipairs({ "Tooltip Line:", "Why It's Better:", "Random Roll Names:", "Upgrades for Alts:", "Best Enchant:" }) do
     suite.check("Tooltips has Equipment's " .. label, Has(tips, label), table.concat(tips, ","))
 end
--- Nothing lost: every row of the old Tooltips page has a place here.
-ns.HandleSlash("settings")
-for _, row in ipairs(ns.SettingsUI.pages.pages.tooltips.rows) do
-    suite.check("the old tooltips row " .. tostring(row.labelText) .. " has a place", Has(tips, row.labelText))
-end
 Window:ShowPage("all", "tooltips")
 local line = Control("all", "tooltips", "Tooltip Line:")
 line.choose(ns.TooltipShift.OFF)
@@ -141,31 +136,25 @@ for _, key in ipairs({ "weights", "characters" }) do
     suite.check("the " .. key .. " page is as tall as its list", content.kit.y > 100, tostring(content.kit.y))
 end
 
--- Nothing lost: every row of the old Gear, Upgrade Quest and Windows pages
--- has a place (the shared rows went to All Addons in step 1).
-local moved = {
-    ["Sell Coins:"] = "gear:Sell Coin on Bag Gear:", ["Level Up Card:"] = "gear:Level-Up Card:",
-    ["Other Players' Gear:"] = "gear:Upgrades on Others:", ["Upgrade Hunts:"] = "panels:Upgrade Hunts:",
-    ["Next Place:"] = "quest:Next Place:", ["Window Size:"] = "all",
-    ["Use TomTom:"] = "all", ["Guide Me:"] = "all", ["Use Teleports:"] = "all", ["Walk Around Danger:"] = "all",
-    ["Trail on Minimap:"] = "all", ["Lead Me to My Body:"] = "all", ["Arrow Size:"] = "all",
-}
-local oldPage = { gear = "gear", quest = "quest", general = "panels" }
-local seen = 0
-for old, new in pairs(oldPage) do
-    for _, row in ipairs(ns.SettingsUI.pages.pages[old].rows or {}) do
-        local label = row.labelText
-        if label then
-            seen = seen + 1
-            local goes = moved[label]
-            local ok = goes == "all" or (goes and onPage[goes]) or onPage[new .. ":" .. label]
-                or (old == "quest" and onPage["gear:" .. label]) or (old == "general" and onPage["panels:" .. label])
-            suite.check("the old " .. old .. " row " .. label .. " has a place", ok == true)
-        end
-    end
-end
-for _, cell in ipairs(ns.SettingsUI.showGrid or {}) do seen = seen + 1 end
-suite.check("the old pages had their rows", seen > 15, seen)
+-- Step 5: the old pages are gone; the old ways in open the one window on
+-- the page that holds their rows now.
+suite.check("the old page builder is gone", ns.SettingsUI.pages == nil and ns.SettingsPages == nil)
+Window:Hide()
+ns.SettingsUI:Show()
+suite.check("Settings opens Equipment's pages", ns.SettingsUI:IsShown() and Window.addon == "equipment")
+ns.SettingsUI:Show("general")
+suite.check("the old Windows page opens Panels", Window.addon == "equipment" and Window.page == "panels", tostring(Window.page))
+ns.SettingsUI:Show("tooltips")
+suite.check("the old Tooltips page opens All Addons' Tooltips", Window.addon == "all" and Window.page == "tooltips")
+ns.SettingsUI:Show("quest")
+suite.check("the old Upgrade Quest page opens its page", Window.addon == "equipment" and Window.page == "quest")
+ns.HandleSlash("settings")
+suite.check("/beq settings closes it", not ns.SettingsUI:IsShown())
+ns.HandleSlash("settings")
+suite.check("and opens it again", ns.SettingsUI:IsShown())
+ns.GearWindow:Open("settings")
+suite.check("the Equipment window's Settings tab key opens it too", ns.SettingsUI:IsShown())
+
 local grid = { "Upgrade Arrows:", "Sell Coin on Bag Gear:", "Take Reward Button:", "Upgrades in Chat:", "Level-Up Card:",
     "Character Sheet:", "Upgrade Banner:", "Upgrade Tracker:", "Map Pins:", "Upgrade Quest:", "Quest Arrow:",
     "Class Training:", "Show My Character:", "Upgrades on Others:", "Put On Upgrades:", "Ask at Dungeon Doors:",

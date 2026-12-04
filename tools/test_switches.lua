@@ -100,29 +100,40 @@ for _, module in ipairs(ns.moduleOrder) do
 end
 ns.HandleSlash("settings")
 
+-- Every page Equipment has on the one Settings window, and the All Addons pages.
+local rows = {}
+for _, addon in ipairs({ "equipment", "all" }) do
+    for _, page in ipairs(ns.OneSettings.hub.entries[addon] and ns.OneSettings.hub.entries[addon].pages
+        or ns.OneSettings.ALL_PAGES) do
+        local _, list = env.SettingsRows(ns, addon, page.key)
+        for _, row in ipairs(list) do rows[#rows + 1] = row end
+    end
+end
+suite.check("the Settings pages have rows", #rows > 10, #rows)
+
 local boxes, switches = 0, 0
-for _, control in pairs(SettingsUI.controls) do
-    if type(control) == "table" and control.GetChecked and rawget(control, "checked") ~= nil then
-        if rawget(control, "isSwitch") then switches = switches + 1 else boxes = boxes + 1 end
+for _, row in ipairs(rows) do
+    for _, control in ipairs(env.Descendants(row.frame)) do
+        if type(control) == "table" and control.GetChecked and rawget(control, "checked") ~= nil then
+            if rawget(control, "isSwitch") then switches = switches + 1 else boxes = boxes + 1 end
+        end
     end
 end
 suite.check("no check box is left in Settings", boxes == 0 and switches > 0, boxes .. " boxes")
-suite.check("Show Descriptions is a switch", rawget(SettingsUI.pages.describe, "isSwitch") == true)
 
 local flipped = 0
-for _, page in pairs(SettingsUI.pages.pages) do
-    for _, row in ipairs(page.rows or {}) do
-        local own = rawget(row, "rowSwitch")
-        if own and not own.disabled and flipped == 0 then
-            local before = own:GetChecked()
-            row:GetScript("OnMouseUp")(row, "LeftButton")
-            suite.check("a click on the row flips its switch", own:GetChecked() == not before)
-            row:GetScript("OnMouseUp")(row, "RightButton")
-            suite.check("a right click leaves it", own:GetChecked() == not before)
-            row:GetScript("OnMouseUp")(row, "LeftButton")
-            suite.check("and a second click puts it back", own:GetChecked() == before)
-            flipped = flipped + 1
-        end
+for _, entry in ipairs(rows) do
+    local row = entry.frame
+    local own = rawget(row, "rowSwitch")
+    if own and not own.disabled and flipped == 0 then
+        local before = own:GetChecked()
+        row:GetScript("OnMouseUp")(row, "LeftButton")
+        suite.check("a click on the row flips its switch", own:GetChecked() == not before)
+        row:GetScript("OnMouseUp")(row, "RightButton")
+        suite.check("a right click leaves it", own:GetChecked() == not before)
+        row:GetScript("OnMouseUp")(row, "LeftButton")
+        suite.check("and a second click puts it back", own:GetChecked() == before)
+        flipped = flipped + 1
     end
 end
 suite.check("rows with a switch were found", flipped == 1)
