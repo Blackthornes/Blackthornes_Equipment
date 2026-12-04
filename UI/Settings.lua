@@ -1085,15 +1085,7 @@ function SettingsUI:BuildGeneral()
     local sizeRow = pages:Row("general", 1, L["Window Size:"], nil)
     controls.windowScale = ns.SettingsPages.WindowSizeControl(sizeRow, CONTROL_X,
         function() return ns.db and ns.db.finderScale end,
-        function(percent)
-            if not ns.db then return end
-            ns.db.finderScale = percent
-            -- Laid into the one window, that window's own size holds.
-            local Gear = ns.GearWindow
-            if Gear and Gear.frame and not Gear.hostArea and Widgets.ApplySize then
-                Widgets.ApplySize(Gear.frame, percent)
-            end
-        end)
+        function(percent) SettingsUI:SetWindowSize(percent) end)
 
     -- How much the windows move: they rise in, glow and glint at Full,
     -- only fade at Subtle and stay still at Off. Full until picked.
@@ -1349,8 +1341,24 @@ function SettingsUI:Refresh()
     self.pages:Refresh()
 end
 
+--- The Equipment window's size, the one its grip saves.
+function SettingsUI:SetWindowSize(percent)
+    if not ns.db then return end
+    ns.db.finderScale = percent
+    -- Laid into the one window, that window's own size holds.
+    local Gear = ns.GearWindow
+    if Gear and Gear.frame and not Gear.hostArea and Widgets.ApplySize then
+        Widgets.ApplySize(Gear.frame, percent)
+    end
+end
+
 --- Open Settings on the All Addons page (the one window's gear).
 function SettingsUI:ShowAllAddons()
+    -- The one Settings window holds the All Addons pages (2026-12-04).
+    if ns.OneSettings then
+        ns.OneSettings:Open("all")
+        return
+    end
     self:Show("all")
 end
 
@@ -1554,7 +1562,7 @@ ns.commands.config = ns.commands.settings
 --------------------------------------------------------------------------------
 
 if ns.SharedChoices then
-    ns.SharedChoices:Join("Equipment", function(choice, value)
+    local function WriteShared(choice, value)
         if not ns.db then return end
         if choice == "textSize" then
             if ns.Theme.TEXT_STEPS and ns.Theme.TEXT_STEPS[value] then ns.db.textSize = value end
@@ -1581,7 +1589,9 @@ if ns.SharedChoices then
             ns.db.muteSoundsAt = ns.SharedChoices.board.mute.at
         end
         if ns.SettingsUI and ns.SettingsUI.Refresh and ns.SettingsUI.frame and ns.SettingsUI.frame:IsShown() then pcall(ns.SettingsUI.Refresh, ns.SettingsUI) end
-    end, function()
+    end
+    SettingsUI.WriteShared = WriteShared
+    ns.SharedChoices:Join("Equipment", WriteShared, function()
         if not ns.db then return nil end
         return ns.db.muteSounds == true, ns.db.muteSoundsAt
     end)
@@ -1602,3 +1612,65 @@ if ns.FoldWindow and ns.FoldWindow.Opener then
 end
 
 if ns.GearWindow then ns.GearWindow:AddPage("settings", SettingsUI) end
+
+--------------------------------------------------------------------------------
+-- The one Settings window (UI/OneSettings.lua, 2026-12-04): Equipment's
+-- rows on the All Addons pages, built with that window's kit. They write
+-- the same saved keys as the old pages.
+--------------------------------------------------------------------------------
+
+local function ShiftRow(kit, label, hover, key, lineKey)
+    local Shift = ns.TooltipShift
+    local function IsOn() return ns.db[key] ~= false end
+    return kit:Pick(label, hover, {
+        { text = Shift.NAMES[0], value = 0 }, { text = Shift.NAMES[1], value = 1 }, { text = Shift.NAMES[2], value = 2 },
+    }, function() return Shift:Mode(IsOn(), lineKey) end,
+    function(mode)
+        Shift:Apply(mode, lineKey, IsOn(), function(on) ns.db[key] = on end)
+        -- The kept lines were worked out with the old setting.
+        if ns.Tooltip and ns.Tooltip.ForgetLines then ns.Tooltip.ForgetLines() end
+    end)
+end
+
+SettingsUI.OneSettingsParts = {
+    tooltips = function(kit)
+        ShiftRow(kit, L["Tooltip Line:"], L["Says if gear beats what you wear."], "tooltipLine", "upgrade")
+        ShiftRow(kit, L["Why It's Better:"], nil, "whyTooltip", "why")
+        ShiftRow(kit, L["Random Roll Names:"], L["Adds a green's roll, like of the Monkey, to its tooltip."], "suffixLine", "suffix")
+        ShiftRow(kit, L["Upgrades for Alts:"], L["Names the other character an item helps most."], "altTooltipLine", "alt")
+        ShiftRow(kit, L["Best Enchant:"], L["Names the best enchant for a piece you wear."], "enchantTooltip", "enchant")
+    end,
+}
+
+if ns.OneSettings and SettingsUI.WriteShared then
+    ns.OneSettings:Join("equipment", {
+        name = "Equipment",
+        order = 3,
+        icon = [[Interface\Icons\INV_Chest_Chain]],
+        db = function() return ns.db end,
+        -- Equipment keeps its window size and arrow size under its own names.
+        get = function(choice)
+            if not ns.db then return nil end
+            if choice == "windowScale" then return ns.db.finderScale or 100 end
+            if choice == "arrowSize" then return ns.db.questArrowSize or 100 end
+            if choice == "effects" then return ns.Motion and ns.Motion.Level and ns.Motion.Level() end
+            return ns.db[choice]
+        end,
+        write = SettingsUI.WriteShared,
+        set = function(choice, value)
+            if not ns.db then return end
+            if choice == "windowScale" then
+                SettingsUI:SetWindowSize(value)
+            elseif choice == "oneWindow" then
+                SettingsUI:SetOneWindow(value == true)
+            elseif choice == "resetWindows" then
+                SettingsUI:ResetAllWindows()
+            end
+        end,
+        restore = function() SettingsUI:RestoreDefaults() end,
+        restoreLabel = L["Equipment Settings:"],
+        restoreHover = L["Puts Equipment's settings back to how they started. Your gear, characters and stat weights stay."],
+        open = function() SettingsUI:Show() end,
+        parts = SettingsUI.OneSettingsParts,
+    })
+end
