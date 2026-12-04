@@ -55,6 +55,8 @@ local BAG_LINK = { "C_Container.GetContainerItemLink", "GetContainerItemLink" }
 local BAG_SLOTS = { "C_Container.GetContainerNumSlots", "GetContainerNumSlots" }
 local SLOT_INFO = { "C_Container.GetContainerItemInfo" }
 local OLD_SLOT_INFO = { "GetContainerItemInfo" }
+local TIP_BY_LINK = { "C_TooltipInfo.GetHyperlink" }
+local TIP_BY_ID = { "C_TooltipInfo.GetItemByID" }
 
 --------------------------------------------------------------------------------
 -- One read for one piece of work
@@ -171,14 +173,48 @@ function Items:Kind(itemID)
     return equipLoc, tonumber(classID), tonumber(subclassID)
 end
 
---- The raw stats table for a link (ITEM_MOD_* keys), or nil.
+-- The stats the game gave for a link, by item ID then link, once the
+-- client had the whole item. The game makes a new table for every answer
+-- and a scan asked about a thousand links, each scan. A link's stats don't
+-- change while it is loaded, so they are kept until the game says the item
+-- loaded again (Items:OnItemInfo) or the character gains a level
+-- (Items.ForgetStats). Read only: never change a table Stats hands back.
+local statsOf = {}
+
+--- The raw stats table for a link (ITEM_MOD_* keys), or nil. Read only.
 function Items:Stats(link)
     link = self.PlainLink(link)
     if not link then return nil end
 
+    local id = tonumber(link:match("item:(%d+)"))
+    local bucket = id and statsOf[id]
+    local kept = bucket and bucket[link]
+    if kept then return kept end
+
     local stats = Call(ITEM_STATS, link)
-    if type(stats) == "table" then return stats end
-    return nil
+    if type(stats) ~= "table" then return nil end
+    -- Kept only once the client has the whole item (Info keeps it then).
+    if id and (infoOf[link] or (self:Info(link) and infoOf[link])) then
+        if not bucket then
+            bucket = {}
+            statsOf[id] = bucket
+        end
+        bucket[link] = stats
+    end
+    return stats
+end
+
+--- Forget the stats kept for one item, or for every item with no ID.
+function Items.ForgetStats(itemID)
+    itemID = tonumber(itemID)
+    if itemID then statsOf[itemID] = nil else statsOf = {} end
+end
+
+--- How many items have stats kept (for the tests).
+function Items.StatsKept()
+    local count = 0
+    for _ in pairs(statsOf) do count = count + 1 end
+    return count
 end
 
 --- Has the client loaded this link's stats? The game makes a new table for
@@ -211,6 +247,58 @@ Items.SCHOOLS = SCHOOLS
 
 local schoolCache = {}
 local NO_SCHOOLS = {}
+
+--------------------------------------------------------------------------------
+-- Tooltip facts kept between sessions
+--
+-- The first scan of a session read about 1,400 tooltips (a "Classes:" line
+-- and school damage for each piece of gear), and players felt it as a
+-- stutter at their first level-up or first hover. What a tooltip says of an
+-- item only changes with the game, so both facts are kept in the account
+-- save as `itemFacts` (never rename it): `classes[itemID]` is false or the
+-- names joined by commas, `schools[itemID]` is false or the table, for a
+-- plain "item:ID" link only (a roll has its own line). All of it is dropped
+-- when the game's build or language changes, or after FACTS_DAYS, since a
+-- hotfix can change an item without a new build. Only a tooltip whose every
+-- line could be read is kept: in an instance lines can be secret.
+--------------------------------------------------------------------------------
+
+Items.FACTS_DAYS = 7
+local factsNow
+
+--- The game's build and language as one string, or nil when it won't say.
+local function FactsStamp()
+    local build = rawget(_G, "GetBuildInfo")
+    local locale = rawget(_G, "GetLocale")
+    if type(build) ~= "function" or type(locale) ~= "function" then return nil end
+    local ok, version, number = pcall(build)
+    local okLocale, language = pcall(locale)
+    if not (ok and okLocale and type(version) == "string" and type(language) == "string") then return nil end
+    return ("%s.%s.%s"):format(version, tostring(number), language)
+end
+
+--- The facts kept in the save, started afresh when they are another
+--- build's or too old. Nil when there is no save or the game won't name
+--- its build (nothing is kept between sessions then).
+function Items.Facts()
+    local db = ns.db
+    if type(db) ~= "table" then return nil end
+    if factsNow and db.itemFacts == factsNow then return factsNow end
+    local stamp = FactsStamp()
+    if not stamp then return nil end
+    local clock = rawget(_G, "time")
+    local okNow, now = pcall(clock or os.time)
+    if not okNow or type(now) ~= "number" then return nil end
+    local facts = db.itemFacts
+    if type(facts) ~= "table" or facts.stamp ~= stamp or type(facts.at) ~= "number"
+        or now < facts.at or now - facts.at > Items.FACTS_DAYS * 86400
+        or type(facts.classes) ~= "table" or type(facts.schools) ~= "table" then
+        facts = { stamp = stamp, at = now, classes = {}, schools = {} }
+        db.itemFacts = facts
+    end
+    factsNow = facts
+    return facts
+end
 
 --- The school a line names and by how much, or nil for any other line.
 function Items.SchoolLine(text)
@@ -257,19 +345,30 @@ function Items:SchoolDamage(link)
     local known = schoolCache[link]
     if known then return known end
 
+    -- A plain item's answer from an earlier session.
+    local plainID = tonumber(link:match("^item:(%d+)$"))
+    local facts = plainID and Items.Facts()
+    local saved = facts and facts.schools[plainID]
+    if saved ~= nil then
+        saved = type(saved) == "table" and saved or NO_SCHOOLS
+        schoolCache[link] = saved
+        return saved
+    end
+
     -- By link first, so a random roll's own line is read; by item ID when
     -- the client has only that (Tradeskills reads sell prices that way).
-    local data = Call({ "C_TooltipInfo.GetHyperlink" }, link)
+    local data = Call(TIP_BY_LINK, link)
     if type(data) ~= "table" then
         local itemID = tonumber(link:match("item:(%d+)"))
-        if itemID then data = Call({ "C_TooltipInfo.GetItemByID" }, itemID) end
+        if itemID then data = Call(TIP_BY_ID, itemID) end
     end
     if type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
 
-    local found, lines = {}, 0
+    local found, lines, unread = {}, 0, 0
     for _, line in ipairs(data.lines) do
         lines = lines + 1
         local text = LineText(line)
+        if text == nil then unread = unread + 1 end
         local stat, amount = Items.SchoolLine(text)
         if not stat then stat, amount = Items.HealthLine(text) end
         if stat then found[stat] = (found[stat] or 0) + amount end
@@ -279,7 +378,10 @@ function Items:SchoolDamage(link)
     if next(found) == nil then found = NO_SCHOOLS end
     -- A tooltip for an item the client has not loaded yet is one line
     -- ("Retrieving item information"); that is not "none", so not kept.
-    if lines > 1 then schoolCache[link] = found end
+    if lines > 1 then
+        schoolCache[link] = found
+        if facts and unread == 0 then facts.schools[plainID] = found ~= NO_SCHOOLS and found or false end
+    end
     return found
 end
 
@@ -297,15 +399,29 @@ function Items:ClassesOnTooltip(itemID)
     local known = classLines[itemID]
     if known ~= nil then return known end
 
+    -- The answer from an earlier session.
+    local facts = Items.Facts()
+    local saved = facts and facts.classes[itemID]
+    if saved == false then
+        classLines[itemID] = false
+        return false
+    elseif type(saved) == "string" then
+        local set = {}
+        for name in saved:gmatch("[^,]+") do set[name] = true end
+        classLines[itemID] = set
+        return set
+    end
+
     local format = type(_G.ITEM_CLASSES_ALLOWED) == "string" and _G.ITEM_CLASSES_ALLOWED or "Classes: %s"
     local pattern = "^" .. format:gsub("([%%%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
-    local data = Call({ "C_TooltipInfo.GetItemByID" }, itemID)
+    local data = Call(TIP_BY_ID, itemID)
     if type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
 
-    local found, lines = false, 0
+    local found, lines, unread = false, 0, 0
     for _, line in ipairs(data.lines) do
         lines = lines + 1
         local list = LineText(line)
+        if list == nil then unread = unread + 1 end
         list = list and list:match(pattern)
         if list then
             found = {}
@@ -317,7 +433,15 @@ function Items:ClassesOnTooltip(itemID)
             end
         end
     end
-    if lines > 1 then classLines[itemID] = found end
+    if lines > 1 then
+        classLines[itemID] = found
+        if facts and unread == 0 then
+            local names = {}
+            for name in pairs(found or {}) do names[#names + 1] = name end
+            table.sort(names)
+            facts.classes[itemID] = found and table.concat(names, ",") or false
+        end
+    end
     return found
 end
 
@@ -341,10 +465,10 @@ end
 function Items:SellPrice(link)
     link = self.PlainLink(link)
     if not link then return nil end
-    local data = Call({ "C_TooltipInfo.GetHyperlink" }, link)
+    local data = Call(TIP_BY_LINK, link)
     if type(data) ~= "table" then
         local itemID = tonumber(link:match("item:(%d+)"))
-        if itemID then data = Call({ "C_TooltipInfo.GetItemByID" }, itemID) end
+        if itemID then data = Call(TIP_BY_ID, itemID) end
     end
     local sellType = SellPriceLineType()
     local ok, price = pcall(function()
@@ -820,6 +944,9 @@ local function Redraw()
 end
 
 function Items:OnItemInfo(_, itemID)
+    -- The game loaded this item again: read its stats afresh next time.
+    local okID, id = pcall(tonumber, itemID)
+    if okID and id then statsOf[id] = nil end
     if not self:Waiting(itemID) or redrawSoon then return end
     redrawSoon = true
     local timer = rawget(_G, "C_Timer")
@@ -832,4 +959,5 @@ end
 
 function Items:OnEnable()
     ns.RegisterEvent(self, "GET_ITEM_INFO_RECEIVED", self.OnItemInfo)
+    ns.RegisterEvent(self, "PLAYER_LEVEL_UP", function() Items.ForgetStats() end)
 end

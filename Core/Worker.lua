@@ -25,6 +25,17 @@ Worker.SLICE_ITEMS = 40
 -- finish. At 60 frames a second and below it stays SLICE_MS.
 Worker.SLICE_PART = 0.25
 Worker.SLICE_MIN = 1.5
+-- A job nobody is waiting on (a scan a level-up, a hover or the login
+-- started, with no Equipment page open for it) takes a much smaller share:
+-- players felt a full share as a stutter that lasted the whole scan. It
+-- finishes a little later and nothing on screen waits for it. A job that
+-- is not gentle, or one hurried (Worker.Hurry) because a page now waits on
+-- it, brings every job back to the full share.
+-- A share that took longer than this is counted apart by the speed check.
+Worker.LONG_MS = 8
+Worker.GENTLE_MS = 1.5
+Worker.GENTLE_PART = 0.08
+Worker.GENTLE_MIN = 0.5
 
 -- The jobs under way, the one whose turn it is first.
 local jobs = {}
@@ -56,15 +67,33 @@ local sliceMs
 --- of a frame at the frame rate the game reports, between SLICE_MIN and
 --- SLICE_MS. SLICE_MS when the game won't say.
 function Worker.Share()
-    local most = Worker.SLICE_MS
+    local gentle = Worker.AllGentle()
+    local most = gentle and math.min(Worker.GENTLE_MS, Worker.SLICE_MS) or Worker.SLICE_MS
+    local part = gentle and Worker.GENTLE_PART or Worker.SLICE_PART
+    local least = gentle and Worker.GENTLE_MIN or Worker.SLICE_MIN
     local fn = _G.GetFramerate
     if type(fn) ~= "function" then return most end
     local ok, rate = pcall(fn)
     rate = ok and tonumber(rate)
     if not rate or rate <= 0 then return most end
-    local share = 1000 / rate * Worker.SLICE_PART
+    local share = 1000 / rate * part
     if share >= most then return most end
-    return math.max(math.min(Worker.SLICE_MIN, most), share)
+    return math.max(math.min(least, most), share)
+end
+
+--- Is every job under way one nobody waits on? False with no jobs.
+function Worker.AllGentle()
+    if #jobs == 0 then return false end
+    for _, job in ipairs(jobs) do
+        if not job.gentle then return false end
+    end
+    return true
+end
+
+--- A page now waits on this job (what Worker:Run gave back): it takes
+--- the full share from the next frame on.
+function Worker.Hurry(job)
+    if type(job) == "table" then job.gentle = nil end
 end
 
 local function SliceSpent(clock)
@@ -143,7 +172,12 @@ Pump = function()
     end
     if items and items.Close then items.Close() end
     local ended = clock()
-    if ns.Perf and started and ended then ns.Perf:Add("Finder:background slice", ended - started) end
+    if ns.Perf and started and ended then
+        ns.Perf:Add("Finder:background slice", ended - started)
+        -- A share that ran well past its time: one step that could not be
+        -- cut short (the speed check counts them).
+        if ended - started > Worker.LONG_MS then ns.Perf:Add("Finder:long slice", ended - started) end
+    end
     pumping = false
     PumpSoon()
 end
@@ -151,9 +185,11 @@ end
 --- Run `build(pause)` a share per frame and hand what it returns to
 --- `finish(found, why)`. `build` calls `pause()` between its steps; that
 --- rests until the next frame once this frame's share is used. With `calm`
---- the job also rests while the character fights. Without timers or
---- coroutines it runs at once.
-function Worker:Run(build, finish, calm)
+--- the job also rests while the character fights. With `gentle` nobody on
+--- screen waits for it, and it takes the small share (Worker.GENTLE_MS).
+--- Without timers or coroutines it runs at once.
+--- @return the job, for Worker.Hurry; nil when it ran at once
+function Worker:Run(build, finish, calm, gentle)
     local after = _G.C_Timer and _G.C_Timer.After
     local canYield = type(after) == "function" and type(coroutine) == "table"
     if not canYield then
@@ -166,14 +202,16 @@ function Worker:Run(build, finish, calm)
         sliceCount = (sliceCount or 0) + 1
         if SliceSpent(clock) then coroutine.yield() end
     end
-    jobs[#jobs + 1] = {
+    local job = {
         worker = coroutine.create(function() return build(Pause) end), finish = finish,
-        calm = calm and true or nil,
+        calm = calm and true or nil, gentle = gentle and true or nil,
     }
+    jobs[#jobs + 1] = job
     -- Its first share waits for the next frame: whatever asked for the job
     -- (a bag or gear event, the upgrade quest's own look) has its own work
     -- to do in this one.
     PumpSoon()
+    return job
 end
 
 --- How many jobs are under way or waiting to be handed over.

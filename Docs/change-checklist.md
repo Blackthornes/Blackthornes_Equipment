@@ -214,3 +214,15 @@ Check: A link kept in the save, or matched against one read at another
 Why: The game writes the character's level into every item link, so the
   list of pieces worn before missed every piece after a level-up, and the
   Main Spec's set showed as upgrades over the Off Spec's set (2026-12-04).
+
+## A scan or big job started
+Lines: Worker:Run|ScanInBackground|ScanSliced|ScanOff|GetItemStats|C_TooltipInfo
+Check: Work started by an event, a hover or a timer, with no Equipment
+  page open and waiting for it, runs on the worker as a gentle job
+  (`Worker:Run(..., true)`, `Finder:ScanInBackground(done, true)`). Nothing
+  reads a tooltip or an item's stats from the game for every item on every
+  scan: ask `Items:Stats`, `Items:SchoolDamage` and
+  `Items:ClassesOnTooltip`, which keep their answers.
+Why: A level-up or a hover started a scan that took a quarter of every
+  frame for seconds, and each session's first scan read about 1,400
+  tooltips (2026-12-04).

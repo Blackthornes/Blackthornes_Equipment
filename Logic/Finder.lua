@@ -1847,8 +1847,9 @@ function Finder:Latest()
     local fresh = self.latest and not self.stale and self.latestKey == self:JudgeKey()
     if not fresh and (not self.latest or (self.Now() - (self.latestAt or 0)) >= 2) then
         -- Made a slice per frame, the last one kept on show meanwhile. The
-        -- very first is too: done in one go, a hover froze the game.
-        self:ScanInBackground()
+        -- very first is too: done in one go, a hover froze the game. A
+        -- hover waits on nothing, so the scan is a gentle one.
+        self:ScanInBackground(nil, true)
     end
     return self.latest
 end
@@ -2064,8 +2065,8 @@ end
 --- item, and the small panel says "Your next upgrade comes after the
 --- fight." meanwhile. A window's own scan still runs, since the player
 --- opened that window and waits on it.
-local function Sliced(build, finish, calm)
-    ns.Worker:Run(build, finish, calm)
+local function Sliced(build, finish, calm, gentle)
+    return ns.Worker:Run(build, finish, calm, gentle)
 end
 
 --- How many scans are under way (for the tests).
@@ -2076,9 +2077,14 @@ end
 --- Make a full scan for now, a slice per frame, then call each of the
 --- waiting `done` functions with it (or with nil and why). A scan already
 --- under way takes the new caller too. Without timers it runs at once.
-function Finder:ScanInBackground(done)
+--- With `gentle` nothing on screen waits for the scan (a level-up, a
+--- hover, the upgrade quest's own look), so it takes the worker's small
+--- share of each frame. A caller without it (an open page) hurries a
+--- gentle scan already under way.
+function Finder:ScanInBackground(done, gentle)
     if self.background then
         if done then self.background.waiting[#self.background.waiting + 1] = done end
+        if not gentle then ns.Worker.Hurry(self.background.work) end
         return
     end
     local job = { waiting = { done } }
@@ -2086,13 +2092,13 @@ function Finder:ScanInBackground(done)
     -- Whatever changes from here on makes this scan stale.
     self.stale = false
 
-    Sliced(function(pause) return Finder:Build(nil, nil, pause) end, function(found, why)
+    job.work = Sliced(function(pause) return Finder:Build(nil, nil, pause) end, function(found, why)
         Finder.background = nil
         for _, fn in ipairs(job.waiting) do
             local ok, err = pcall(fn, found, why)
             if not ok then ns.Debug("finder:", tostring(err)) end
         end
-    end, true)
+    end, true, gentle)
 end
 
 --- The finder window's own scan (its filter and how far ahead it looks), a

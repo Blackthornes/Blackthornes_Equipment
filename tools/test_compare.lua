@@ -138,6 +138,9 @@ suite.check("judged as the picked spec", result.specName == "Survival", result.s
 
 -- A client that raises costs the verdict, not an error.
 _G.C_Item.GetItemStats = function() error("secret value") end
+-- Stats read before are kept for the session (Items:Stats); a client that
+-- raises is one that never gave them.
+ns.Items.ForgetStats()
 suite.check("stats that raise give nothing", ns.Compare:Judge("item:2") == nil)
 suite.check("and no arrow", not ns.Compare:IsUpgradeNow("item:2"))
 

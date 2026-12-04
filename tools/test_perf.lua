@@ -50,14 +50,21 @@ suite.check("the same item and weights are scored once", again == one and statsA
 
 local heavier = { agility = 2 }
 local other = Compare:ScoreOf("item:1", heavier)
-suite.check("new weights score it again", other == one * 2 and statsAsked == 1, tostring(other))
+-- The stats themselves are kept for the session (Items:Stats), so the
+-- game is not asked for them a second time.
+suite.check("new weights score it again", other == one * 2 and statsAsked == 0, tostring(other))
 
-_G.C_TooltipInfo = { GetHyperlink = function() return { lines = { { leftText = "Retrieving item information" } } } end }
+-- Told by the tooltip read again: the stats are kept, the score is not.
+local tipsRead = 0
+_G.C_TooltipInfo = { GetHyperlink = function()
+    tipsRead = tipsRead + 1
+    return { lines = { { leftText = "Retrieving item information" } } }
+end }
 local fresh = { agility = 1 }
 Compare:ScoreOf("item:2", fresh)
-statsAsked = 0
+tipsRead = 0
 Compare:ScoreOf("item:2", fresh)
-suite.check("an item whose tooltip has not loaded is not kept", statsAsked == 1, statsAsked)
+suite.check("an item whose tooltip has not loaded is not kept", tipsRead == 1, tipsRead)
 _G.C_TooltipInfo = nil
 _G.C_Item.GetItemStats = realStats
 
