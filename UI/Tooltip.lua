@@ -217,7 +217,7 @@ function Tooltip:WorkOutLines(link, carried, bag, slot)
     if okPair and paired then result = paired end
     local text, color = Compare:Describe(result)
     -- With an Off Spec (Logic/OffSpec.lua): a line for each spec when either
-    -- gains, "Main Spec: +97%" and "Off Spec: +42%".
+    -- gains, "Restoration: +97%" and "Feral: +42%".
     local specLines, off = Tooltip.SpecLines(link, carried, result)
     local partnerLine = Tooltip.PartnerLine(result)
     if specLines then
@@ -412,13 +412,23 @@ end
 -- The shared tooltip block (UI/TooltipBlock.lua, 2026-11-21)
 --------------------------------------------------------------------------------
 
---- The verdict as a name and an answer: "For Fury:" and "Upgrade, +12%".
+--- A spec's name as a tooltip label: "Restoration:". Every spec line
+--- names its spec, one line or two, so the labels match (Discord, 12-04).
+function Tooltip.SpecLabel(name)
+    return L.Format("%s:", name)
+end
+
+--- The verdict as a name and an answer: "Fury:" and "Upgrade, +12%".
 --- Nil for a verdict with nothing to say, as Compare:Describe.
 function Tooltip.VerdictPair(result)
     if type(result) ~= "table" then return nil end
     local verdict = result.verdict
-    local who = result.specName or result.className or L["You"]
-    local label = L.Format("For %s:", who)
+    local label
+    if result.specName then
+        label = Tooltip.SpecLabel(result.specName)
+    else
+        label = L.Format("For %s:", result.className or L["You"])
+    end
     local percent = result.percent and ("%+d%%"):format(math.floor(result.percent + 0.5)) or nil
     if verdict == "cantuse" and result.ignoredSkill then
         return label, L.Format("Ignored until you train %s", result.ignoredSkill)
@@ -443,7 +453,7 @@ function Tooltip.Paired(link, result)
     return Backup and Backup:WithPartner(link, result) or nil
 end
 
---- "Main Spec: +5% with Sample Ritual Dagger", for a verdict weighed with
+--- "Restoration: +5% with Sample Ritual Dagger", for a verdict weighed with
 --- a partner; nil for any other.
 function Tooltip.PartnerLine(result)
     local partner = type(result) == "table" and result.partner
@@ -458,7 +468,7 @@ function Tooltip.PartnerLine(result)
         how, tone = L["About the same"], "muted"
     end
     local answer = L.Format("%s with %s", how, ns.Items.ShowLink(partner.link) or "")
-    local label = L["Main Spec:"]
+    local label = Tooltip.SpecLabel(Tooltip.MainSpecName(result))
     return { label .. " " .. answer, tone, key = "upgrade", label = label, answer = answer }
 end
 
@@ -500,6 +510,27 @@ function Tooltip.SpecAnswer(result, tone)
     return Compare:HowMuch(result), tone
 end
 
+--- The Main Spec's name for a verdict ("Restoration"), or "Main Spec"
+--- when no name is known.
+function Tooltip.MainSpecName(result)
+    local name = type(result) == "table" and result.specName or nil
+    if not name then
+        local Weights = ns.Weights
+        if Weights then
+            local ok, spec = pcall(Weights.MainSpec, Weights)
+            name = ok and spec and Weights:SpecName(Weights:PlayerClass(), spec) or nil
+        end
+    end
+    return name or L["Main Spec"]
+end
+
+--- The Off Spec's name for a verdict ("Feral"), or "Off Spec".
+function Tooltip.OffSpecName(result)
+    local name = type(result) == "table" and result.specName or nil
+    if not name and ns.OffSpec then name = ns.OffSpec:Name() end
+    return name or L["Off Spec"]
+end
+
 --- The two spec lines, when an Off Spec is picked and the item is better
 --- or worse for either; else nil (the one line as before). Both show
 --- whichever gear is on, so a piece is weighed for each spec at once (a
@@ -520,7 +551,11 @@ function Tooltip.SpecLines(link, carried, main)
     local function Gains(result) return type(result) == "table" and result.verdict == "upgrade" end
     if (Own(main) or Own(off)) and not (Gains(main) or Gains(off)) then return nil end
     local out = {}
-    for _, entry in ipairs({ { L["Main Spec:"], main, "upgrade" }, { L["Off Spec:"], off, "offspec" } }) do
+    -- Each line names its spec, "Restoration: +97%" and "Feral: +42%",
+    -- Main first (Discord, 12-04).
+    local mainLabel = Tooltip.SpecLabel(Tooltip.MainSpecName(main))
+    local offLabel = Tooltip.SpecLabel(Tooltip.OffSpecName(off))
+    for _, entry in ipairs({ { mainLabel, main, "upgrade" }, { offLabel, off, "offspec" } }) do
         local answer, tone = Tooltip.SpecAnswer(entry[2], entry[3])
         out[#out + 1] = { entry[1] .. " " .. answer, tone, key = "upgrade", label = entry[1], answer = answer }
     end

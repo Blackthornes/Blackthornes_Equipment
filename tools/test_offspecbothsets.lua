@@ -102,10 +102,10 @@ local feralChestLine = Spoken("item:20")
 local feralPoleLine = Spoken("item:21")
 
 -- 2.
-suite.check("its tooltip has both lines", feralChestLine:find("^Main Spec: Worse") ~= nil
-    and feralChestLine:find("Off Spec: ", 1, true) ~= nil, feralChestLine)
+suite.check("its tooltip has both lines", feralChestLine:find("^Restoration: Worse") ~= nil
+    and feralChestLine:find("Feral Combat: ", 1, true) ~= nil, feralChestLine)
 suite.check("the polearm on offer shows both lines, the Feral gain too",
-    feralPoleLine:find("^Main Spec: ") ~= nil and feralPoleLine:find("Off Spec: %+%d+%%$") ~= nil, feralPoleLine)
+    feralPoleLine:find("^Restoration: ") ~= nil and feralPoleLine:find("Feral Combat: %+%d+%%$") ~= nil, feralPoleLine)
 
 -- 3.
 env.bags[0][5] = "item:22"

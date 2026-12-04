@@ -67,7 +67,7 @@ tip._scripts.OnTooltipCleared(tip)
 tip._lines = {}
 postCall(tip, { id = 2, hyperlink = "item:2" })
 suite.check("with Shift down the verdict comes back",
-    tip._lines[2] == "For Beast Mastery: Upgrade, +50%", tip._lines[2])
+    tip._lines[2] == "Beast Mastery: Upgrade, +50%", tip._lines[2])
 suite.check("and no hint", #tip._lines == 2, #tip._lines)
 shiftDown = false
 

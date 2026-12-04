@@ -98,7 +98,7 @@ suite.check("by both scores against the two-hander's", paired
 Tooltip.ForgetLines()
 local lines = Tooltip:WorkOutLines("item:5", false)
 local first = lines[1]
-suite.check("the tooltip says Main Spec: +N% with the sword", first and first.label == "Main Spec:"
+suite.check("the tooltip says Retribution: +N% with the sword", first and first.label == "Retribution:"
     and first.answer:find("^%+%d+%% with ") ~= nil and first.answer:find("item:3", 1, true) ~= nil,
     first and first.answer)
 local says = false

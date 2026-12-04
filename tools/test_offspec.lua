@@ -218,9 +218,13 @@ Find:SetShow("both")
 -- 10. The tooltip: a line for each spec.
 local tipLines = ns.Tooltip.SpecLines("item:11", false, Compare:Judge("item:11"))
 suite.check("the tooltip says how the Main Spec weighs it and the Off Spec's gain",
-    tipLines and tipLines[1].label == "Main Spec:" and tipLines[1].answer:find("%+") == nil
-    and tipLines[2].label == "Off Spec:" and tipLines[2].answer:find("^%+%d+%%$") ~= nil,
+    tipLines and tipLines[1].label == "Retribution:" and tipLines[1].answer:find("%+") == nil
+    and tipLines[2].label == "Protection:" and tipLines[2].answer:find("^%+%d+%%$") ~= nil,
     tipLines and tipLines[2].answer)
+suite.check("each line names its spec, Main first, like the one line does",
+    tipLines and tipLines[1][1]:find("^Retribution: ") ~= nil and tipLines[2][1]:find("^Protection: ") ~= nil
+    and select(1, ns.Tooltip.VerdictPair(Compare:Judge("item:11"))) == "Retribution:",
+    tipLines and tipLines[1][1])
 suite.check("no spec lines when neither gains", ns.Tooltip.SpecLines("item:10", false, Compare:Judge("item:10")) == nil)
 
 -- 11. The tank set in the bags gets no arrow (it is the set) and no sell
