@@ -120,7 +120,7 @@ suite.check("the row says Auction House and its price", where:find("Auction Hous
     and where:find("4", 1, true) ~= nil, where)
 suite.check("prices say how old they are", Find.auctionAge:GetText() == "Prices are from your last scan, 2 hours ago.",
     Find.auctionAge:GetText())
-suite.check("the footer counts them", Find.footer:GetText():find("2 are on the auction house.", 1, true) ~= nil,
+suite.check("the footer counts them", Find.footer:GetText():find("2 on the auction house.", 1, true) ~= nil,
     Find.footer:GetText())
 suite.check("a bar under each gain, the biggest full", Row(3001).barFill:IsShown()
     and Row(3001).barFill:GetWidth() > Row(3002).barFill:GetWidth(), Row(3001).barFill:GetWidth())
@@ -130,7 +130,8 @@ Find.picked = Row(3001).line.key
 Find:PaintSheet()
 local notes = Find.sheetNotes:GetText()
 suite.check("the sheet gives the lowest price", notes:find("Lowest price:", 1, true) ~= nil, notes)
-suite.check("how many and when", notes:find("2 for sale at your last scan, 2 hours ago.", 1, true) ~= nil, notes)
+suite.check("how many and when, on the price's hover", Find.sheetScanTip == "2 for sale at your last scan, 2 hours ago."
+    and not notes:find("for sale at your last scan", 1, true), Find.sheetScanTip)
 suite.check("and the gold you have", notes:find("You have ", 1, true) ~= nil, notes)
 suite.check("Search the Auction House leads", Button("Search the Auction House") ~= nil
     and Button("Make It My Quest") == nil and Button("Track") ~= nil)
@@ -190,7 +191,7 @@ suite.check("the page says the new scan's age", Find.auctionAge:GetText() == "Pr
 Find.picked = Row(3001).line.key
 Find:PaintSheet()
 notes = Find.sheetNotes:GetText()
-suite.check("and so does the sheet", notes:find("2 for sale at your last scan, 5 minutes ago.", 1, true) ~= nil, notes)
+suite.check("and so does the sheet", Find.sheetScanTip == "2 for sale at your last scan, 5 minutes ago.", Find.sheetScanTip)
 onSale[3001] = { price = 39000, count = 2, seen = clock - 300 }
 watchers[1]({ items = 1 })
 Steps()

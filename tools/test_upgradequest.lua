@@ -93,7 +93,7 @@ local quest = Quest:Current()
 suite.check("picks the best upgrade worth the trip", quest and quest.itemID == 1002, quest and quest.itemID)
 suite.check("kept per character", ns.charDB.upgradeQuest == quest)
 suite.check("with how much better", quest.howMuch == "+200%", quest.howMuch)
-suite.check("a banner says so", toasts[#toasts] and toasts[#toasts].title == "New upgrade quest")
+suite.check("a banner says so", toasts[#toasts] and toasts[#toasts].title == "New Upgrade Quest")
 suite.check("the panel shows", Panel.frame and Panel.frame:IsShown())
 
 local steps, current = Quest:Steps()
@@ -135,7 +135,7 @@ suite.check("with Upgrade Done!", (function()
 end)(), ns.UpgradeDone and ns.UpgradeDone.count and ns.UpgradeDone.count:GetText())
 suite.check("and no second banner", (function()
     for _, banner in ipairs(toasts) do
-        if banner.title == "Upgrade quest complete" then return false end
+        if banner.title == "Upgrade Quest Complete" then return false end
     end
     return true
 end)())
@@ -202,7 +202,7 @@ suite.check("an upgrade no longer wanted is dropped", Quest:Current() == nil)
 suite.check("and chat says why", env.ChatText():find("already wearing something as good", 1, true) ~= nil)
 suite.check("with a banner", (function()
     for _, banner in ipairs(toasts) do
-        if banner.title == "You already beat this one" then return true end
+        if banner.title == "You Already Beat This One" then return true end
     end
 end)())
 suite.check("without counting as done", Quest:DoneCount() == 1)
@@ -239,7 +239,7 @@ end
 local function Beaten()
     local count = 0
     for _, banner in ipairs(toasts) do
-        if banner.title == "You already beat this one" then count = count + 1 end
+        if banner.title == "You Already Beat This One" then count = count + 1 end
     end
     return count
 end
@@ -515,7 +515,7 @@ local offer = Quest:Offer()
 suite.check("a far better one is offered", offer and offer.pick.itemID == 3001, offer and offer.pick.itemID)
 suite.check("but not swapped in", Quest:Current().itemID == 1001)
 suite.check("with the level it opened at", offer and offer.level == 23, offer and offer.level)
-suite.check("and a banner", #toasts > shown and toasts[#toasts].title == "New upgrade on offer")
+suite.check("and a banner", #toasts > shown and toasts[#toasts].title == "New Upgrade on Offer")
 Quest:Update()
 suite.check("offered once, not again on every update", #toasts == shown + 1, #toasts - shown)
 

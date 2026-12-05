@@ -55,12 +55,12 @@ local function Level()
     return motion and motion.Level and motion.Level() or "full"
 end
 
---- The second line: "Ranger's Chain Vest · +8% in Chest".
+--- The second line: "Ranger's Chain Vest, +8% in Chest".
 function Done.Line(quest)
     local name = (ns.Items and ns.Items.ShowLink and ns.Items.ShowLink(quest.link)) or quest.name or "?"
     local slot = quest.slot and ns.Enchants and ns.Enchants.SlotName and ns.Enchants.SlotName(quest.slot)
     if quest.howMuch and slot then
-        return L.Format("%s · %s in %s", name, quest.howMuch, slot)
+        return L.Format("%s, %s in %s", name, quest.howMuch, slot)
     end
     return name
 end

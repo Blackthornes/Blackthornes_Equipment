@@ -43,7 +43,6 @@ local BIG_ICON = 34
 local HEAD = 22
 local MOST_STEPS = 14
 local MOST_ROWS = 16
-local MOST_CHIPS = 5
 local MOST_ALSO = 2
 local WHEEL = 3
 
@@ -173,9 +172,25 @@ function Tab.Chips(quest)
     local logic = Logic()
     for _, chip in ipairs(logic and logic:Chips(quest) or {}) do chips[#chips + 1] = chip end
     local tab = quest.source and logic and logic.TabOf(quest.source)
-    if tab == "dungeon" then chips[#chips + 1] = { text = L["Needs a group"], met = false, plain = true } end
-    if tab == "raid" then chips[#chips + 1] = { text = L["Needs a raid group"], met = false, plain = true } end
+    if tab == "dungeon" then
+        chips[#chips + 1] = { text = L["Needs a group"], short = L["a group"], met = false, plain = true }
+    end
+    if tab == "raid" then
+        chips[#chips + 1] = { text = L["Needs a raid group"], short = L["a raid group"], met = false, plain = true }
+    end
     return chips
+end
+
+--- What a quest asks of you on one line: "Needs: Level 18, part of a 3
+--- quest chain", what you still lack in amber. Nil when it asks nothing.
+function Tab.NeedsText(chips)
+    if #chips == 0 then return nil end
+    local parts = {}
+    for _, chip in ipairs(chips) do
+        local tone = chip.met and "good" or chip.plain and "text" or "warn"
+        parts[#parts + 1] = Colored(tone, chip.short or chip.text)
+    end
+    return L["Needs:"] .. " " .. table.concat(parts, ", ")
 end
 
 --------------------------------------------------------------------------------
@@ -230,6 +245,13 @@ end
 
 local function Heading(parent, text, justify)
     local label = Theme.CreateLabel(parent, "tiny", "accent", justify)
+    label:SetText(text)
+    return label
+end
+
+--- A section name, in Title Case one size up from a column heading.
+local function Section(parent, text)
+    local label = Theme.CreateLabel(parent, "small", "accent")
     label:SetText(text)
     return label
 end
@@ -314,7 +336,7 @@ function Tab:BuildBars(page)
         Tab:Sync()
     end, logic:ZoneOnly())
     zone:SetPoint("TOPLEFT", PAD, y)
-    Tip(zone, L["This Zone Only"], L["Only upgrades from the zone you're in, plus dungeon drops and gear you can make. The list changes as you travel."])
+    Tip(zone, L["This Zone Only"], L["Only upgrades from the zone you're in, plus dungeon drops and gear you can make."])
     self.zoneBox = zone
 
     local swap = Widgets.CreateCheckbox(page, L["Change on a New Zone"], function(checked)
@@ -495,17 +517,12 @@ function Tab:BuildQuestView(body)
     sources:SetPoint("BOTTOMLEFT", 0, 0)
     sources:SetWidth(leftWidth)
     self.sources = sources
-    local head = Heading(sources, L["YOUR BEST FROM EACH SOURCE"])
+    local head = Section(sources, L["Your Best From Each Source"])
     head:SetPoint("TOPLEFT", 10, -7)
     local gainHead = Heading(sources, L["GAIN"], "RIGHT")
     gainHead:SetPoint("TOPRIGHT", -10, -7)
     self.sourceRows = {}
     for index, tab in ipairs(logic.TABS) do self.sourceRows[index] = self:BuildSourceRow(index, tab) end
-    local note = Theme.CreateLabel(sources, "small", "muted")
-    note:SetWidth(leftWidth - 20)
-    note:SetWordWrap(true)
-    note:SetText(L["Each source keeps its own pick. Click one to work on it."])
-    self.sourceNote = note
 
     -- On the right: the pick, why, what it asks, its steps, Also Good.
     local detail = Panel(view)
@@ -562,16 +579,15 @@ function Tab:BuildQuestView(body)
     why:SetWordWrap(true)
     self.why = why
 
-    self.chips = {}
-    for index = 1, MOST_CHIPS do
-        local chip = Widgets.CreateChip(detail, "", nil, { height = 18 })
-        chip:EnableMouse(false)
-        chip:Hide()
-        self.chips[index] = chip
-    end
+    -- What it asks of you, on one line.
+    local needs = Theme.CreateLabel(detail, "small", "muted")
+    needs:SetWidth(rightWidth - 24)
+    needs:SetWordWrap(true)
+    needs:Hide()
+    self.needs = needs
 
-    self.stepsHead = Heading(detail, L["STEPS"])
-    self.alsoHead = Heading(detail, L["ALSO GOOD"])
+    self.stepsHead = Section(detail, L["Steps"])
+    self.alsoHead = Section(detail, L["Also Good"])
     self.stepRows = {}
     for index = 1, MOST_STEPS do self.stepRows[index] = self:BuildStepRow(index) end
     self.alsoRows = {}
@@ -779,8 +795,6 @@ function Tab:PaintSources()
             row:Hide()
         end
     end
-    self.sourceNote:ClearAllPoints()
-    self.sourceNote:SetPoint("TOPLEFT", 10, -(y + 10))
 end
 
 local function HideDetail(self)
@@ -794,7 +808,7 @@ local function HideDetail(self)
     self.queueButton:Hide()
     self.stepsHead:Hide()
     self.alsoHead:Hide()
-    for _, chip in ipairs(self.chips) do chip:Hide() end
+    self.needs:Hide()
     for _, row in ipairs(self.stepRows) do row:Hide() end
     for _, row in ipairs(self.alsoRows) do row:Hide() end
 end
@@ -884,33 +898,22 @@ function Tab:PaintDetail()
     end
 
     -- What it asks of you: green once met.
-    local chips = Tab.Chips(quest)
-    local x, line = 12, 0
-    for index, chip in ipairs(self.chips) do
-        local spec = chips[index]
-        if spec then
-            local chipWidth = math.max(34, Theme.TextWidth("tiny", spec.text) + 16)
-            if x + chipWidth > width - 12 and x > 12 then
-                x, line = 12, line + 1
-            end
-            chip.label:SetText(spec.text)
-            chip:SetWidth(chipWidth)
-            chip.label:SetTextColor(Theme.Unpack(spec.met and "good" or spec.plain and "text" or "warn"))
-            chip:ClearAllPoints()
-            chip:SetPoint("TOPLEFT", x, -(y + line * 22))
-            chip:Show()
-            x = x + chipWidth + 6
-        else
-            chip:Hide()
-        end
+    local needs = Tab.NeedsText(Tab.Chips(quest))
+    if needs then
+        self.needs:SetText(needs)
+        self.needs:ClearAllPoints()
+        self.needs:SetPoint("TOPLEFT", 12, -y)
+        self.needs:Show()
+        y = y + TextHeight(self.needs, "small", width - 24) + 10
+    else
+        self.needs:Hide()
     end
-    if #chips > 0 then y = y + (line + 1) * 22 + 6 end
 
     -- The steps, the one to do now lit.
     self.stepsHead:ClearAllPoints()
     self.stepsHead:SetPoint("TOPLEFT", 12, -y)
     self.stepsHead:Show()
-    y = y + 16
+    y = y + 18
     local steps, current = logic:Steps(quest)
     local shown = 0
     for index, row in ipairs(self.stepRows) do
@@ -968,7 +971,7 @@ function Tab:PaintDetail()
     self.alsoHead:ClearAllPoints()
     self.alsoHead:SetPoint("TOPLEFT", 12, -y)
     self.alsoHead:Show()
-    y = y + 16
+    y = y + 18
     for index, row in ipairs(self.alsoRows) do
         local entry = also[index]
         if entry then
@@ -1085,7 +1088,7 @@ function Tab:PaintList(view)
     self.none:SetText(none)
     local foot = ""
     if #lines > shown and shown > 0 then
-        foot = L.Format("%d to %d of %d. Scroll for more.", offset + 1, last, #lines)
+        foot = L.Format("%d to %d of %d", offset + 1, last, #lines)
     elseif view == "done" and Logic():DoneCount() > 0 then
         local count = Logic():DoneCount()
         foot = count == 1 and L["1 upgrade done"] or L.Format("%d upgrades done", count)

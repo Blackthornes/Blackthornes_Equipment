@@ -4506,6 +4506,36 @@ game for each item's stats again.
   each piece of gear in the bags.
 - Not seen in game.
 
+## Cleaner screens (2026-12-04)
+
+The owner approved before and after mockups for every Equipment screen on
+2026-12-04 and asked for all of them to be built. What changed, so a later
+change keeps it:
+
+- Section names are Title Case, one size up (`small`); column headings stay
+  caps (`tiny`). Find Upgrades filters, Upgrade Quest, Dungeons' Quests
+  Inside (a `section` line kind, a heading for Find too), Training, Gear Road
+  stops and list head, Welcome.
+- Rows are one line. What used to sit on a grey second line is on the row's
+  hover: Find Upgrades (`row.notes`), Dungeons quests (`line.sub`, gain in
+  GAIN), Training weapon skills (`line.tip`, "Level 20" or the city on the
+  right, amber when an upgrade waits).
+- Footers say counts only, no paging words or helpers: Find Upgrades "12
+  upgrades. 3 on the auction house. 2 hidden by your filters.", Upgrade Quest
+  "1 to 8 of 20", Dungeons "3 upgrades. 4 quests left.", Training "3 to train
+  now. 2 more at level 18."
+- Upgrade Quest pills are one line, `QuestTab.NeedsText` ("Needs: Level 18,
+  part of a 3 quest chain", amber for what you lack; chips carry `short`).
+- Training top line is Label: Value (`costLead`, `haveLead`); the skip count
+  is on the button, "Show Skipped (2)".
+- Small panel: the New Upgrade box has no plate and no repeat line; its glow
+  flares then fades to 0. The menu uses the tab's words. Bar hovers are names
+  only.
+- Level Up card: no LEVEL UP word, no number boxes. Banners are Title Case.
+- Stat Weights and Characters lose their footers (`FOOT = 0`); what a weight
+  is sits on the WEIGHT heading's hover, Forget has its own hover.
+- Welcome: switches with a colon, one line each, what each does on the row's
+  hover; "You can change them later in Settings." is the Skip hover.
 ## Bronze Plate buttons (2026-12-04)
 
 The owner picked style 4 of the button mockups for every button in all five

@@ -54,6 +54,20 @@ local function Row(key)
     end
 end
 suite.check("five boxes", #Welcome.rows == 5, #Welcome.rows)
+suite.check("each is a switch with a colon, on one line", Row("upgradeQuest").box.isSwitch == true
+    and Row("upgradeQuest").name:GetText() == "Upgrade Quest:" and rawget(Row("upgradeQuest"), "what") == nil)
+suite.check("the intro keeps one sentence", Welcome.sub:GetText() == "Three quick picks and you are set.",
+    Welcome.sub:GetText())
+suite.check("section names in Title Case, no numbers", Welcome.heads[1].label:GetText() == "How You Play",
+    Welcome.heads[1].label:GetText())
+do
+    local row = Row("autoEquip")
+    row:GetScript("OnEnter")(row)
+    local said = table.concat(GameTooltip._lines, "\n")
+    suite.check("what it does is on the row's hover",
+        said:find("Puts on better gear from your bags, never gear that would bind.", 1, true) ~= nil, said)
+    row:GetScript("OnLeave")(row)
+end
 suite.check("Upgrade Quest starts unticked", not Row("upgradeQuest").box:GetChecked())
 suite.check("Quest Arrow starts unticked", not Row("questArrow").box:GetChecked())
 suite.check("Put On Upgrades starts unticked", not Row("autoEquip").box:GetChecked())

@@ -90,6 +90,18 @@ do
     local dungeon = { itemID = 1001, source = DUNGEON }
     suite.check("a raid needs a raid group", Has(raid, "Needs a raid group") and not Has(raid, "Needs a group"))
     suite.check("a dungeon needs a group", Has(dungeon, "Needs a group") and not Has(dungeon, "Needs a raid group"))
+    -- The tab shows them as one line, not as pills.
+    local text = ns.QuestTab.NeedsText({
+        { text = "Needs level 18", short = "Level 18", met = false },
+        { text = "Part of a 3 quest chain", short = "part of a 3 quest chain", met = true },
+    })
+    local plain = text and text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    suite.check("what it asks reads as one line", plain == "Needs: Level 18, part of a 3 quest chain", plain)
+    local r, g, b = Theme.Unpack("warn")
+    local amber = ("|cff%02x%02x%02xLevel 18|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
+        math.floor(b * 255 + 0.5))
+    suite.check("what you still lack is amber", text and text:find(amber, 1, true) ~= nil, text)
+    suite.check("nothing asked, no line", ns.QuestTab.NeedsText({}) == nil)
 end
 
 -- 6. The colour

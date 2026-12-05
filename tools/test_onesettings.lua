@@ -133,7 +133,11 @@ for _, key in ipairs({ "weights", "characters" }) do
     suite.check("the " .. key .. " page draws its list", copy ~= nil and copy.frame and copy.frame ~= rawget(ns.WeightsPage, "frame")
         and copy.frame ~= rawget(ns.CharactersPage, "frame"))
     local content = Window:Content("equipment", key)
-    suite.check("the " .. key .. " page is as tall as its list", content.kit.y > 100, tostring(content.kit.y))
+    -- No footer notes under either list since the cleaner screens pass:
+    -- the page is its heading and rows (an empty list keeps one line).
+    suite.check("the " .. key .. " page is as tall as its list",
+        content.kit.y >= (copy.frame.fixedHeight or copy.frame:GetHeight() or 0) and content.kit.y > 60,
+        tostring(content.kit.y))
 end
 
 -- Step 5: the old pages are gone; the old ways in open the one window on

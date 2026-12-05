@@ -514,7 +514,7 @@ function Backup:Banner(set, key)
     local Toast = ns.Toast
     if not Toast then return false end
     return Toast:Show({
-        title = L["BACKUP WEAPON SET"],
+        title = L["Backup Weapon Set"],
         line = L.Format("Your backup set beats your %s.", Items.ShowLink(set.worn)),
         text = Backup.SetLine(set),
         icon = (set.off or set.two).link,

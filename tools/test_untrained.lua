@@ -96,7 +96,7 @@ UpgradeChat:Scan()
 suite.check("chat says it waits on training",
     env.ChatText():find("upgrade in your bags once you train Staves: item:2", 1, true), env.ChatText())
 local banner = banners[1]
-suite.check("one banner", #banners == 1 and banner.title == "Upgrade once you train Staves",
+suite.check("one banner", #banners == 1 and banner.title == "Upgrade Once You Train Staves",
     banner and banner.title)
 suite.check("with no Put it on", banner.wear == nil)
 suite.check("but the trainer and Ignore", #banner.actions == 2
@@ -145,7 +145,7 @@ UpgradeChat.untrained = { ["item:2"] = true }
 banners = {}
 known[227] = true
 ns.WeaponSkills:Learned()
-suite.check("learning it brings the usual banner", #banners == 1 and banners[1].title == "Ready to wear"
+suite.check("learning it brings the usual banner", #banners == 1 and banners[1].title == "Ready to Wear"
     and banners[1].wear == true, banners[1] and banners[1].title)
 suite.check("and chat says so", env.ChatText():find("you can wear item:2 now", 1, true), env.ChatText())
 suite.check("said once", next(UpgradeChat.untrained) == nil)

@@ -24,8 +24,9 @@ suite.check("the spec picker reads Beast Mastery",
     WeightsUI.specPicker.text:GetText() == "Beast Mastery", WeightsUI.specPicker.text:GetText())
 suite.check("the status says the built-in weights are in use",
     WeightsUI.status:GetText():find("uses the built-in weights", 1, true), WeightsUI.status:GetText())
-suite.check("and that this is the spec gear is judged by",
-    WeightsUI.status:GetText():find("judged by this spec", 1, true))
+suite.check("the status keeps one sentence",
+    not WeightsUI.status:GetText():find("judged by this spec", 1, true), WeightsUI.status:GetText())
+suite.check("no notes under the rows", rawget(WeightsUI, "hint") == nil and rawget(WeightsUI, "goldHint") == nil)
 suite.check("there is nothing to reset yet", not WeightsUI.reset:IsShown())
 
 -- Picks an option the way a click does: open the menu, click its line.
