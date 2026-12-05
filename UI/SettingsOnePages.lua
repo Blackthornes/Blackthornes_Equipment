@@ -83,6 +83,23 @@ local function Holder(kit, row, controls, gap)
     return holder
 end
 
+--- The scroll follows a page that grew or shrank while it shows, and
+--- stays where it was. The window belongs to the copy of OneSettings.lua
+--- that draws it, often another addon's (Butler loads first), so ask that
+--- copy, never this one's own Window.
+local function FitScroll(kit)
+    local OneSettings = ns.OneSettings
+    if not OneSettings then return end
+    local drawer = OneSettings.Drawer and OneSettings.Drawer()
+    local api = drawer and drawer.api or OneSettings
+    local Window = type(api) == "table" and rawget(api, "Window")
+    local scroll = Window and Window.scroll
+    if not (scroll and Window.shown and Window.shown.kit == kit) then return end
+    local offset = scroll.offset
+    pcall(scroll.SetHeight, scroll, kit.y)
+    if offset then pcall(scroll.To, scroll, offset) end
+end
+
 --- A list page made by a module of its own (Stat Weights, Characters): a
 --- copy of the module draws into this page and grows it to fit.
 local function ListPage(kit, module, key)
@@ -102,10 +119,7 @@ local function ListPage(kit, module, key)
         height = ok and tonumber(tall) or height
         kit.y = top + height + 10
         kit.content:SetHeight(kit.y)
-        local Window = ns.OneSettings and ns.OneSettings.Window
-        if Window and Window.shown and Window.shown.kit == kit and Window.scroll then
-            pcall(Window.scroll.SetHeight, Window.scroll, kit.y)
-        end
+        FitScroll(kit)
     end
     local frame = copy:Build(adapter, key, kit.width - 22)
     if not frame then return end

@@ -55,6 +55,25 @@ suite.check("every stat shows them all", Row("spellPower"):IsShown())
 WeightsUI.allStats:GetScript("OnClick")(WeightsUI.allStats)
 suite.check("and unticking hides them again", not Row("spellPower"):IsShown())
 
+-- Drawn by another addon's copy of the window (Butler loads first), the
+-- scroll still follows the page when it grows, and stays where it was
+-- (Discord, 2026-12-05: lists past the bottom could not be reached).
+do
+    local hub = _G.BlackthornesOneSettings
+    local own = ns.OneSettings.Window
+    table.insert(hub.copies, 1, { version = 999, api = { Window = own } })
+    ns.OneSettings.Window = {}
+    local kit = own.shown and own.shown.kit
+    own.scroll:SetHeight(1)
+    own.scroll.offset = 0
+    WeightsUI.allStats:GetScript("OnClick")(WeightsUI.allStats)
+    suite.check("the scroll grows with the page", kit ~= nil and own.scroll.height == kit.y and kit.y > 1,
+        tostring(own.scroll.height) .. " " .. tostring(kit and kit.y))
+    WeightsUI.allStats:GetScript("OnClick")(WeightsUI.allStats)
+    table.remove(hub.copies, 1)
+    ns.OneSettings.Window = own
+end
+
 suite.check("a row shows the built-in weight", Row("crit").box:GetText() == "12", Row("crit").box:GetText())
 suite.check("without trailing zeros", Row("armor").box:GetText() == "0.02", Row("armor").box:GetText())
 

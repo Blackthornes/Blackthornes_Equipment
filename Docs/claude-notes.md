@@ -4689,3 +4689,7 @@ Locations, `SETTING_KEYS` (now with `huntsSeeThrough` and
   in `tools/testenv.lua`; the list pages through `ns.OnePages.weights` and
   `ns.OnePages.characters`. `tools/test_settingsscroll.lua` went with the
   old pages.
+- A page that grows while it shows (Stat Weights, Characters) fits the
+  scroll through `FitScroll(kit)` in `UI/SettingsOnePages.lua`, which asks
+  the drawing copy (`OneSettings.Drawer().api.Window`), not this addon's
+  own Window, and keeps the scroll where it was (Discord, 2026-12-05).

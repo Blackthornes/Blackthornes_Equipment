@@ -226,3 +226,12 @@ Check: Work started by an event, a hover or a timer, with no Equipment
 Why: A level-up or a hover started a scan that took a quarter of every
   frame for seconds, and each session's first scan read about 1,400
   tooltips (2026-12-04).
+
+## Reaching the one Settings window from an addon
+Lines: OneSettings\.Window|OneSettings and ns\.OneSettings
+Check: The window belongs to the copy of OneSettings.lua that draws it
+  (`OneSettings.Drawer().api`), often another addon's. Ask that copy's
+  Window, never this addon's own, and test it with another copy drawing.
+Why: A page that grew while it showed did not grow the scroll when Butler
+  drew the window, so its last rows could not be reached (Discord,
+  2026-12-05). Tests had only one copy loaded.
