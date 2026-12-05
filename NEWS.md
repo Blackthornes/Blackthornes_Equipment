@@ -269,7 +269,6 @@ Fixes and changes:
 - Four dungeons were missing and are in now: Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and The Shaper's Terrace.
 - This Zone Only keeps dungeon and raid drops in the list when you are not in that zone.
 
-
 ## 1.16.2
 
 Fixes and changes:
@@ -706,8 +705,6 @@ Fixes and changes:
 - Weapons you can't use yet now offer to show you the trainer, or let you ignore that weapon type.
 - Learn the skill and the weapon pops up ready to wear.
 
-Thanks Ezmode for the report!
-
 ## 0.22.1
 
 - Less stutter when you gain a skill point while crafting or gathering.
@@ -761,13 +758,11 @@ Thanks Ezmode for the report!
 - You can pick a new window look that matches the game's own windows. The gold look is still the default.
 - Lists are calmer now, and the arrow comes back if TomTom drops your waypoint.
 
-Thanks Ezmode for the Train idea!
-
 ## 0.17.0
 
 Hey everyone! A small Equipment update just went up.
 
-Crafted upgrades have a Queue it button now. If you use Tradeskills too, one click puts the craft in your queue, or puts what you need on your shopping list. Thanks Ezmode for the idea!
+Crafted upgrades have a Queue it button now. If you use Tradeskills too, one click puts the craft in your queue, or puts what you need on your shopping list.
 
 Restart the game fully after you update. Have fun!
 
@@ -775,9 +770,9 @@ Restart the game fully after you update. Have fun!
 
 Hey everyone! A new Equipment update just went up.
 
-When two upgrades are just as good, the closer one comes first now, and the zone you're in shows up in green. Clicking an upgrade tells you it becomes your quest. And you can see which version you have at the bottom of the gear window. Thanks Ezmode for all of these!
+When two upgrades are just as good, the closer one comes first now, and the zone you're in shows up in green. Clicking an upgrade tells you it becomes your quest. And you can see which version you have at the bottom of the gear window.
 
-Hovering over gear doesn't lag anymore. Thanks Lottus27 for spotting it!
+Hovering over gear doesn't lag anymore.
 
 The sort button on your combined bags is back. Forever's new controller button was sitting on top of it. Settings got a makeover too, with pages, a search box and bigger text if you want it. And everything runs lighter.
 
@@ -787,14 +782,14 @@ Restart the game fully after you update. Have fun!
 
 Hey everyone! Equipment just got an update.
 
-You can tell Equipment which weapon types you like best. If you love daggers, bump them up and they'll count for more. Thanks Ezmode for asking!
+You can tell Equipment which weapon types you like best. If you love daggers, bump them up and they'll count for more.
 
-Where to get upgrades has a "This zone only" box now, so you only see gear from where you are. Thanks Lottus27!
+Where to get upgrades has a "This zone only" box now, so you only see gear from where you are.
 
-The upgrade quest stays in your zone when you ask it to, instead of sending you somewhere else. Thanks Lottus27 for catching that!
+The upgrade quest stays in your zone when you ask it to, instead of sending you somewhere else.
 
-If you use TomTom, the quest arrow hands its spot to TomTom so you only see one arrow. Thanks Ezmode!
+If you use TomTom, the quest arrow hands its spot to TomTom so you only see one arrow.
 
-Quest reward choices shouldn't show up blank anymore when you turn in a quest. Thanks Ezmode for reporting it!
+Quest reward choices shouldn't show up blank anymore when you turn in a quest.
 
 Restart the game fully after you update. Good luck with the upgrades!

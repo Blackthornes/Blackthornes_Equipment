@@ -553,7 +553,7 @@ The finder has its own "This zone only" (a player asked, 2026-10-09;
 apart from the panel's so ticking it never lets a quest go:
 `FinderUI:Groups` then reads `found.all` through `UpgradeQuest.InZone`, and
 `ZONE_CHANGED_NEW_AREA` refreshes the window.
-Dungeon and raid drops pass `UpgradeQuest.InZone` from any zone (Trent,
+Dungeon and raid drops pass `UpgradeQuest.InZone` from any zone (the owner,
 2026-11-22: "dungeons should show no matter where you are if you have it
 enabled as an option"). Before, a drop counted only in its door's zone or
 inside, so a player rarely saw one. The Dungeons and Raids boxes still
@@ -2104,7 +2104,7 @@ four addons. `ns.KeepCheck(name, fn)` in `Core/Init.lua` runs a check that
 prints to chat, keeps every line it prints (colours and links taken out, a
 secret value kept as "(secret)") and saves them in the account save as
 `lastProbe = { check, at, version, lines }`, replacing the last one; chat
-adds "Saved for Claude, /reload to write it." It wraps `/bts probe`
+adds "Saved. /reload to write it." It wraps `/bts probe`
 (Tradeskills, saved under `BlackthornesTSDB.global`), `/beq probe` and
 `/beq arrow check` (Equipment), `/bpet probe` and `/bpet arrow check`
 (Pets), and `/farm arrow check` and `/farm gathering check` (Farmer, which
@@ -4232,7 +4232,7 @@ Tested in `tools/test_traveldanger.lua` (the same file in all five, loads
 
 ## The corpse run and the minimap trail (2026-12-01)
 
-Guided travel step 4 (Trent approved the plan and mockup 2026-12-01:
+Guided travel step 4 (the owner approved the plan and mockup 2026-12-01:
 `Docs/handoff/guided-travel-plan.md`, `Docs/mockups/guided-travel-steps-1-6.html`).
 Shared files: `Logic/Travel.lua` (FILE_VERSION 6), `UI/TravelCard.lua`,
 new `UI/TravelTrail.lua` (in the TOC after `UI\TravelMap.lua`), test
@@ -4271,7 +4271,7 @@ new `UI/TravelTrail.lua` (in the TOC after `UI\TravelMap.lua`), test
 
 ## Boat and zeppelin waits (2026-12-01)
 
-Guided travel step 5 (Trent approved the plan and mockup 2026-12-01:
+Guided travel step 5 (the owner approved the plan and mockup 2026-12-01:
 `Docs/handoff/guided-travel-plan.md`, `Docs/mockups/guided-travel-steps-1-6.html`).
 Shared files: `Logic/Travel.lua` (FILE_VERSION 7) and test
 `tools/test_travelboats.lua`, the same in all five. No switch, no new file.
