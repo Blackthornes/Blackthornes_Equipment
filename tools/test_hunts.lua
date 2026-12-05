@@ -72,9 +72,9 @@ suite.check("two hunts", Tracking:Count() == 2 and #Tracking:List() == 2)
 -- It lands in the bags.
 env.bags[0][1] = "item:1001"
 Tracking:Check()
-suite.check("a banner says it arrived", #toasts == 1 and toasts[1].title == "Tracked upgrade in your bags",
+suite.check("a banner says it arrived", #toasts == 1 and toasts[1].title == "Tracked Upgrade in Your Bags",
     toasts[1] and toasts[1].title)
-suite.check("the banner shows", ns.Toast.frame:IsShown() and ns.Toast.title:GetText() == "Tracked upgrade in your bags")
+suite.check("the banner shows", ns.Toast.frame:IsShown() and ns.Toast.title:GetText() == "Tracked Upgrade in Your Bags")
 suite.check("the hunt is marked got", ns.charDB.tracked[1001].got ~= nil)
 Tracking:Check()
 suite.check("only once", #toasts == 1)
@@ -89,13 +89,13 @@ env.worn[5] = "item:1001"
 Tracking:Check()
 suite.check("wearing it finishes the hunt", not Tracking:IsTracked(1001) and Tracking:Count() == 1)
 suite.check("and it goes on the finished list", Tracking:Done()[1].itemID == 1001)
-suite.check("with a banner", toasts[#toasts].title == "Hunt done")
+suite.check("with a banner", toasts[#toasts].title == "Hunt Done")
 env.worn[5] = "item:900"
 
 -- Banners queue rather than pile up.
 suite.check("a second banner waits its turn", #(ns.Toast.queue or {}) >= 1)
 ns.Toast:Dismiss()
-suite.check("and shows when the first goes", ns.Toast.frame:IsShown() and ns.Toast.title:GetText() == "Hunt done")
+suite.check("and shows when the first goes", ns.Toast.frame:IsShown() and ns.Toast.title:GetText() == "Hunt Done")
 ns.Toast:Dismiss()
 suite.check("then the banner closes", not ns.Toast.frame:IsShown())
 ns.db.upgradeToast = false

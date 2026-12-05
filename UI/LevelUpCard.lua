@@ -33,7 +33,6 @@ local Finder = ns.Finder
 local WIDTH = 440
 local PAD = 22
 local ROW_GAP = 10
-local STEP = 26
 local BUTTON_H = 24
 local SPOT_KEY = "equipment.levelup"
 
@@ -174,22 +173,15 @@ local function UpArrow(parent, size)
     return arrow
 end
 
---- One numbered line: its number, its words, a second line and a button.
+--- One line: its words, a second line and a button. No number: the
+--- lines are not steps in order.
 function Card:BuildRow(index)
     local frame = self.frame
     local row = CreateFrame("Frame", nil, frame)
     row:SetWidth(WIDTH - PAD * 2)
 
-    local step = CreateFrame("Frame", nil, row)
-    step:SetSize(STEP, STEP)
-    step:SetPoint("TOPLEFT", 0, -2)
-    Theme.Fill(step, "glassActive")
-    Theme.Border(step, "metal")
-    row.number = Theme.CreateLabel(step, "large", "gilt", "CENTER")
-    row.number:SetPoint("CENTER", 0, 0)
-
     row.line = Theme.CreateLabel(row, "normal", "text")
-    row.line:SetPoint("TOPLEFT", STEP + 12, -4)
+    row.line:SetPoint("TOPLEFT", 0, -4)
     row.line:SetWordWrap(true)
     row.under = Theme.CreateLabel(row, "small", "muted")
     row.under:SetPoint("TOPLEFT", row.line, "BOTTOMLEFT", 0, -4)
@@ -239,11 +231,8 @@ function Card:Build()
     frame:Hide()
     self.frame = frame
 
-    self.kicker = Theme.CreateLabel(frame, "tiny", "gilt", "CENTER")
-    self.kicker:SetPoint("TOP", 0, -20)
-    self.kicker:SetText(L["LEVEL UP"])
     self.title = Theme.CreateLabel(frame, 26, "gilt", "CENTER")
-    self.title:SetPoint("TOP", self.kicker, "BOTTOM", 0, -8)
+    self.title:SetPoint("TOP", 0, -20)
     self.armor = Theme.CreateLabel(frame, "normal", "text", "CENTER")
     self.armor:SetPoint("TOP", self.title, "BOTTOM", 0, -8)
     self.armor:SetWidth(WIDTH - PAD * 2)
@@ -291,7 +280,7 @@ function Card:Place()
 end
 
 local function SetRow(row, line, under, label, run)
-    local width = WIDTH - PAD * 2 - STEP - 12
+    local width = WIDTH - PAD * 2
     row.button:SetText(label)
     local buttonWidth = math.max(90, Theme.TextWidth("small", label) + 28)
     row.button:SetWidth(buttonWidth)
@@ -303,7 +292,7 @@ local function SetRow(row, line, under, label, run)
     row.under:SetShown(under ~= nil and under ~= "")
     local height = 4 + TextHeight(row.line, 14)
     if under and under ~= "" then height = height + 4 + TextHeight(row.under, 12) end
-    height = math.max(STEP + 4, BUTTON_H, math.ceil(height + 2))
+    height = math.max(BUTTON_H, math.ceil(height + 2))
     row:SetHeight(height)
     return height
 end
@@ -313,7 +302,7 @@ function Card:Fill(read)
     self:Build()
     self.read = read
     self.title:SetText(L.Format("Level %d", read.level))
-    local y = 20 + TextHeight(self.kicker, 10) + 8 + TextHeight(self.title, 26)
+    local y = 20 + TextHeight(self.title, 26)
     if read.armor then
         self.armor:SetText(L.Format("You can wear %s now.", Card.ArmorWord(read.armor)))
         self.armor:Show()
@@ -372,7 +361,6 @@ function Card:Fill(read)
     for index, row in ipairs(self.rows) do
         local line = lines[index]
         if line then
-            row.number:SetText(tostring(index))
             if index > 1 then y = y + ROW_GAP end
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", PAD, -y)

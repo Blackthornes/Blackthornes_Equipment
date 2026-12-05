@@ -1785,8 +1785,8 @@ function UpgradeQuest:LookForBetter(quest)
         howMuch = best.pick.result and ns.Compare:HowMuch(best.pick.result) or nil,
     }
     if ns.Toast then
-        ns.Toast:Show({ title = L["New upgrade on offer"], link = best.pick.link,
-            text = L["Your new level opened a better upgrade. Switch to it on the quest panel."] })
+        ns.Toast:Show({ title = L["New Upgrade on Offer"], link = best.pick.link,
+            text = L["Switch to it on the quest panel."] })
     end
 end
 
@@ -1903,8 +1903,8 @@ function UpgradeQuest:Check()
                 local cheered = ns.UpgradeDone
                     and select(2, pcall(ns.UpgradeDone.Show, ns.UpgradeDone, quest, self:DoneCount())) == true
                 if not cheered and ns.Toast then
-                    ns.Toast:Show({ title = L["Upgrade quest complete"], link = quest.link,
-                        text = L.Format("That's %d upgrade quests done. Picking your next one.", self:DoneCount()) })
+                    ns.Toast:Show({ title = L["Upgrade Quest Complete"], link = quest.link,
+                        text = L["Done:"] .. " " .. self:DoneCount() })
                 end
             end
             if ns.Finder then ns.Finder:MarkStale() end
@@ -1932,8 +1932,8 @@ function UpgradeQuest:Check()
             if shown then
                 ns.Print(L.Format("dropped the upgrade quest for %s, since you're already wearing something as good.", Items.ShowLink(quest.link)))
                 if ns.Toast then
-                    ns.Toast:Show({ title = L["You already beat this one"], link = quest.link,
-                        text = L["You're already wearing something as good. Picking your next upgrade."] })
+                    ns.Toast:Show({ title = L["You Already Beat This One"], link = quest.link,
+                        text = L["You're already wearing something as good."] })
                 end
             end
             if ns.Finder then ns.Finder:MarkStale() end
@@ -1953,7 +1953,7 @@ function UpgradeQuest:Check()
     if quest and quest.itemID ~= before and (firstPick or beforeTab == self:Tab()) then
         self.lastStep = nil
         if ns.Toast then
-            ns.Toast:Show({ title = L["New upgrade quest"], link = quest.link,
+            ns.Toast:Show({ title = L["New Upgrade Quest"], link = quest.link,
                 text = quest.howMuch and L.Format("%s over what you wear now.", quest.howMuch)
                     or L["Follow the steps on the quest panel."] })
         end

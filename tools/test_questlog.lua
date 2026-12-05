@@ -209,10 +209,10 @@ local function Labels(quest)
     for _, item in ipairs(Tab:MenuFor(quest)) do list[#list + 1] = item[1] end
     return table.concat(list, ", ")
 end
-suite.check("the menu, alone", Labels(night) == "Show on Map, Point the arrow here, Track, Open in quest log, Abandon quest",
+suite.check("the menu, alone", Labels(night) == "Show on Map, Point the Arrow Here, Track, Open in Quest Log, Abandon Quest",
     Labels(night))
 _G.GetNumGroupMembers = function() return 2 end
-suite.check("Share shows in a group", Labels(night):find("Share with party", 1, true))
+suite.check("Share shows in a group", Labels(night):find("Share with Party", 1, true))
 Panel:ListClicked(rows[1], "RightButton")
 suite.check("right-click opens it", Tab.menu:IsShown() and Tab.menu.title:GetText() == "The Night Watch")
 do
@@ -226,7 +226,7 @@ do
 end
 local share
 for _, entry in ipairs(Tab.menu.entries) do
-    if entry:IsShown() and entry.label:GetText() == "Share with party" then share = entry end
+    if entry:IsShown() and entry.label:GetText() == "Share with Party" then share = entry end
 end
 selected = 555
 share:GetScript("OnClick")(share)

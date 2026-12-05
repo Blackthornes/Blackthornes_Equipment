@@ -293,9 +293,9 @@ do
     local texts = {}
     for _, line in ipairs(Panel:MenuLines()) do texts[line.text] = line end
     suite.check("the menu has Arrow and Ignore", texts["Arrow"] ~= nil and texts["Ignore"] ~= nil)
-    suite.check("and the four options", texts["Current Zone Only"] ~= nil and texts["Update on Zone Change"] ~= nil
+    suite.check("and the four options", texts["This Zone Only"] ~= nil and texts["Change on a New Zone"] ~= nil
         and texts["Solo Quests Only"] ~= nil and texts["Open Equipment"] ~= nil)
-    for _, gone in ipairs({ "This Zone Only", "Change on a New Zone", "Current Step Only", "Tracked Only",
+    for _, gone in ipairs({ "Current Zone Only", "Update on Zone Change", "Current Step Only", "Tracked Only",
         "Hide Game's Tracker", "Upgrade Quest", "Settings" }) do
         suite.check("but not " .. gone, texts[gone] == nil)
     end
@@ -421,6 +421,11 @@ do
 
     frame._top = nil
     suite.check("not laid out yet: above, as before", Panel.OfferSide(frame, box) == "above")
+    -- The box's title: plain gold words in its corner, no plate, and no
+    -- line under the item that says the title again.
+    suite.check("the offer's title is its own, with no plate behind it", box.title ~= nil
+        and box.title:GetText() == "New Upgrade Unlocked")
+    suite.check("with no line that says the title again", rawget(box, "text") == nil)
     Panel.frame = saved
     box:Hide()
 end

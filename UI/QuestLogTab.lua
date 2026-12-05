@@ -150,7 +150,6 @@ function QuestLogUI:BuildMenu()
     menu:SetWidth(MENU_WIDTH)
     Theme.Fill(menu, "window")
     Theme.Border(menu, "accent", 0.9)
-    Theme.Halo(menu, 8, 0.3, "accent")
     menu.title = Theme.CreateLabel(menu, "small", "gilt")
     menu.title:SetPoint("TOPLEFT", 12, -8)
     menu.title:SetWidth(MENU_WIDTH - 24)
@@ -196,12 +195,12 @@ function QuestLogUI:MenuFor(quest)
     local log = ns.QuestLog
     local list = { { L["Show on Map"], "map" } }
     if log.Place(quest) or (ns.Waypoints and quest.zone and ns.Waypoints:MapFor(quest.zone)) then
-        list[#list + 1] = { L["Point the arrow here"], "arrow" }
+        list[#list + 1] = { L["Point the Arrow Here"], "arrow" }
     end
     list[#list + 1] = quest.tracked and { L["Untrack"], "untrack" } or { L["Track"], "track" }
-    list[#list + 1] = { L["Open in quest log"], "open" }
-    if log:CanShare(quest) then list[#list + 1] = { L["Share with party"], "share" } end
-    list[#list + 1] = { L["Abandon quest"], "abandon", "loss" }
+    list[#list + 1] = { L["Open in Quest Log"], "open" }
+    if log:CanShare(quest) then list[#list + 1] = { L["Share with Party"], "share" } end
+    list[#list + 1] = { L["Abandon Quest"], "abandon", "loss" }
     return list
 end
 

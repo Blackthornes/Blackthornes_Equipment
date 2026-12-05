@@ -492,7 +492,7 @@ function SwitchGear:AskAt(key, state)
     local name = ns.OffSpec and ns.OffSpec:Name() or ""
     local count = #state.steps
     return Toast:Show({
-        title = DungeonName(key):upper(),
+        title = DungeonName(key),
         line = L.Format("Put on your %s gear.", name),
         text = count == 1 and L["1 piece from your bags."] or L.Format("%d pieces from your bags.", count),
         icon = state.steps[1] and state.steps[1].to,

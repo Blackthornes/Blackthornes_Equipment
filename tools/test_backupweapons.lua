@@ -191,7 +191,7 @@ env.bags[0][3] = "item:5"
 Backup:Forget()
 Backup:Check()
 suite.check("a banner when the pair starts to win", #banners == 1
-    and banners[1].title == "BACKUP WEAPON SET", #banners)
+    and banners[1].title == "Backup Weapon Set", #banners)
 suite.check("it names the worn two-hander", banners[1] and banners[1].line:find("item:1", 1, true) ~= nil)
 suite.check("with Put Them On and Not Now", banners[1] and banners[1].actions[1].text == "Put Them On"
     and banners[1].actions[2].text == "Not Now")

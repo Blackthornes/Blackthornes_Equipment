@@ -83,7 +83,7 @@ suite.check("nothing shows at login", not (Card.frame and Card.frame:IsShown()))
 LevelTo(21)
 local frame = Card.frame
 suite.check("a level up shows the card", frame and frame:IsShown())
-suite.check("with its heading and level", Card.kicker:GetText() == "LEVEL UP" and Card.title:GetText() == "Level 21",
+suite.check("with its level and no LEVEL UP word over it", rawget(Card, "kicker") == nil and Card.title:GetText() == "Level 21",
     Card.title and Card.title:GetText())
 suite.check("no armor line for a hunter at 21", not Card.armor:IsShown())
 local lines = Lines()
@@ -94,7 +94,7 @@ suite.check("the best is named, an empty slot first", Card.rows[2].under:IsShown
     and Card.rows[2].under:GetText():find("Best: ", 1, true) == 1
     and Card.rows[2].under:GetText():find("item:1402", 1, true) ~= nil, Card.rows[2].under:GetText())
 suite.check("an upgrade from an earlier level is not new", Card.read.new == 2, Card.read.new)
-suite.check("numbered in order", Card.rows[1].number:GetText() == "1" and Card.rows[2].number:GetText() == "2")
+suite.check("the lines carry no number boxes", rawget(Card.rows[1], "number") == nil and rawget(Card.rows[2], "number") == nil)
 suite.check("the trainer line shows only with spells to train", (Card.read.training ~= nil) == (#lines == 3), #lines)
 suite.check("no sound", sounds == 0, sounds)
 

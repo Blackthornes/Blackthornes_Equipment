@@ -139,7 +139,7 @@ function Toast:Build()
         if link and GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
             pcall(GameTooltip.SetHyperlink, GameTooltip, link)
-            GameTooltip:AddLine(L["Click to open Where to get upgrades"], Theme.Unpack("muted"))
+            GameTooltip:AddLine(L["Click to open Find Upgrades."], Theme.Unpack("muted"))
             GameTooltip:AddLine(L["Drag to move it. Right-click to put it back."], Theme.Unpack("muted"))
             GameTooltip:Show()
         end
