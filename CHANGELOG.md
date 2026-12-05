@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.9.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **One Settings window.** Settings for all five Blackthornes addons open in one window. To open it: 1. Open Equipment. 2. Click Settings. All Addons and Equipment are in the left column.
+- **Bronze Plate buttons.** Buttons are dark metal plates with gold words. The main button is bronze.
+- **See-through panels.** While a see-through panel has no mouse on it, its words get a thin black outline and grey words turn light parchment.
+- **Plainer screens.** Find Upgrades, Upgrade Quest, Dungeons, Training, the small panel, the Level Up card, Gear Road and the banners show fewer extra lines. Details sit on hovers. Find Upgrades names its side sheet Where to Get It.
+- **What's New and About.** Both windows have a cleaner top, and Show After Updates and Motion are switches.
+- **Fix.** Level-ups and hovers over gear cause less stutter.
 ## 2.8.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

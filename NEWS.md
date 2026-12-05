@@ -23,6 +23,16 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.9.0
+
+- Settings for all five addons open in one window. To open it: 1. Open Equipment. 2. Click Settings.
+- Buttons are dark metal plates with gold words, and the main button is bronze.
+- See-through panels get a thin black outline on their words and lighter grey words while the mouse is off them.
+- Find Upgrades, Upgrade Quest, Dungeons, Training, the small panel, the Level Up card and Gear Road show fewer extra lines.
+
+Fixes and changes:
+- Level-ups and hovers over gear cause less stutter.
+
 ## 2.8.0
 
 - Tooltip lines name each spec, Main Spec first. With a Restoration Main Spec and a Feral Combat Off Spec they read "Restoration: +97%" and "Feral Combat: +42%".
