@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.9.1
+
+Fixes and changes:
+- An upgrade you can have crafted names only the characters on your realm and side as makers.
+
 ## 2.9.0
 
 - Settings for all five addons open in one window. To open it: 1. Open Equipment. 2. Click Settings.

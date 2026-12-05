@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.9.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** An upgrade you can have crafted names only the characters on your realm and side as makers.
+
 ## 2.9.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.
