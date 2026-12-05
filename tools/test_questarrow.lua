@@ -485,12 +485,12 @@ do
     ArrowUI:Draw(true)
     suite.check("and on: TomTom again", not dial:IsShown() and Count() == 1)
 
-    local box = env.SettingsControl(ns, "all", "arrows", "Use TomTom:")
-    suite.check("Settings has the TomTom switch, ticked", box and box:GetChecked() == true)
-    box:GetScript("OnClick")(box)
-    suite.check("which unticks it", ns.db.useTomTom == false and Count() == 0)
-    box:GetScript("OnClick")(box)
-    suite.check("and ticks it again", ns.db.useTomTom == true)
+    local box = env.SettingsControl(ns, "all", "arrows", "Arrow:")
+    suite.check("Settings has the Arrow pick, on TomTom", box and box:GetValue() == "tomtom")
+    box.choose("ours")
+    suite.check("Blackthornes unticks TomTom", ns.db.useTomTom == false and Count() == 0)
+    box.choose("tomtom")
+    suite.check("and TomTom ticks it again", ns.db.useTomTom == true)
     ns.SettingsUI:Hide()
     ArrowUI:Draw(true)
 

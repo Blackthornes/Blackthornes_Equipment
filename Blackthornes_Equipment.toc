@@ -83,6 +83,7 @@ Logic\DungeonDoors.lua
 Logic\SwitchGear.lua
 Logic\BackupWeapons.lua
 Logic\TomTom.lua
+Logic\Polestar.lua
 Logic\Contribute.lua
 
 UI\Theme.lua
