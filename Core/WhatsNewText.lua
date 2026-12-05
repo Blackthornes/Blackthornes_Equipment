@@ -5,6 +5,9 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "2.9.2", lines = {
+        "Dungeon quests match the latest game build.",
+    } },
     { version = "2.9.0", lines = {
         "Settings for all five addons open in one window. To open it: 1. Open Equipment. 2. Click Settings.",
         "Buttons are dark metal plates with gold words, and the main button is bronze.",
@@ -13,8 +16,5 @@ ns.WHATS_NEW = {
     } },
     { version = "2.8.0", lines = {
         "Tooltip lines name each spec, Main Spec first. With a Restoration Main Spec and a Feral Combat Off Spec they read \"Restoration: +97%\" and \"Feral Combat: +42%\".",
-    } },
-    { version = "2.7.0", lines = {
-        "Gear an alt makes shows a Who Makes It list on the Find Upgrades sheet, with each step from the Tradeskills queue to your bags. Queue It says Queued once Tradeskills holds the craft. It needs the new Tradeskills.",
     } },
 }
