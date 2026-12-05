@@ -274,7 +274,7 @@ function ArrowUI:PutAwayOnArrival(state)
     if not ns.QuestArrow:Arrived(state) then return false end
     self.shown = nil
     ArrowUI.Wins(false)
-    ns.TomTom:Clear()
+    ns.Polestar:Clear()
     if ns.TravelCard then ns.TravelCard:Hide() end
     if self.frame then self.frame:Hide() end
     return true
@@ -430,7 +430,7 @@ function ArrowUI:Draw(force)
     if state.mode == "off" or state.mode == "inside" or state.mode == "none" then
         if state.mode == "off" then self.shown = nil end
         ArrowUI.Wins(false)
-        ns.TomTom:Clear()
+        ns.Polestar:Clear()
         if ns.TravelCard then ns.TravelCard:Hide() end
         frame:Hide()
         return
@@ -441,7 +441,7 @@ function ArrowUI:Draw(force)
     -- one goes (the owner, 2026-11-30). One that never showed yet (another
     -- arrow up at login) waits, hidden.
     if not ArrowUI.Wins(true) then
-        ns.TomTom:Clear()
+        ns.Polestar:Clear()
         if ns.TravelCard then ns.TravelCard:Hide() end
         frame:Hide()
         if self.shown then
@@ -460,7 +460,7 @@ function ArrowUI:Draw(force)
 
     -- TomTom installed and used: its arrow shows the way, so the dial hides
     -- and only one arrow is on screen. The driver below keeps it current.
-    local taken, forgot = ns.TomTom:Take(state)
+    local taken, forgot = ns.Polestar:Take(state)
     if forgot then
         -- Removed from TomTom by the player: the arrow goes away too, as
         -- its close gem does, never back as the pill.
@@ -594,7 +594,7 @@ function ArrowUI:Refresh()
         -- Nothing to wake while it is off: the driver rests until it is on.
         if self.driver then self.driver:Hide() end
         ArrowUI.Wins(false)
-        ns.TomTom:Clear()
+        ns.Polestar:Clear()
         if self.frame then self.frame:Hide() end
         return
     end
