@@ -101,9 +101,9 @@ UI\About.lua
 UI\WhatsNew.lua
 UI\TooltipShift.lua
 UI\TooltipBlock.lua
-UI\SettingsPages.lua
 UI\SharedMinimap.lua
 UI\SharedWindow.lua
+UI\OneSettings.lua
 UI\Minimap.lua
 UI\MainWindow.lua
 UI\FinderShared.lua
@@ -117,6 +117,7 @@ UI\DungeonsTab.lua
 UI\TrainingTab.lua
 UI\WeightsPage.lua
 UI\CharactersPage.lua
+UI\SettingsOnePages.lua
 UI\Settings.lua
 UI\Tooltip.lua
 UI\BagIcons.lua

@@ -315,7 +315,7 @@ do
     model.TryOn = function(_, link) calls[#calls + 1] = "try " .. link end
     suite.check("it is off by default, as big new features start", ns.DEFAULTS.showMyCharacter == false
         and not MyGear:CharacterOn() and not model:IsShown() and MyGear.dots[1]:IsShown())
-    local box = ns.SettingsUI.controls.showMyCharacter
+    local box = env.SettingsControl(ns, "equipment", "gear", "Show My Character:")
     box:SetChecked(false)
     box:GetScript("OnClick")(box)
     suite.check("ticking Show My Character saves it", ns.db.showMyCharacter == true)

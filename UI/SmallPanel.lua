@@ -742,9 +742,8 @@ function Panel:OptionLines()
             run = function() Panel:OpenLevels() end }
     end
     lines[#lines + 1] = { text = L["Settings"], run = function()
-        -- Opened on the Upgrade quest page (UI/SettingsPages.lua).
-        if ns.db then ns.db.settingsPage = "quest" end
-        if ns.SettingsUI then ns.SettingsUI:Show() end
+        -- Opened on the Upgrade Quest page of the one Settings window.
+        if ns.SettingsUI then ns.SettingsUI:Show("quest") end
     end }
     return lines
 end

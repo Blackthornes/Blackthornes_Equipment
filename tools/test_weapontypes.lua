@@ -101,8 +101,9 @@ suite.check("and leaves junk where it was", saved.weaponTypeWeights.ROGUE.combat
 suite.check("the sword is an upgrade again", ns.Compare:Judge("item:2").verdict == "upgrade")
 
 -- The weights window lists the rogue's kinds and steps them by a tenth.
-local WeightsUI = ns.WeightsPage
-WeightsUI:Show()
+ns.WeightsPage:Show()
+-- The one Settings window draws a copy of the page (UI/SettingsOnePages.lua).
+local WeightsUI = ns.OnePages.weights
 local function TypeRow(key)
     for _, row in ipairs(WeightsUI.typeRows) do
         if row.entry.key == key then return row end

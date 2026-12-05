@@ -62,8 +62,25 @@ local function Stub(fields)
     function frame:GetTop() return self._top end
     function frame:GetFrameLevel() return rawget(self, "_frameLevel") or 1 end
     function frame:SetFrameLevel(value) self._frameLevel = value end
-    function frame:SetParent(parent) self._parent = parent end
+    -- Children, in the order made or moved in, as the game's GetChildren
+    -- gives them.
+    function frame:SetParent(parent)
+        local before = rawget(self, "_parent")
+        if before == parent then return end
+        if type(before) == "table" and rawget(before, "_children") then
+            for i, child in ipairs(before._children) do
+                if child == self then table.remove(before._children, i) break end
+            end
+        end
+        self._parent = parent
+        if type(parent) == "table" then
+            local kids = rawget(parent, "_children") or {}
+            rawset(parent, "_children", kids)
+            kids[#kids + 1] = self
+        end
+    end
     function frame:GetParent() return rawget(self, "_parent") end
+    function frame:GetChildren() return unpack(rawget(self, "_children") or {}) end
 
     -- Recorded so a test can check where something was anchored.
     function frame:SetPoint(...) self._point = { ... } end
@@ -108,6 +125,8 @@ function env.InstallClient()
     -- The tooltip block hooks the game once for every copy; each suite
     -- starts with a game nobody hooked.
     _G.BlackthornesTooltipBlock = nil
+    -- The one Settings window's sign-up list, likewise.
+    _G.BlackthornesOneSettings = nil
 
     -- A default-sized minimap, and a cursor parked somewhere unambiguous so a
     -- simulated drag lands at a known angle.
@@ -141,7 +160,8 @@ function env.InstallClient()
     _G.InterfaceOptions_AddCategory = nil
 
     _G.CreateFrame = function(_, name, parent)
-        local frame = Stub({ _parent = parent })
+        local frame = Stub()
+        frame:SetParent(parent)
         if name then _G[name] = frame end
         return frame
     end
@@ -372,6 +392,44 @@ function env.NewSuite(name)
     end
 
     return suite
+end
+
+--- The one Settings window's rows on one of this addon's pages, opened
+--- and read as the player sees them: a list of { label, frame } in order,
+--- and by label the first row with it (row.control is its control).
+function env.SettingsRows(ns, addonKey, pageKey)
+    local One = ns.OneSettings
+    One:Open(addonKey, pageKey)
+    local Window = One.Window
+    Window:ShowPage(addonKey, pageKey)
+    local list, byLabel = {}, {}
+    for _, row in ipairs(Window:Content(addonKey, pageKey).kit.rows) do
+        list[#list + 1] = row
+        if row.label and not byLabel[row.label] then byLabel[row.label] = row.frame end
+    end
+    return byLabel, list
+end
+
+--- One row's control on the one Settings window, by its label.
+function env.SettingsControl(ns, addonKey, pageKey, label)
+    local row = env.SettingsRows(ns, addonKey, pageKey)[label]
+    return row and row.control
+end
+
+--- Every frame under `frame`, its children's children too, in order.
+function env.Descendants(frame, into)
+    into = into or {}
+    for _, child in ipairs({ frame:GetChildren() }) do
+        into[#into + 1] = child
+        env.Descendants(child, into)
+    end
+    return into
+end
+
+--- Click a switch the way the player does.
+function env.Click(control)
+    local click = control and control:GetScript("OnClick")
+    if click then click(control, "LeftButton") end
 end
 
 return env

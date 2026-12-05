@@ -4536,3 +4536,145 @@ change keeps it:
   is sits on the WEIGHT heading's hover, Forget has its own hover.
 - Welcome: switches with a colon, one line each, what each does on the row's
   hover; "You can change them later in Settings." is the Skip hover.
+## Bronze Plate buttons (2026-12-04)
+
+The owner picked style 4 of the button mockups for every button in all five
+addons. `Widgets.CreateButton` draws it; the colors and painting live in
+`UI/Theme.lua` (`bronzeTop`, `bronzeBottom`, `bronzeLitTop`,
+`bronzeLitBottom`, `plateTop`, `plateBottom`, `plateShadow`;
+`Theme.PaintPlate`, `Theme.PlateLabel`, `Theme.PlateSheen`), the same in
+every addon.
+
+- Main button (`opts.primary`): face fades from `bronzeTop` to
+  `bronzeBottom`, 1 px `metal` edge with an `accent` top edge, a faint
+  `accentHi` line inside the top, words `accentHi` with a black shadow.
+  Under the mouse the face goes to `bronzeLit*`, the edge to `accent` and
+  the top edge to `accentHi`. No glow, at rest or under the mouse.
+- Other buttons: face `plateTop` to `plateBottom`, `border` edge, `accent`
+  words; under the mouse the edge goes `accent` and the words `accentHi`.
+- Held: the face drops a step darker (`Theme.PLATE_PRESSED`) and the words
+  move down 1 px. Disabled words stay in their dim key.
+- Danger buttons keep `loss` words and edge on the plain plate.
+- A button with `opts.baseColor` (over the game world) keeps its flat face.
+- The Blizzard window style still dresses buttons in the game's red with a
+  gold label; nothing there changed.
+- The old solid gold face with dark "ink" words, the bevel and the halo are
+  gone from buttons. Switches and picked segments still use gold and ink:
+  they are not buttons.
+
+## Brighter words on see-through panels (2026-12-04)
+
+The owner picked "Brighter Words, Thin Outline". While a panel in
+`UI/SeeThrough.lua` (hunts, quest, the small panel) is see-through and the
+mouse is off it, every word gets the font's OUTLINE flag and the greys
+(`muted`, `dim`) turn `mutedSeeThrough` (#EFE6CF). `Theme.WordsOverWorld(frame, on)`
+in `UI/Theme.lua` does it, the same as in Farmer, and keeps each word's own
+flags and color; it wraps that word's `SetTextColor` and `SetFont` once, so a
+redraw while see-through keeps the look and still updates what comes back.
+Words that already have OUTLINE or THICKOUTLINE are left alone. The shadow
+keeps its old rule. The step box (`UI/TravelCard.lua`, the same in all five)
+colors its grey lines parchment as it makes them. Tested in
+`tools/test_seethroughwords.lua` and `tools/test_stepbox.lua`.
+
+
+## One Settings window (2026-12-04)
+
+The owner said build it (2026-12-04), from the one-settings mockups and
+word tables. One window for every Blackthornes addon, 940 by 580, in the
+house look: the name "Settings" in the top left corner (no plate), Find a
+Setting in the title row, the minimize and close gems. Three columns:
+All Addons and each loaded addon on the left, with the owner's emblem
+under them; the picked addon's pages in the middle; that page's rows on
+the right, one setting a row on dark glass, the control at the row's
+right end, with the hand-drawn scroll bar.
+
+- `UI/OneSettings.lua`, FILE_VERSION 2, is the same file in all five (a
+  fix to it belongs in all five). Every copy signs up in
+  `_G.BlackthornesOneSettings`; the highest FILE_VERSION builds the window
+  (the first loaded on a tie). `ns.OneSettings:Join(key, entry)`,
+  `:Open(addonKey, pageKey)`, `:Toggle()`, `:IsShown()`. The entry fields
+  are listed at the top of the file.
+- A page's rows are built by the addon that owns them, with its own
+  widgets and words, the first time the page shows, through a kit:
+  `kit:Section`, `:Row`, `:Switch`, `:Pick` (a pick bar for two to four
+  short words, else a drop-down; `control.choose(value)` picks one),
+  `:Button`, `:Confirm`, `:Stepper`, `:Box`, `:Note`, `:Custom`,
+  `:Reload`. Each control reads its value again every time its page shows
+  (`kit:OnSync`), so no Refresh list is needed.
+- All Addons pages: Visual Styles, Panels, Arrows, Tooltips, Sounds,
+  Sharing, What's New, About. A page with nothing on it is left out. The
+  shared rows set every addon at once: each addon's `write` (the quiet
+  writer it gives UI/SharedChoices.lua) and `set` (windowScale,
+  oneWindow, resetWindows), the look choices through
+  `SharedChoices:SetLook`, Mute All Sounds through `SharedChoices:SetMute`.
+  One Window and Window Locations are written once
+  (`OneSettings.ONCE`). Each addon adds its own section to Tooltips,
+  Sounds and Sharing (`entry.parts`) and its "<Addon> Settings:" Set
+  Default on Panels (`entry.restore`).
+- Equipment's rows read its own saved names through `entry.get`:
+  `finderScale` for Window Size, `questArrowSize` for Arrow Size. No
+  saved key changed name.
+- The emblem: `Media/OneSettings/Disc.tga`, `Ring.tga` and `Center.tga`,
+  made by `tools/make_emblem_art.py` from the owner's two pictures
+  (never redrawn, only scaled). The ring turns once about every 50
+  seconds by the game's Rotation animation, only while the window shows
+  and Motion is Full (`OneSettings.MayTurn`).
+- The one window's gear opens the All Addons pages here. Until an addon's
+  own pages move in (steps 2 to 4 of the build), its entry in the left
+  column holds one row that opens its old Settings. Step 5 takes the old
+  pages out.
+- Tested in `tools/test_onesettings.lua`, which also checks that every row
+  of the old Tooltips, Sounds and Sharing pages has a place on the new
+  ones.
+
+### Equipment's own pages (step 4, 2026-12-04)
+
+`UI/SettingsOnePages.lua` builds Equipment's five pages in the one
+window: Gear, Stat Weights, Upgrade Quest, Characters and Panels
+(`ns.OnePages.PAGES`, `ns.OnePages.Build(key, kit)`). It loads before
+`UI/Settings.lua`, whose Join passes `pages` and `page`. Words are the
+Equipment word table's; the old Settings pages stay until step 5.
+
+- Every row writes the key the old page writes (`ns.db`, `ns.charDB.spec`,
+  the modules' own setters). The old Show on Screen grid became one switch
+  a row under On Screen.
+- Stat Weights and Characters are lists, not rows: a copy of
+  `ns.WeightsPage` / `ns.CharactersPage` (`setmetatable({ frame = false },
+  { __index = module })`) builds into the page through a small stand-in
+  for the old pages object, and grows the page in `UpdateScroll`. The two
+  modules' click handlers now call the copy that drew them (`page:` in
+  place of the module name), so both copies answer their own clicks.
+- Tested in `tools/test_onesettings.lua`: each page builds to its last
+  row, the list pages draw their lists, every old row has a place, and
+  rows write their keys.
+
+### The old pages out (step 5, 2026-12-04)
+
+The old Settings tab's pages are gone: `UI/SettingsPages.lua` (and its
+TOC line) and the page code in `UI/Settings.lua`. What stays there: the
+spec picks (`SpecChoices`, `SetSpec`, `OffSpecChoices`, `SetOffSpec`,
+`SpecHint`), `WeaponsHint`, `RedrawArrows`, `StyleDescription`, Window
+Locations, `SETTING_KEYS` (now with `huntsSeeThrough` and
+`questPanelSeeThrough`, written by the Panels page since step 4),
+`RestoreDefaults`, the game's AddOns options entry, the slash commands,
+`WriteShared` and the Join.
+
+- The Equipment window's Settings tab (`Gear:ShowTab("settings")`,
+  `Gear:Open("settings")`) opens the one Settings window and leaves the
+  tab showing lit. Settings is no page of the window (`Gear.pages.settings`
+  is nil).
+- `SettingsUI:Show(page)` opens Equipment's pages; old page names map
+  through `SettingsUI.OLD_PAGES` (`general` is Panels, `tooltips` is All
+  Addons' Tooltips, `all` and `about` open All Addons). `Hide`, `IsShown`,
+  `Toggle` ask the one window; `Refresh` calls `OneSettings:Refresh()`.
+- The share switch (`shareData`, North America only) moved from About to
+  All Addons' Sharing page: `OneSettingsParts.sharing` is answered through
+  a metatable only in the region, so elsewhere no empty Sharing page shows.
+- `UI/OneSettings.lua` is FILE_VERSION 3 in all five (2: Sister Addons on
+  What's New, `OneSettings:Refresh()`; 3: `Window:Open` shows the window
+  before it picks a page, so a page that skips a hidden window is drawn
+  on the first open).
+- Tests reach rows through `env.SettingsRows` and `env.SettingsControl`
+  in `tools/testenv.lua`; the list pages through `ns.OnePages.weights` and
+  `ns.OnePages.characters`. `tools/test_settingsscroll.lua` went with the
+  old pages.

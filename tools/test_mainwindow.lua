@@ -72,19 +72,21 @@ env.bags[0][1] = "item:1"
 suite.check("wearing the upgrade empties the chest", Owned(5) == "", Owned(5))
 suite.check("and drops the count", UI.upgrades == 2, UI.upgrades)
 
--- Settings is a page of the window, last on the bar.
-Gear:ShowTab("settings")
-suite.check("Settings shows from its tab", ns.SettingsUI:IsShown() and not ns.MyGear:IsShown())
-suite.check("as a page laid into the window, with no frame of its own",
-    ns.SettingsUI.frame:GetParent() == Gear.area and Gear.pages.settings == ns.SettingsUI)
-suite.check("with the Settings tab lit", Gear.strip.selected == "settings")
-suite.check("and counts as the window being open", UI:IsShown())
+-- The Settings tab, last on the bar, opens the one Settings window
+-- (UI/OneSettings.lua) on Equipment's pages; the page showing stays.
 Gear:ShowTab("gear")
-suite.check("My Gear takes its place", ns.MyGear:IsShown() and not ns.SettingsUI:IsShown())
+Gear:ShowTab("settings")
+suite.check("the Settings tab opens the one Settings window", ns.SettingsUI:IsShown()
+    and ns.OneSettings.Window.addon == "equipment")
+suite.check("My Gear stays, its tab still lit", ns.MyGear:IsShown() and Gear.tab == "gear"
+    and Gear.strip.selected == "gear")
+suite.check("Settings is no page of the window", Gear.pages.settings == nil)
+ns.SettingsUI:Hide()
 ns.HandleSlash("settings")
-suite.check("/beq settings opens the window on Settings", Gear.tab == "settings" and ns.SettingsUI:IsShown())
+suite.check("/beq settings opens the one Settings window", ns.SettingsUI:IsShown())
 ns.HandleSlash("settings")
-suite.check("and again closes the window", not UI:IsShown() and not ns.SettingsUI:IsShown())
+suite.check("and again closes it", not ns.SettingsUI:IsShown())
+UI:Hide()
 ns.HandleSlash("dungeons")
 suite.check("/beq dungeons opens the Dungeons tab", ns.DungeonsTab:IsShown() and Gear.strip.selected == "instances")
 ns.HandleSlash("loot")
@@ -143,8 +145,6 @@ for _, key in ipairs({ "find", "quest", "instances", "training", "settings", "ge
 end
 suite.check("every tab shows in a window of one size", same, table.concat(sizes, ", "))
 suite.check("the window has the one size grip", Gear.sizeGrip ~= nil)
-suite.check("Settings has no grip, rim or spot of its own", ns.SettingsUI.sizeGrip == nil
-    and ns.SettingsUI.RestorePosition == nil)
 Gear:Need("test", nil, pageHeight + 40)
 suite.check("a page that needs more room makes the window taller",
     Gear.frame:GetHeight() == wantHeight + 40, Gear.frame:GetHeight())

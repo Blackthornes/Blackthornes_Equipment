@@ -40,8 +40,9 @@ repos together. UI overlap and Settings ideas waiting on the owner are in
 
 Before every PR, follow `.claude/skills/verify/SKILL.md`: a bug fix starts
 with a test that fails the way the game failed; act the steps out in the
-fake game; run `python tools/check_house_rules.py` (player words, dark glass
-and color numbers outside Theme.lua, lines this change adds) and `python tools/checklist_for_change.py`
+fake game; run `python tools/check_house_rules.py` (player words, labels, dots,
+dark glass, colors, Settings switches, muted sounds and German lines, on
+lines this change adds) and `python tools/checklist_for_change.py`
 (the items in `Docs/change-checklist.md` this change touches). Every PR
 body ends with `Checked:` and `Not checked:` lines. After three failed
 rounds, stop and ask the owner. A miss a diff could have shown gets a
@@ -60,8 +61,7 @@ that touches one.
   of the one playing counts) or `Alts.PlayerGUID()` for "the one
   playing"; never compare keys or names by hand. Tested in
   `tools/test_alts.lua`.
-- **Mute All Sounds.** Every `PlaySound` and `PlaySoundFile` asks
-  `ns.Muted()` first, a new one too. Saved as `muteSounds` and
+- **Mute All Sounds.** `check_house_rules.py` flags a new sound that skips `ns.Muted()`. Saved as `muteSounds` and
   `muteSoundsAt` (never rename). `/beq mute [on|off]`.
 - **Window spots.** Windows remember where they were dragged
   (`SharedWindow.KeepSpot(frame, key)`, `windowSpots`,
@@ -89,6 +89,10 @@ that touches one.
   `border` line under each, `glassHover` with a gold edge under the mouse,
   `glassActive` with a gold left edge when picked. Fade a gradient through
   `Theme.LightGradient`, never SetAlpha alone.
+- **Bronze Plate buttons** (the owner, 2026-12-04): every button is a dark
+  metal face in a 1 px edge with gold words; the main one is bronze. Drawn
+  by `Widgets.CreateButton` from Theme keys. See "Bronze Plate buttons
+  (2026-12-04)" in Docs/claude-notes.md.
 - **Every arrow can be put away** (the owner, 2026-11-29): the red close
   gem cancels what the arrow tracked and takes its map marker off, and
   taking its waypoint off TomTom (or off TomTom's arrow) does the same,
@@ -160,12 +164,12 @@ Code:
 - `Logic/Weights.lua` 1667 lines, 69 KB: stat weights.
 - `UI/Widgets.lua` 1683 lines, 62 KB: shared widgets.
 - `Logic/Finder.lua` 1572 lines, 64 KB: upgrade finder.
-- `UI/Settings.lua` 1329 lines, 58 KB: the Settings tab and its page list; `UI/WeightsPage.lua` and `UI/CharactersPage.lua` are its Stat Weights and Characters pages (see "Settings pages and the old windows removed" in Docs/claude-notes.md).
+- `UI/SettingsOnePages.lua`: Equipment's pages in the one Settings window; `UI/WeightsPage.lua` and `UI/CharactersPage.lua` draw its Stat Weights and Characters lists. `UI/Settings.lua` keeps the spec picks, saved keys, Set Default and slash commands (see "One Settings window (2026-12-04)" in Docs/claude-notes.md).
 - `UI/WhatsNew.lua` 1245 lines, 46 KB: the What's New window.
 - `Logic/ClassTraining.lua` 1085 lines, 43 KB: class training.
 - `UI/SharedWindow.lua` 1082 lines, 41 KB: the one window.
 
-Over 800 lines or 30 KB, same rule: `UI/SettingsPages.lua`, `Logic/QuestArrow.lua`, `Logic/Travel.lua`, `Logic/Compare.lua`, `UI/FinderShared.lua` (what the tabs share from the old Upgrades list), `Docs/claude-notes.md` (120 KB), `CHANGELOG.md` (1069 lines), `README.md`, `docs/FOREVER_API_FINDINGS.md`.
+Over 800 lines or 30 KB, same rule: `Logic/QuestArrow.lua`, `Logic/Travel.lua`, `Logic/Compare.lua`, `UI/FinderShared.lua` (what the tabs share from the old Upgrades list), `Docs/claude-notes.md` (120 KB), `CHANGELOG.md` (1069 lines), `README.md`, `docs/FOREVER_API_FINDINGS.md`.
 
-The same file lives in several addons: `UI/SharedWindow.lua`, `UI/WhatsNew.lua`, `UI/SettingsPages.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets). A fix to one belongs in all.
+The same file lives in several addons: `UI/SharedWindow.lua`, `UI/OneSettings.lua` (FILE_VERSION 3, see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/WhatsNew.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets). A fix to one belongs in all.
 
