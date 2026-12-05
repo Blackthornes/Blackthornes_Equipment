@@ -114,20 +114,22 @@ suite.check("its name says two spells wait", TabName() == "Training (2)", TabNam
 --------------------------------------------------------------------------------
 
 local text = Lines()
-suite.check("TRAIN NOW heads what can be trained", text:find("TRAIN NOW||\n", 1, true) == 1, text)
+suite.check("Train Now heads what can be trained", text:find("Train Now||\n", 1, true) == 1, text)
 suite.check("a ranked spell, not priced yet",
     text:find("Serpent Sting (Rank 2)|10|Not priced yet", 1, true) ~= nil, text)
 suite.check("a spell at its usual price", text:find("Aspect of the Hawk|10|", 1, true) ~= nil
     and SpellRow("Aspect of the Hawk").cost:GetText() == CT.Money(200), text)
-suite.check("COMING SOON heads the next level's", text:find("COMING SOON||\nArcane Shot|14|", 1, true) ~= nil
+suite.check("Coming Soon heads the next level's", text:find("Coming Soon||\nArcane Shot|14|", 1, true) ~= nil
     and text:find("Scare Beast|14|", 1, true) ~= nil, text)
 suite.check("a later level waits its turn", text:find("Immolation Trap", 1, true) == nil
     and text:find("Arcane Shot (Rank 2)", 1, true) == nil, text)
 suite.check("the top says what training costs now",
-    Tab.costLabel:GetText() == "Train now: " .. CT.CostText(200, 1, 2), Tab.costLabel:GetText())
-suite.check("and what the character carries", Tab.haveLabel:GetText() == "You have " .. CT.Money(money),
+    Tab.costLead:GetText() == "Train Now:" and Tab.costLead:IsShown()
+    and Tab.costLabel:GetText() == CT.CostText(200, 1, 2), Tab.costLabel:GetText())
+suite.check("and what the character carries", Tab.haveLead:GetText() == "You Have:"
+    and Tab.haveLabel:GetText() == CT.Money(money),
     Tab.haveLabel:GetText())
-suite.check("the foot counts them", Tab.foot:GetText() == "2 spells to train now. 2 more at level 14.",
+suite.check("the foot counts them", Tab.foot:GetText() == "2 to train now. 2 more at level 14.",
     Tab.foot:GetText())
 suite.check("the way to the trainer is offered", Tab.wayButton:IsShown())
 
@@ -135,21 +137,20 @@ suite.check("the way to the trainer is offered", Tab.wayButton:IsShown())
 -- 3. Skipping
 --------------------------------------------------------------------------------
 
-suite.check("it says how to skip", Tab.skipNote:GetText() == "Right-click a spell to skip it.", Tab.skipNote:GetText())
+suite.check("no skip helper under the list", Tab.skipNote:GetText() == "", Tab.skipNote:GetText())
 suite.check("with nothing skipped there is no Show Skipped", not Tab.skippedButton:IsShown())
 Click(SpellRow("Aspect of the Hawk"), "RightButton")
 suite.check("a right-click skips the spell", CT:IsSkipped(3) and SpellRow("Aspect of the Hawk") == nil, Lines())
-suite.check("the count says so", Tab.skipNote:GetText() == "Right-click a spell to skip it. 1 skipped.",
-    Tab.skipNote:GetText())
+suite.check("the count is on the button, not a helper line", Tab.skipNote:GetText() == "", Tab.skipNote:GetText())
 suite.check("the tab's name follows", TabName() == "Training (1)", TabName())
 suite.check("Show Skipped is offered", Tab.skippedButton:IsShown()
-    and Tab.skippedButton.label:GetText() == "Show Skipped", Tab.skippedButton.label:GetText())
+    and Tab.skippedButton.label:GetText() == "Show Skipped (1)", Tab.skippedButton.label:GetText())
 Click(Tab.skippedButton)
-suite.check("it lists the skipped spell", Lines():find("SKIPPED||\nAspect of the Hawk|10|", 1, true) ~= nil, Lines())
+suite.check("it lists the skipped spell", Lines():find("Skipped||\nAspect of the Hawk|10|", 1, true) ~= nil, Lines())
 suite.check("and turns into Hide Skipped", Tab.skippedButton.label:GetText() == "Hide Skipped")
 Click(SpellRow("Aspect of the Hawk"), "RightButton")
 suite.check("a right-click there brings it back", not CT:IsSkipped(3)
-    and Lines():find("TRAIN NOW||\nSerpent Sting (Rank 2)|10|Not priced yet\nAspect of the Hawk", 1, true) ~= nil,
+    and Lines():find("Train Now||\nSerpent Sting (Rank 2)|10|Not priced yet\nAspect of the Hawk", 1, true) ~= nil,
     Lines())
 suite.check("a left click skips nothing", (function()
     Click(SpellRow("Aspect of the Hawk"), "LeftButton")
@@ -171,7 +172,7 @@ Tab:Refresh()
 text = Lines()
 suite.check("the other character's spells show", text:find("Serpent Sting (Rank 2)|10|", 1, true) ~= nil
     and text:find("Aspect of the Hawk|10|", 1, true) ~= nil, text)
-suite.check("with no coming soon", text:find("COMING SOON", 1, true) == nil, text)
+suite.check("with no coming soon", text:find("Coming Soon", 1, true) == nil, text)
 suite.check("it says whose and when", Tab.skipNote:GetText() == "As last seen on Bob Stone, at level 10.",
     Tab.skipNote:GetText())
 suite.check("the way to the trainer is not offered for another character", not Tab.wayButton:IsShown())
@@ -189,13 +190,15 @@ Tab:Refresh()
 --------------------------------------------------------------------------------
 
 local axes, polearms, daggers = SkillRow("One-Handed Axes"), SkillRow("Polearms"), SkillRow("Daggers")
-suite.check("a known skill reads Known", axes ~= nil and axes.known:IsShown() and not axes.way:IsShown())
-suite.check("known ones come first", Tab.skillRows[1].known:IsShown() and rawget(Tab.skillRows[1], "line").known)
-suite.check("one to learn names this side's city", polearms ~= nil
-    and polearms.sub:GetText() == "Learn from the weapon master in Undercity.", polearms and polearms.sub:GetText())
-suite.check("with Show the Way", polearms.way:IsShown() and not polearms.known:IsShown())
+local function Tip(row) return table.concat(rawget(row, "line").tip or {}, " ") end
+suite.check("a known skill reads Known", axes ~= nil and axes.known:GetText() == "Known" and not axes.way:IsShown())
+suite.check("known ones come first", Tab.skillRows[1].known:GetText() == "Known" and rawget(Tab.skillRows[1], "line").known)
+suite.check("one to learn names this side's city on the right", polearms ~= nil
+    and polearms.known:GetText() == "Undercity" and polearms.sub:GetText() == "", polearms and polearms.known:GetText())
+suite.check("and the sentence on its hover", Tip(polearms) == "Learn from the weapon master in Undercity.", Tip(polearms))
+suite.check("with Show the Way", polearms.way:IsShown())
 suite.check("two cities read as a list", daggers ~= nil
-    and daggers.sub:GetText() == "Learn from the weapon master in Orgrimmar or Undercity.", daggers and daggers.sub:GetText())
+    and Tip(daggers) == "Learn from the weapon master in Orgrimmar or Undercity.", daggers and Tip(daggers))
 suite.check("a skill the class can never learn is not listed", SkillRow("One-Handed Maces") == nil)
 
 local aimed
@@ -208,9 +211,11 @@ suite.check("Show the Way points at the weapon master", aimed ~= nil and aimed.p
 ns.UI.untrained = { { link = "item:7001", skill = "Polearms" } }
 Tab:Refresh()
 polearms = SkillRow("Polearms")
-suite.check("a skill an upgrade waits on says so",
-    polearms.sub:GetText() == "Learn from the weapon master in Undercity. An upgrade waits on it.",
-    polearms.sub:GetText())
+suite.check("a skill an upgrade waits on says so on its hover",
+    Tip(polearms) == "Learn from the weapon master in Undercity. An upgrade waits on it.", Tip(polearms))
+local wr, wg, wb = ns.Theme.Unpack("warn")
+local color = rawget(polearms.known, "_color") or {}
+suite.check("and its place is amber", color[1] == wr and color[2] == wg and color[3] == wb)
 ns.UI.untrained = {}
 
 -- Learned: it reads Known, with no trip to the page's own events.
@@ -218,7 +223,7 @@ known[200] = true
 ns.WeaponSkills:Forget()
 ns.WeaponSkills:Look()
 Tab:Refresh()
-suite.check("a skill learned reads Known", SkillRow("Polearms").known:IsShown())
+suite.check("a skill learned reads Known", SkillRow("Polearms").known:GetText() == "Known")
 
 --------------------------------------------------------------------------------
 -- 6. Class training asks the tab (the drawer is gone)

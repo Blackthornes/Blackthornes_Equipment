@@ -188,26 +188,32 @@ suite.check("and shows its dungeon's quests", wing.quests:GetText() == "0 of 1",
 suite.check("it opens on the first dungeon at the character's level",
     ns.db.dungeonLootPick == "43" and rawget(caverns, "picked") == true, tostring(ns.db.dungeonLootPick))
 suite.check("the right names it", Tab.dungeonName:GetText() == "Test Caverns", Tab.dungeonName:GetText())
-suite.check("and says where its door is", Tab.dungeonWhere:GetText() == "Door in The Barrens.",
-    Tab.dungeonWhere:GetText())
+do
+    Tab.wayButton:GetScript("OnEnter")(Tab.wayButton)
+    local said = table.concat(GameTooltip._lines, "\n")
+    suite.check("the door's place is on Show the Way's hover",
+        said:find("Points the arrow at the door in The Barrens.", 1, true) ~= nil and Tab.dungeonWhere == nil, said)
+    Tab.wayButton:GetScript("OnLeave")(Tab.wayButton)
+end
 local text = Lines()
 suite.check("a boss heads its drops", text:find("boss:LORD TEST||\ndrop:item:1001|24%|+100%", 1, true) ~= nil, text)
 suite.check("a rare drop says so", text:find("drop:item:1002|Under 1%|+50%", 1, true) ~= nil, text)
 suite.check("a drop that is no upgrade has no gain", text:find("drop:item:1003|30%|\n", 1, true) ~= nil, text)
 suite.check("the biggest upgrade's boss comes first",
     text:find("LORD TEST", 1, true) < text:find("LADY TEST", 1, true), text)
-suite.check("then the quests inside", text:find("boss:QUESTS INSIDE", 1, true) ~= nil, text)
+suite.check("then the quests inside", text:find("section:Quests Inside", 1, true) ~= nil, text)
 local toDo, done = LineRow("Leaders of the Fang"), LineRow("Serpentbloom")
-suite.check("a quest to do says its level, where it starts and its reward",
-    toDo ~= nil and toDo.sub:GetText():find("Level 22. Starts in Thunder Bluff. Reward: ", 1, true) == 1,
-    toDo and toDo.sub:GetText())
-suite.check("the reward shows its gain", toDo.sub:GetText():find("+200%", 1, true) ~= nil, toDo.sub:GetText())
+suite.check("a quest's hover says its level, where it starts and its reward",
+    toDo ~= nil and toDo.line.sub:find("Level 22. Starts in Thunder Bluff. Reward: ", 1, true) == 1,
+    toDo and toDo.line.sub)
+suite.check("and the row is one line", toDo and toDo.sub:GetText() == "", toDo and toDo.sub:GetText())
+suite.check("the reward's gain is in the GAIN column", toDo.gain:GetText() == "+200%", toDo.gain:GetText())
 suite.check("with Show the Way", toDo.way:IsShown())
 suite.check("a finished quest reads Done, with no button",
     done ~= nil and done.gain:GetText() == "Done" and not done.way:IsShown(), done and done.gain:GetText())
 suite.check("the other side's quest is not there", LineRow("Deviate Eradication") == nil)
 suite.check("the foot sums it up",
-    Tab.foot:GetText() == "Test Caverns: 2 upgrades for you, 1 quest left.", Tab.foot:GetText())
+    Tab.foot:GetText() == "2 upgrades. 1 quest left.", Tab.foot:GetText())
 
 local aimed
 ns.QuestArrow.AimAtQuest = function(_, id, title, place) aimed = { id = id, title = title, place = place } return true end
@@ -321,7 +327,7 @@ end
 
 Click(DungeonRow("Far Farrak"))
 suite.check("a dungeon for later says so in the foot",
-    Tab.foot:GetText() == "Far Farrak: its gear is for later.", Tab.foot:GetText())
+    Tab.foot:GetText() == "Its gear is for later.", Tab.foot:GetText())
 Click(DungeonRow("Test Caverns"))
 
 --------------------------------------------------------------------------------
@@ -366,7 +372,7 @@ doneIDs[1] = true
 ns.DungeonQuests:Changed()
 suite.check("a quest handed in moves the count", DungeonRow("Test Caverns").quests:GetText() == "2 of 2",
     DungeonRow("Test Caverns").quests:GetText())
-suite.check("and the foot", Tab.foot:GetText() == "Test Caverns: 2 upgrades for you, every quest done.",
+suite.check("and the foot", Tab.foot:GetText() == "2 upgrades. Every quest done.",
     Tab.foot:GetText())
 
 --------------------------------------------------------------------------------
@@ -396,8 +402,7 @@ Tab:Refresh()
 text = Lines()
 local reward = LineRow("Leaders of the Fang")
 suite.check("a quest reward in your bags says so, with no gain",
-    reward ~= nil and reward.sub:GetText():find("in your bags", 1, true) ~= nil
-    and reward.sub:GetText():find("+200%", 1, true) == nil, reward and reward.sub:GetText())
+    reward ~= nil and reward.gain:GetText() == "in your bags", reward and reward.gain:GetText())
 suite.check("a drop in your bags says so, with no gain",
     text:find("drop:item:1001|24%|in your bags", 1, true) ~= nil, text)
 suite.check("it no longer counts as an upgrade",

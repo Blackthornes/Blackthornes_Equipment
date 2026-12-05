@@ -143,17 +143,17 @@ function Train:Lines()
         return lines, { ready = {}, next = {}, skipped = {}, cost = 0, unknown = 0 }
     end
     local plan = other and Train.OtherPlan(other) or training:Plan()
-    lines[#lines + 1] = { kind = "head", text = L["TRAIN NOW"] }
+    lines[#lines + 1] = { kind = "head", text = L["Train Now"] }
     if #plan.ready == 0 then
         lines[#lines + 1] = { kind = "note", text = L["Nothing to train at your level."] }
     end
     for _, spell in ipairs(plan.ready) do lines[#lines + 1] = { kind = "spell", spell = spell } end
     if not other and plan.nextLevel and #plan.next > 0 then
-        lines[#lines + 1] = { kind = "head", text = L["COMING SOON"] }
+        lines[#lines + 1] = { kind = "head", text = L["Coming Soon"] }
         for _, spell in ipairs(plan.next) do lines[#lines + 1] = { kind = "spell", spell = spell, soon = true } end
     end
     if not other and self.showSkipped and #plan.skipped > 0 then
-        lines[#lines + 1] = { kind = "head", text = L["SKIPPED"] }
+        lines[#lines + 1] = { kind = "head", text = L["Skipped"] }
         for _, spell in ipairs(plan.skipped) do
             lines[#lines + 1] = { kind = "spell", spell = spell, skipped = true }
         end
@@ -194,11 +194,14 @@ function Train:Skills()
             local parts = {}
             if skill.from then
                 parts[1] = L.Format("Learn at level %d from the weapon master in %s.", skill.from, where)
+                line.right = L.Format("Level %d", skill.from)
             else
                 parts[1] = L.Format("Learn from the weapon master in %s.", where)
+                line.right = where
             end
             if waited[skill.skill] then parts[2] = L["An upgrade waits on it."] end
-            line.sub = table.concat(parts, " ")
+            -- The row's hover holds the sentences.
+            line.tip = parts
             line.waited = waited[skill.skill] == true
             line.way = #skill.cities > 0
         end
@@ -210,8 +213,7 @@ end
 --- The foot's left line: "4 spells to train now. 4 more at level 40."
 function Train.FootText(plan)
     local count = #plan.ready
-    local now = count == 0 and L["Nothing to train now."] or count == 1 and L["1 spell to train now."]
-        or L.Format("%d spells to train now.", count)
+    local now = count == 0 and L["Nothing to train now."] or L.Format("%d to train now.", count)
     local soon = #(plan.next or {})
     if soon == 0 or not plan.nextLevel then return now end
     return now .. " " .. (soon == 1 and L.Format("1 more at level %d.", plan.nextLevel)
@@ -286,12 +288,21 @@ function Train:BuildBar(page)
     end)
     way:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
-    local have = Theme.CreateLabel(page, "small", "muted", "RIGHT")
+    -- Label: Value pairs, "Train Now:" first with its cost one size up.
+    local have = Theme.CreateLabel(page, "normal", "text", "RIGHT")
     have:SetPoint("RIGHT", way, "LEFT", -16, 0)
     self.haveLabel = have
-    local cost = Theme.CreateLabel(page, "normal", "text", "RIGHT")
-    cost:SetPoint("RIGHT", have, "LEFT", -16, 0)
+    local haveLead = Theme.CreateLabel(page, "small", "muted", "RIGHT")
+    haveLead:SetPoint("RIGHT", have, "LEFT", -6, 0)
+    haveLead:SetText(L["You Have:"])
+    self.haveLead = haveLead
+    local cost = Theme.CreateLabel(page, "large", "text", "RIGHT")
+    cost:SetPoint("RIGHT", haveLead, "LEFT", -16, 0)
     self.costLabel = cost
+    local costLead = Theme.CreateLabel(page, "small", "muted", "RIGHT")
+    costLead:SetPoint("RIGHT", cost, "LEFT", -6, 0)
+    costLead:SetText(L["Train Now:"])
+    self.costLead = costLead
 
     local rule = Theme.CreateDivider(page, "border")
     rule:SetPoint("TOPLEFT", PAD, -44)
@@ -389,7 +400,9 @@ function Train:BuildRight(body, left)
     heads:SetPoint("TOPRIGHT", -1, -1)
     heads:SetHeight(HEAD)
     Theme.Fill(heads, "header")
-    Heading(heads, L["WEAPON SKILLS"]):SetPoint("LEFT", 12, 0)
+    local skillsHead = Theme.CreateLabel(heads, "small", "accent")
+    skillsHead:SetText(L["Weapon Skills"])
+    skillsHead:SetPoint("LEFT", 12, 0)
 
     local list = CreateFrame("Frame", nil, right)
     list:SetPoint("TOPLEFT", 1, -1 - HEAD)
@@ -419,6 +432,15 @@ function Train:BuildRight(body, left)
         row.known = Theme.CreateLabel(row, "small", "muted", "RIGHT")
         row.known:SetPoint("TOPRIGHT", -10, -7)
         row.known:SetText(L["Known"])
+        row:SetScript("OnEnter", function(self)
+            local line = rawget(self, "line")
+            if not (line and line.tip) then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(line.name or "", Theme.Unpack("accent"))
+            for _, words in ipairs(line.tip) do GameTooltip:AddLine(words, 1, 1, 1, true) end
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row.way = Button(row, L["Show the Way"], function()
             local line = rawget(row, "line")
             if line and ns.WeaponSkills then ns.WeaponSkills:ShowMasterOf(line.subclassID) end
@@ -457,10 +479,6 @@ function Train:Build(area)
     local foot = Theme.CreateLabel(body, "small", "muted")
     foot:SetPoint("BOTTOMLEFT", 2, 3)
     self.foot = foot
-    local hint = Theme.CreateLabel(body, "small", "muted", "RIGHT")
-    hint:SetPoint("BOTTOMRIGHT", -2, 3)
-    hint:SetText(L["Prices are the trainer's own once you have visited one."])
-    self.hint = hint
     return page
 end
 
@@ -513,10 +531,10 @@ function Train:PaintLine(row, line, index)
     if line.kind == "head" then
         row.name:SetPoint("TOPLEFT", 12, -5)
         row.name:SetWidth(self.leftWidth - 24)
-        row.name:SetFont(Theme.FONT, Theme.sizes.tiny, "")
+        row.name:SetFont(Theme.FONT, Theme.sizes.small, "")
         row.name:SetTextColor(Theme.Unpack("accent"))
         row.name:SetText(line.text)
-        return HEAD
+        return math.max(HEAD, 5 + TextHeight(row.name, "small", self.leftWidth - 24) + 5)
     end
     row.name:SetFont(Theme.FONT, Theme.sizes.normal, "")
     if line.kind == "note" then
@@ -580,19 +598,28 @@ function Train:PaintSkills()
         row.line = line
         if line then
             local way = not line.known and line.way == true
-            local width = self.rightWidth - 32 - 12 - (way and self.wayWidth + 8 or 70)
+            -- On the right: Known, or "Level 20" or the city, amber
+            -- when an upgrade waits on it.
+            local right = line.known and L["Known"] or line.right or ""
+            local rightWidth = math.max(70, Theme.TextWidth("small", right) + 12)
+            local width = self.rightWidth - 32 - 12 - rightWidth - (way and self.wayWidth + 8 or 0)
             row.mark:SetShown(line.known)
             row.ring:SetShown(not line.known)
-            row.known:SetShown(line.known)
+            row.known:SetShown(true)
+            row.known:SetText(right)
+            row.known:SetTextColor(Theme.Unpack(line.waited and "warn" or "muted"))
+            row.known:ClearAllPoints()
+            if way then
+                row.known:SetPoint("TOPRIGHT", row.way, "TOPLEFT", -8, -3)
+            else
+                row.known:SetPoint("TOPRIGHT", -10, -7)
+            end
             row.way:SetShown(way)
             row.name:SetWidth(width)
             row.name:SetText(line.name)
             row.name:SetTextColor(Theme.Unpack(line.waited and "warn" or "text"))
-            row.sub:SetWidth(width)
-            row.sub:SetText(line.sub or "")
-            local height = 6 + TextHeight(row.name, "normal", width) + 6
-            if line.sub then height = height + 2 + TextHeight(row.sub, "small", width) end
-            height = math.max(ROW, height)
+            row.sub:SetText("")
+            local height = math.max(ROW, 6 + TextHeight(row.name, "normal", width) + 6)
             if index == 1 or y + height <= room then
                 row.restKey = index % 2 == 0 and "glassAlt" or "glass"
                 row:ClearAllPoints()
@@ -638,10 +665,11 @@ function Train:Refresh()
     -- Along the top: what it costs, what you carry, the way there.
     local count = #plan.ready
     local on = other ~= nil or training:IsOn()
-    self.costLabel:SetText(on and count > 0
-        and L.Format("Train now: %s", training.CostText(plan.cost or 0, plan.unknown or 0, count)) or "")
+    self.costLabel:SetText(on and count > 0 and training.CostText(plan.cost or 0, plan.unknown or 0, count) or "")
+    self.costLead:SetShown(on and count > 0)
     local held = not other and ns.Finder.MoneyHeld() or nil
-    self.haveLabel:SetText(held and L.Format("You have %s", training.Money(held)) or "")
+    self.haveLabel:SetText(held and training.Money(held) or "")
+    self.haveLead:SetShown(held ~= nil)
     local spot = not other and training:IsOn() and training:Nearest() or nil
     local where = training.Where(spot)
     self.wayButton:SetShown(not other and training:IsOn())
@@ -653,22 +681,16 @@ function Train:Refresh()
     local skipped = other and 0 or #plan.skipped
     local mine = not other and training:IsOn()
     local note = ""
-    if mine then
-        note = L["Right-click a spell to skip it."]
-        if skipped > 0 then note = note .. " " .. L.Format("%d skipped.", skipped) end
-    elseif other then
+    if other then
         note = L.Format("As last seen on %s, at level %d.", other.name or "?", other.level or 0)
     end
     self.skipNote:SetText(note)
     self.skippedButton:SetShown(mine and skipped > 0)
-    self.skippedButton:SetText(self.showSkipped and L["Hide Skipped"] or L["Show Skipped"])
-    self.skippedButton:SetWidth(self.skippedWidth)
+    local skipText = self.showSkipped and L["Hide Skipped"] or L.Format("Show Skipped (%d)", skipped)
+    self.skippedButton:SetText(skipText)
+    self.skippedButton:SetWidth(math.max(self.skippedWidth, Theme.TextWidth("small", skipText) + 24))
 
     local foot = on and Train.FootText(plan) or ""
-    if #lines > self.linesShown and self.linesShown > 0 then
-        foot = foot .. " " .. L.Format("%d to %d of %d. Scroll for more.", self.offset + 1,
-            self.offset + self.linesShown, #lines)
-    end
     self.foot:SetText(foot)
     return plan
 end
