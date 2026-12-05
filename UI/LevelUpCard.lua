@@ -33,7 +33,6 @@ local Finder = ns.Finder
 local WIDTH = 440
 local PAD = 22
 local ROW_GAP = 10
-local STEP = 26
 local BUTTON_H = 24
 local SPOT_KEY = "equipment.levelup"
 
@@ -133,14 +132,21 @@ function Card.NewPicks(found, from, to)
     return count, best
 end
 
+--- My Gear's reading of a scan: the gear to put on and the slot marks.
+function Card.ReadState(found)
+    local MyGear = ns.MyGear
+    return MyGear and MyGear.Read and MyGear:Read(found) or { ready = {} }
+end
+
 --- What the card shows for a level up from `from` to `to`, from a scan.
 -- @return { level, armor, ready = { links }, new, best, training } or nil
 --   when there is nothing to say.
-function Card.Read(found, from, to)
+--   `state` is My Gear's reading of the scan when it was made already
+--   (Card:Present makes it a frame ahead).
+function Card.Read(found, from, to, state)
     if not found then return nil end
     local player = found.player or Finder:Player()
-    local MyGear = ns.MyGear
-    local state = MyGear and MyGear.Read and MyGear:Read(found) or { ready = {} }
+    state = state or Card.ReadState(found)
     local new, best = Card.NewPicks(found, from, to)
     local read = {
         level = to,
@@ -167,22 +173,15 @@ local function UpArrow(parent, size)
     return arrow
 end
 
---- One numbered line: its number, its words, a second line and a button.
+--- One line: its words, a second line and a button. No number: the
+--- lines are not steps in order.
 function Card:BuildRow(index)
     local frame = self.frame
     local row = CreateFrame("Frame", nil, frame)
     row:SetWidth(WIDTH - PAD * 2)
 
-    local step = CreateFrame("Frame", nil, row)
-    step:SetSize(STEP, STEP)
-    step:SetPoint("TOPLEFT", 0, -2)
-    Theme.Fill(step, "glassActive")
-    Theme.Border(step, "metal")
-    row.number = Theme.CreateLabel(step, "large", "gilt", "CENTER")
-    row.number:SetPoint("CENTER", 0, 0)
-
     row.line = Theme.CreateLabel(row, "normal", "text")
-    row.line:SetPoint("TOPLEFT", STEP + 12, -4)
+    row.line:SetPoint("TOPLEFT", 0, -4)
     row.line:SetWordWrap(true)
     row.under = Theme.CreateLabel(row, "small", "muted")
     row.under:SetPoint("TOPLEFT", row.line, "BOTTOMLEFT", 0, -4)
@@ -232,11 +231,8 @@ function Card:Build()
     frame:Hide()
     self.frame = frame
 
-    self.kicker = Theme.CreateLabel(frame, "tiny", "gilt", "CENTER")
-    self.kicker:SetPoint("TOP", 0, -20)
-    self.kicker:SetText(L["LEVEL UP"])
     self.title = Theme.CreateLabel(frame, 26, "gilt", "CENTER")
-    self.title:SetPoint("TOP", self.kicker, "BOTTOM", 0, -8)
+    self.title:SetPoint("TOP", 0, -20)
     self.armor = Theme.CreateLabel(frame, "normal", "text", "CENTER")
     self.armor:SetPoint("TOP", self.title, "BOTTOM", 0, -8)
     self.armor:SetWidth(WIDTH - PAD * 2)
@@ -284,7 +280,7 @@ function Card:Place()
 end
 
 local function SetRow(row, line, under, label, run)
-    local width = WIDTH - PAD * 2 - STEP - 12
+    local width = WIDTH - PAD * 2
     row.button:SetText(label)
     local buttonWidth = math.max(90, Theme.TextWidth("small", label) + 28)
     row.button:SetWidth(buttonWidth)
@@ -296,7 +292,7 @@ local function SetRow(row, line, under, label, run)
     row.under:SetShown(under ~= nil and under ~= "")
     local height = 4 + TextHeight(row.line, 14)
     if under and under ~= "" then height = height + 4 + TextHeight(row.under, 12) end
-    height = math.max(STEP + 4, BUTTON_H, math.ceil(height + 2))
+    height = math.max(BUTTON_H, math.ceil(height + 2))
     row:SetHeight(height)
     return height
 end
@@ -306,7 +302,7 @@ function Card:Fill(read)
     self:Build()
     self.read = read
     self.title:SetText(L.Format("Level %d", read.level))
-    local y = 20 + TextHeight(self.kicker, 10) + 8 + TextHeight(self.title, 26)
+    local y = 20 + TextHeight(self.title, 26)
     if read.armor then
         self.armor:SetText(L.Format("You can wear %s now.", Card.ArmorWord(read.armor)))
         self.armor:Show()
@@ -365,7 +361,6 @@ function Card:Fill(read)
     for index, row in ipairs(self.rows) do
         local line = lines[index]
         if line then
-            row.number:SetText(tostring(index))
             if index > 1 then y = y + ROW_GAP end
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", PAD, -y)
@@ -439,7 +434,7 @@ function Card:TryShow()
         Finder:ScanInBackground(function(scan)
             Card.asking = nil
             if scan and Card.pending == wait and not InFight() then Card:Present(scan, wait) end
-        end)
+        end, true)
         return false
     end
     return self:Present(found, wait)
@@ -448,9 +443,27 @@ end
 function Card:Present(found, wait)
     self.pending = nil
     if ns.charDB then ns.charDB.levelUpCardShown = wait.to end
-    local read = Card.Read(found, wait.from, wait.to)
-    if not read then return false end
-    return self:Show(read)
+    local after = C_Timer and C_Timer.After
+    if type(after) ~= "function" then
+        local read = Card.Read(found, wait.from, wait.to)
+        return read and self:Show(read) or false
+    end
+    -- Over two frames: reading the scan for My Gear and counting what the
+    -- level opened took about 5 ms together in one frame, once a level.
+    local turn = {}
+    self.presenting = turn
+    local state = Card.ReadState(found)
+    local ran, shown = false, false
+    after(0, function()
+        ran = true
+        -- A newer level's card is on its way: that one shows.
+        if Card.presenting ~= turn then return end
+        Card.presenting = nil
+        local read = Card.Read(found, wait.from, wait.to, state)
+        shown = read and Card:Show(read) or false
+    end)
+    if ran then return shown end
+    return true
 end
 
 --- The character went up a level (PLAYER_LEVEL_UP's first value is the

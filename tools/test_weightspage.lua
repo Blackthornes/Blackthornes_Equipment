@@ -8,11 +8,13 @@ local suite = env.NewSuite("weightspage")
 local ns = env.Load()
 _G.UnitClass = function() return "Hunter", "HUNTER" end
 
-local WeightsUI, Weights = ns.WeightsPage, ns.Weights
+local Weights = ns.Weights
 
 ns.HandleSlash("weights")
-suite.check("/beq weights opens Settings on Stat Weights", WeightsUI:IsShown() and ns.SettingsUI:IsShown()
-    and ns.GearWindow.tab == "settings" and ns.db.settingsPage == "weights")
+-- The one Settings window draws a copy of the page (UI/SettingsOnePages.lua).
+local WeightsUI = ns.OnePages.weights
+suite.check("/beq weights opens Settings on Stat Weights", WeightsUI ~= nil and ns.SettingsUI:IsShown()
+    and ns.OneSettings.Window.addon == "equipment" and ns.OneSettings.Window.page == "weights")
 suite.check("there is no window of its own", ns.WeightsUI == nil and _G.BlackthornesEquipmentWeights == nil)
 suite.check("on the player's class", WeightsUI.class == "HUNTER", WeightsUI.class)
 suite.check("and the spec gear is judged by", WeightsUI.spec == "beast", WeightsUI.spec)
@@ -22,8 +24,9 @@ suite.check("the spec picker reads Beast Mastery",
     WeightsUI.specPicker.text:GetText() == "Beast Mastery", WeightsUI.specPicker.text:GetText())
 suite.check("the status says the built-in weights are in use",
     WeightsUI.status:GetText():find("uses the built-in weights", 1, true), WeightsUI.status:GetText())
-suite.check("and that this is the spec gear is judged by",
-    WeightsUI.status:GetText():find("judged by this spec", 1, true))
+suite.check("the status keeps one sentence",
+    not WeightsUI.status:GetText():find("judged by this spec", 1, true), WeightsUI.status:GetText())
+suite.check("no notes under the rows", rawget(WeightsUI, "hint") == nil and rawget(WeightsUI, "goldHint") == nil)
 suite.check("there is nothing to reset yet", not WeightsUI.reset:IsShown())
 
 -- Picks an option the way a click does: open the menu, click its line.
@@ -115,10 +118,10 @@ suite.check("reset puts every weight back",
     not Weights:IsCustom("HUNTER", "beast") and Row("crit").box:GetText() == "12")
 
 -- Another page and back: the page keeps the class and spec picked.
-ns.SettingsUI.pages:Show("gear")
-suite.check("on another page it is not showing", not WeightsUI:IsShown())
-ns.SettingsUI.pages:Show("weights")
-suite.check("picked from the list it shows again", WeightsUI:IsShown() and WeightsUI.class == "HUNTER")
+ns.OneSettings.Window:PickPage("gear")
+suite.check("on another page it is not showing", ns.OneSettings.Window.page == "gear")
+ns.OneSettings.Window:PickPage("weights")
+suite.check("picked from the list it shows again", ns.OneSettings.Window.page == "weights" and WeightsUI.class == "HUNTER")
 
 -- Dark glass rows, the stats down the left and the weapon kinds down the
 -- right, each with room for its whole name.

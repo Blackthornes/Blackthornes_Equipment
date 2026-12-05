@@ -83,8 +83,16 @@ local function Read(item, bag, slot)
         if Backup and not advice.upgrade and Backup:InSet(link) then
             advice.backup, advice.sell = true, false
         end
+        -- A piece of the Off Spec's outfit (Logic/OffSpec.lua): kept like
+        -- the backup set. A Discord report on 2.5.0: Off Spec boots taken
+        -- as a quest reward went under Butler's Look at it.
+        local OffSpec = ns.OffSpec
+        if OffSpec and not advice.upgrade and not advice.backup and OffSpec:On() and OffSpec:InOutfit(link) then
+            advice.offSpec, advice.sell = true, false
+        end
         -- No use to the character playing: is it an upgrade for another?
-        if not advice.upgrade and not advice.backup and type(result) == "table" and ns.Alts then
+        if not advice.upgrade and not advice.backup and not advice.offSpec
+            and type(result) == "table" and ns.Alts then
             local alt = ns.Alts:BestFor(link, bag, slot)
             if alt then advice.alt = { key = alt.key, gain = alt.gain, level = alt.level } end
         end
@@ -108,6 +116,8 @@ end
 --            tooltip counts while this class could wear it
 --   backup   true for a piece of the backup weapon set (Backup:InSet):
 --            keep it; never sold, broken or mailed away; never with `alt`
+--   offSpec  true for a piece of the Off Spec's outfit (OffSpec:InOutfit),
+--            while an Off Spec is picked: kept the same as `backup`
 --   alt      when it is no upgrade here but is for another of the player's
 --            characters on this realm and side (Alts:BestFor): { key (that
 --            character's GUID), gain (whole percent, nil for an empty

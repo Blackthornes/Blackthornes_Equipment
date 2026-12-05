@@ -98,7 +98,7 @@ suite.check("by both scores against the two-hander's", paired
 Tooltip.ForgetLines()
 local lines = Tooltip:WorkOutLines("item:5", false)
 local first = lines[1]
-suite.check("the tooltip says Main Spec: +N% with the sword", first and first.label == "Main Spec:"
+suite.check("the tooltip says Retribution: +N% with the sword", first and first.label == "Retribution:"
     and first.answer:find("^%+%d+%% with ") ~= nil and first.answer:find("item:3", 1, true) ~= nil,
     first and first.answer)
 local says = false
@@ -133,8 +133,8 @@ for _, r in ipairs(Find.rows) do
     local l = r:IsShown() and rawget(r, "line")
     if l and l.pair and l.pair.owned then row = r end
 end
-suite.check("the row says with the sword, in your bags", row
-    and row.item:GetText():find("with item:3, in your bags", 1, true) ~= nil, row and row.item:GetText())
+suite.check("the row's hover says with the sword, in your bags", row and row.notes[1]
+    and row.notes[1][1]:find("with item:3, in your bags", 1, true) ~= nil, row and row.item:GetText())
 suite.check("tagged Pair, under Off Hand", row and row.item:GetText():find("Pair", 1, true) ~= nil
     and row.slot:GetText() ~= "Both Hands", row and row.slot:GetText())
 
@@ -160,7 +160,7 @@ for _, r in ipairs(Find.rows) do
 end
 suite.check("Find Upgrades lists it, tagged Backup", backupRow
     and backupRow.item:GetText():find("Backup", 1, true) ~= nil
-    and backupRow.item:GetText():find("in your backup set", 1, true) ~= nil,
+    and backupRow.notes[1] and backupRow.notes[1][1]:find("in your backup set", 1, true) ~= nil,
     backupRow and backupRow.item:GetText())
 
 -- 5.
@@ -191,7 +191,7 @@ env.bags[0][3] = "item:5"
 Backup:Forget()
 Backup:Check()
 suite.check("a banner when the pair starts to win", #banners == 1
-    and banners[1].title == "BACKUP WEAPON SET", #banners)
+    and banners[1].title == "Backup Weapon Set", #banners)
 suite.check("it names the worn two-hander", banners[1] and banners[1].line:find("item:1", 1, true) ~= nil)
 suite.check("with Put Them On and Not Now", banners[1] and banners[1].actions[1].text == "Put Them On"
     and banners[1].actions[2].text == "Not Now")

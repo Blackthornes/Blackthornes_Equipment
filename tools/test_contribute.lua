@@ -138,7 +138,14 @@ farmer.ns.db.learnedVendors = { [700001] = { name = "Mine", zone = "Elwynn Fores
 print("\nchoosing")
 local C = ana.ns.Contribute
 check("off by default", C:On(), false)
-check("the shipped list names six whole names", #C:Recipients(), 6)
+check("the shipped list names seven whole names", #C:Recipients(), 7)
+do
+    local hasFury = false
+    for _, entry in ipairs(C:Recipients()) do
+        if entry.name == "Blackthornes Fury" then hasFury = true end
+    end
+    check("Blackthornes Fury is on the shipped list", hasFury, true)
+end
 current = farmer
 check("Blackthornes Farmer receives", farmer.ns.Contribute:Receiving())
 current = wither

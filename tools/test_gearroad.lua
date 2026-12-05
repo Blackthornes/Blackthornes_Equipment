@@ -100,13 +100,13 @@ suite.check("Now first, the goal last, four between at most", #road.stops == 6
 local plate
 for _, stop in ipairs(road.stops) do if stop.kind == "armor" then plate = stop end end
 suite.check("plate opens at 40 for a warrior, and names its stop", plate and plate.level == 40
-    and Road.Head(plate) == "PLATE OPENS", Levels())
-suite.check("the list head says the level too", plate and Road.ListHead(plate) == "LEVEL 40, PLATE OPENS",
+    and Road.Head(plate) == "Plate Opens", Levels())
+suite.check("the list head says the level too", plate and Road.ListHead(plate) == "Level 40, Plate Opens",
     plate and Road.ListHead(plate))
 local uldaman
 for _, stop in ipairs(road.stops) do if stop.level == 44 then uldaman = stop end end
 suite.check("a dungeon's best piece names its stop", uldaman and uldaman.kind == "dungeon"
-    and Road.Head(uldaman) == "ULDAMAN", Levels())
+    and Road.Head(uldaman) == "Uldaman", Levels())
 suite.check("Now holds what can be worn today", IDs(road.stops[1].steps) == "1", IDs(road.stops[1].steps))
 local goal = road.stops[6]
 suite.check("the goal holds the best piece per slot, in slot order", IDs(goal.steps) == "2,6,10", IDs(goal.steps))
@@ -135,7 +135,7 @@ suite.check("mail opens at 40 for a hunter", Road.ArmorAhead("HUNTER", 20) == 40
 suite.check("nothing opens past it", Road.ArmorAhead("HUNTER", 41) == nil and Road.ArmorAhead("MAGE", 10) == nil)
 local more = Road.Read({ all = { [1] = { Pick(1, 1, 21, 5) }, [5] = { Pick(2, 1, 21, 5) },
     [7] = { Pick(3, 1, 21, 5) } } }, { level = 20, class = "MAGE" })
-suite.check("a plain stop says its level", Road.Head(more.stops[2]) == "LEVEL 21", Road.Head(more.stops[2]))
+suite.check("a plain stop says its level", Road.Head(more.stops[2]) == "Level 21", Road.Head(more.stops[2]))
 
 -- 4.
 -- 4.
@@ -162,7 +162,7 @@ local at30 = Stop(30)
 suite.check("the worse helm at 30 is left out", at30 and IDs(at30.steps) == "1303", at30 and IDs(at30.steps))
 suite.check("the goal is last", road.stops[#road.stops].kind == "goal")
 local card = Road.cards[1]
-suite.check("the first card says NOW", card:IsShown() and card.head:GetText() == "NOW" and card.dot.number:GetText() == "20")
+suite.check("the first card says Now", card:IsShown() and card.head:GetText() == "Now" and card.dot.number:GetText() == "20")
 suite.check("and is picked", rawget(card, "picked") == true)
 local row = Road.rows[1]
 suite.check("the list shows Now's piece", row and row:IsShown() and rawget(row, "pick").itemID == 1101)
@@ -176,7 +176,7 @@ suite.check("a later piece says its level", row.where:GetText():find("You can we
     row.where:GetText())
 suite.check("and can't be a quest yet", rawget(row.button, "dimmed") == true)
 Click(Road.cards[#road.stops])
-suite.check("the goal card counts done slots", Road.cards[#road.stops].more:GetText():find("of 17 slots done", 1, true) ~= nil,
+suite.check("the goal card counts done slots", Road.cards[#road.stops].more:GetText():find(" of 17", 1, true) ~= nil and Road.cards[#road.stops].more:GetText():find("Done:", 1, true) ~= nil,
     Road.cards[#road.stops].more:GetText())
 suite.check("the goal list has a piece per slot", #Road.road.stops[#road.stops].steps == 3,
     #Road.road.stops[#road.stops].steps)

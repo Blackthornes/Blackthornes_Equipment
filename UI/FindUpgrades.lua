@@ -57,6 +57,12 @@ local CELL_GAP = 6
 local ROWS = 22
 -- Lines the mouse wheel moves.
 local WHEEL = 3
+-- Who Makes It: the rows made at the start (more are made when a trip has
+-- more steps), a step's least height, where its words start.
+local TRIP_STEPS = 8
+local TRIP_ROW = 24
+local TRIP_TEXT_X = 26
+local TRIP_DONE = [[Interface\RaidFrame\ReadyCheck-Ready]]
 
 -- The sheet lists this many places at most, then "and N more".
 local SHEET_SOURCES = 12
@@ -505,7 +511,7 @@ function Find:SyncFilters()
 end
 
 local function Heading(parent, text, y)
-    local label = Theme.CreateLabel(parent, "tiny", "gilt")
+    local label = Theme.CreateLabel(parent, "small", "gilt")
     label:SetPoint("TOPLEFT", 12, y)
     label:SetText(text)
     return label
@@ -540,7 +546,7 @@ function Find:BuildFilters(width)
 
     -- FROM: a tick box for each kind of source, with how many it has.
     local y = -10
-    Heading(panel, L["FROM"], y)
+    Heading(panel, L["From"], y)
     y = y - 18
     self.sourceBoxes, self.sourceCounts = {}, {}
     for _, entry in ipairs(FinderUI.SOURCE_BOXES) do
@@ -580,7 +586,7 @@ function Find:BuildFilters(width)
 
     -- SLOT: every slot, or one.
     y = y - 8
-    Heading(panel, L["SLOT"], y)
+    Heading(panel, L["Slot"], y)
     y = y - 18
     local slot = Widgets.CreateChoice(panel, {
         min = 0, max = #Groups(), step = 1, value = self:SlotIndex(), width = inner,
@@ -598,7 +604,7 @@ function Find:BuildFilters(width)
     if Find.AuctionOn() then
         local AG = ns.AuctionGear
         y = y - 8
-        Heading(panel, L["AUCTION PRICE"], y)
+        Heading(panel, L["Auction Price"], y)
         y = y - 18
         local most = Widgets.CreateChoice(panel, {
             min = 1, max = #AG.MOST, step = 1, value = Find.MostIndex(), width = inner,
@@ -623,7 +629,7 @@ function Find:BuildFilters(width)
 
     -- NARROW IT DOWN: the old window's switches, each with its own words.
     y = y - 8
-    Heading(panel, L["NARROW IT DOWN"], y)
+    Heading(panel, L["Narrow It Down"], y)
     y = y - 18
     local zone = Widgets.CreateCheckbox(panel, L["This Zone Only"], function(checked)
         FinderUI:SetZoneOnly(checked)
@@ -631,7 +637,7 @@ function Find:BuildFilters(width)
         Find:Narrow()
     end, FinderUI:ZoneOnly())
     zone:SetPoint("TOPLEFT", 12, y)
-    Tip(zone, L["This Zone Only"], L["Only upgrades from the zone you're in, plus dungeon drops and gear you can make. The list changes as you travel."])
+    Tip(zone, L["This Zone Only"], L["Only upgrades from the zone you're in, plus dungeon drops and gear you can make."])
     self.zoneBox = zone
     y = y - 22
     -- Solo Quests Only and Quest Level are the upgrade quest's too
@@ -717,6 +723,14 @@ function Find.AuctionAgeText()
     local ago = AG and AG.Ago(AG:LastScan())
     if not ago then return "" end
     return L.Format("Prices are from your last scan, %s ago.", ago)
+end
+
+--- A scan finished with the same gear on sale: only the words for how long
+--- ago it was change, on the page and on the open sheet.
+function Find:ScanAgeMoved()
+    if not (self.page and self:IsShown()) then return end
+    if self.auctionAge then self.auctionAge:SetText(Find.AuctionAgeText()) end
+    if self.picked then self:PaintSheet() end
 end
 
 --- The count beside each source's tick box.
@@ -923,6 +937,9 @@ function Find:BuildRow(index)
         if line and type(line.pick.link) == "string" then
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             pcall(GameTooltip.SetHyperlink, GameTooltip, line.pick.link)
+            for _, note in ipairs(rawget(self, "notes") or {}) do
+                GameTooltip:AddLine(note[1], Theme.Unpack(note[2] == "muted" and "text" or note[2]))
+            end
             GameTooltip:Show()
         end
     end)
@@ -979,12 +996,15 @@ function Find:FillRow(row, line)
     if ns.Tracking and ns.Tracking:IsTracked(pick.itemID) then
         name = name .. "  " .. Colored("accent", L["Tracking"])
     end
+    -- Tags stay on the name line; what each tag means goes to the
+    -- row's hover, so every row reads as one line.
+    local notes = {}
     -- With two gain columns, a row that helps only one spec says so.
     if self:Dual() and self:ShowWhich() == "both" then
         if line.main and not line.off then
-            name = name .. "\n" .. Colored("muted", L["Main only"])
+            notes[#notes + 1] = { L["Main only"], "muted" }
         elseif line.off and not line.main then
-            name = name .. "\n" .. Colored("offSpec", L["Off only"])
+            notes[#notes + 1] = { L["Off only"], "offSpec" }
         end
     end
     if line.pair and line.pair.owned then
@@ -992,19 +1012,21 @@ function Find:FillRow(row, line)
         local partner = ns.Items.ShowLink(line.pair.link) or ""
         local words = line.pair.owned == "bank" and L.Format("with %s, in your bank", partner)
             or L.Format("with %s, in your bags", partner)
-        name = name .. "  " .. Colored("accent", L["Pair"]) .. "\n" .. Colored("muted", words)
+        name = name .. "  " .. Colored("accent", L["Pair"])
+        notes[#notes + 1] = { words, "muted" }
     elseif line.pair then
-        name = name .. "\n" .. Colored("accent", L["Pair"])
+        name = name .. "  " .. Colored("accent", L["Pair"])
     elseif line.backup then
-        name = name .. "  " .. Colored("accent", L["Backup"]) .. "\n"
-            .. Colored("muted", L.Format("Beats %s in your backup set", ns.Items.ShowLink(line.backup.link) or ""))
+        name = name .. "  " .. Colored("accent", L["Backup"])
+        notes[#notes + 1] = { L.Format("Beats %s in your backup set", ns.Items.ShowLink(line.backup.link) or ""), "muted" }
     end
     -- Gear only a crafter can wear says the skill, in amber while you
     -- lack it.
     local wear = ns.Crafting.WearText(pick)
     if wear then
-        name = name .. "\n" .. Colored(ns.Crafting.WearWaits(pick) and "warn" or "muted", wear)
+        notes[#notes + 1] = { wear, ns.Crafting.WearWaits(pick) and "warn" or "muted" }
     end
+    row.notes = notes
     row.item:SetText(name)
     row.slot:SetText(line.slotName or "")
 
@@ -1014,13 +1036,13 @@ function Find:FillRow(row, line)
     local source = line.sources[1]
     local where = source and FinderUI.WhereOf(line) or ""
     where = FinderUI.MarkZone(where or "", quest and quest.Zone())
-    if source then where = Colored(FinderUI.KIND_COLORS[source.kind] or "text", Finder.Label(source)) .. "  " .. where end
+    if source then where = Colored(FinderUI.KindColor(source), Finder.Label(source)) .. "  " .. where end
     -- A pair: where each of the two comes from.
     local partner = line.pair and line.pairSources and line.pairSources[1]
     if partner then
         local other = FinderUI.WhereOf({ sources = line.pairSources }) or ""
         other = FinderUI.MarkZone(other, quest and quest.Zone())
-        where = where .. "\n+ " .. Colored(FinderUI.KIND_COLORS[partner.kind] or "text", Finder.Label(partner))
+        where = where .. "\n+ " .. Colored(FinderUI.KindColor(partner), Finder.Label(partner))
             .. "  " .. other
     end
     if pick.needs then
@@ -1338,18 +1360,20 @@ function Find.PlaceText(pick, source, zone)
 end
 
 --- The sheet's lines for an auction house source: "Lowest price: 4g 20s",
---- "2 for sale at your last scan, 2 hours ago.", "You have 11g 4s."
+--- "You have 11g 4s.", then the price's hover, "2 for sale at your last
+--- scan, 2 hours ago." (or nil).
 function Find.AuctionLines(source)
     local lines = {}
     local price = Finder.Money(source.price)
     if price then lines[#lines + 1] = L.Format("Lowest price: %s", price) end
-    local ago = ns.AuctionGear and ns.AuctionGear.Ago(source.at or source.seen)
-    if source.count and ago then
-        lines[#lines + 1] = Colored("muted", L.Format("%d for sale at your last scan, %s ago.", source.count, ago))
-    end
+    -- The scan's time is asked for now: a pick kept from an older look still
+    -- carries the time of the scan before.
+    local AG = ns.AuctionGear
+    local ago = AG and AG.Ago((AG.LastScan and AG:LastScan()) or source.at or source.seen)
+    local scan = source.count and ago and L.Format("%d for sale at your last scan, %s ago.", source.count, ago) or nil
     local held = Finder.Money(Finder.MoneyHeld())
     if held then lines[#lines + 1] = L.Format("You have %s.", held) end
-    return lines
+    return lines, scan
 end
 
 --- The auction house source of a line, from its filtered sources, or nil.
@@ -1384,7 +1408,7 @@ function Find:Actions(line)
     if quest and not (auction and not can) then
         actions[#actions + 1] = { key = "quest", text = L["Make It My Quest"], primary = true,
             dimmed = not can, why = why,
-            tip = L["It becomes your upgrade quest, with steps to get it. A green Quest tag marks it here."],
+            tip = L["It becomes your upgrade quest, with steps to get it."],
             run = function() FinderUI:Follow(pick) end }
     end
     if auction then
@@ -1405,7 +1429,8 @@ function Find:Actions(line)
     local queue = ns.TradeskillsQueue
     local craft = queue and queue:Available() and queue.CraftSource(pick.sources) or nil
     if craft then
-        actions[#actions + 1] = { key = "queue", text = L["Queue It"], run = function()
+        -- "Queued" once Tradeskills holds it, as the Upgrade Quest's button says.
+        actions[#actions + 1] = { key = "queue", text = queue:Label(pick.itemID, craft), run = function()
             queue:Queue(craft)
             Find:PaintSheet()
         end }
@@ -1462,13 +1487,24 @@ function Find:BuildSheet(left, width)
     notes:SetWidth(inner)
     notes:SetWordWrap(true)
     self.sheetNotes = notes
+    -- The auction price's hover: how many were for sale at the last scan.
+    local notesHover = CreateFrame("Frame", nil, hold)
+    notesHover:SetAllPoints(notes)
+    notesHover:EnableMouse(true)
+    notesHover:SetScript("OnEnter", function(frame)
+        if not Find.sheetScanTip then return end
+        GameTooltip:SetOwner(frame, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(Find.sheetScanTip, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    notesHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     self:BuildWhy(hold, inner)
 
     local rule = Theme.CreateDivider(hold, "border")
     self.sheetRule = rule
-    local heading = Theme.CreateLabel(hold, "tiny", "gilt")
-    heading:SetText(L["WHERE TO GET IT"])
+    local heading = Theme.CreateLabel(hold, "small", "gilt")
+    heading:SetText(L["Where to Get It"])
     self.sheetHeading = heading
 
     self.sheetPlaces = {}
@@ -1490,6 +1526,8 @@ function Find:BuildSheet(left, width)
     why:Hide()
     self.sheetWhy = why
 
+    self:BuildTrip(hold, inner)
+
     self.sheetButtons = {}
     for index = 1, 5 do
         local button
@@ -1509,6 +1547,139 @@ function Find:BuildSheet(left, width)
         button:Hide()
         self.sheetButtons[index] = button
     end
+end
+
+--- Who Makes It: the steps gear an alt makes takes to your bags (a
+--- player asked, the owner said build it, 2026-12-03). A well with a
+--- title line and one dark glass row per step: done steps muted with a
+--- gold tick, the one waiting now lit with a gold left edge, later ones
+--- dim. Read from Tradeskills (TradeskillsQueue:Trip).
+function Find:BuildTrip(hold, inner)
+    local trip = Theme.CreatePanel(hold, "well", "border")
+    trip:Hide()
+    self.sheetTrip = trip
+    local title = Theme.CreateLabel(trip, "normal", "text")
+    title:SetPoint("TOPLEFT", 10, -7)
+    title:SetWordWrap(true)
+    trip.title = title
+    local under = trip:CreateTexture(nil, "ARTWORK")
+    under:SetHeight(1)
+    under:SetColorTexture(Theme.Unpack("border"))
+    trip.under = under
+    trip.rows = {}
+    for index = 1, TRIP_STEPS do self:TripRow(index) end
+end
+
+--- The block's row for one step, made when first needed: a trip can have
+--- more steps than the rows made at the start (bug pass, 2026-12-04: a
+--- craft short of five materials lost its last steps).
+function Find:TripRow(index)
+    local trip = self.sheetTrip
+    if trip.rows[index] then return trip.rows[index] end
+    local row = CreateFrame("Frame", nil, trip)
+    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
+    row.background = Theme.Fill(row, row.restKey)
+    local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    line:SetPoint("BOTTOMLEFT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetHeight(1)
+    line:SetColorTexture(Theme.Unpack("border", 0.6))
+    local edge = row:CreateTexture(nil, "ARTWORK")
+    edge:SetPoint("TOPLEFT")
+    edge:SetPoint("BOTTOMLEFT")
+    edge:SetWidth(3)
+    edge:SetColorTexture(Theme.Unpack("accentHi"))
+    row.edge = edge
+    local tick = row:CreateTexture(nil, "ARTWORK")
+    tick:SetSize(12, 12)
+    tick:SetPoint("TOPLEFT", 8, -6)
+    tick:SetTexture(TRIP_DONE)
+    pcall(tick.SetDesaturated, tick, true)
+    pcall(tick.SetVertexColor, tick, Theme.Unpack("accent"))
+    row.tick = tick
+    local now = Arrow(row, 11)
+    now:ClearAllPoints()
+    now:SetPoint("TOPLEFT", 9, -6)
+    pcall(now.SetRotation, now, math.pi / 2)
+    pcall(now.SetVertexColor, now, Theme.Unpack("accentHi"))
+    row.now = now
+    local dot = row:CreateTexture(nil, "ARTWORK")
+    dot:SetSize(5, 5)
+    dot:SetPoint("TOPLEFT", 12, -10)
+    dot:SetColorTexture(Theme.Unpack("border"))
+    row.dot = dot
+    local text = Theme.CreateLabel(row, "small", "text")
+    text:SetPoint("TOPLEFT", TRIP_TEXT_X, -5)
+    text:SetWordWrap(true)
+    row.text = text
+    local when = Theme.CreateLabel(row, "tiny", "good")
+    when:SetPoint("TOPRIGHT", -8, -6)
+    row.when = when
+    row:Hide()
+    trip.rows[index] = row
+    return row
+end
+
+--- Lay the Who Makes It block from `bottom` up, for the line picked.
+-- @return its height, or 0 when it is hidden
+function Find:PaintTrip(line, bottom, inner)
+    local trip = self.sheetTrip
+    if not trip then return 0 end
+    local queue = ns.TradeskillsQueue
+    local data, source
+    if queue and queue.Trip then
+        data, source = queue:Trip(queue.CraftSource(line.pick.sources))
+    end
+    if not data then
+        trip:Hide()
+        self.tripSteps = nil
+        return 0
+    end
+    local steps = queue.TripSteps(data, source, queue.ButlerOn())
+    self.tripSteps = steps
+    local hold = self.sheetHold
+
+    trip.title:SetWidth(inner - 20)
+    trip.title:SetText(Colored("heading", L["Who Makes It:"]) .. " " .. queue.TripTitle(data, source))
+    local y = 7 + TextHeight(trip.title, "normal", inner - 20) + 7
+    trip.under:ClearAllPoints()
+    trip.under:SetPoint("TOPLEFT", trip, "TOPLEFT", 1, -y)
+    trip.under:SetPoint("TOPRIGHT", trip, "TOPRIGHT", -1, -y)
+    y = y + 1
+
+    for index = 1, math.max(#steps, #trip.rows) do
+        local step = steps[index]
+        local row = step and self:TripRow(index) or trip.rows[index]
+        row:SetShown(step ~= nil)
+        if step then
+            local kind = step.kind
+            local whenWidth = 0
+            row.when:SetText(step.when or "")
+            if step.when then whenWidth = Theme.TextWidth("tiny", step.when) + 12 end
+            local width = inner - 2 - TRIP_TEXT_X - 8 - whenWidth
+            row.text:SetWidth(width)
+            row.text:SetText(step.text)
+            row.text:SetTextColor(Theme.Unpack(kind == "now" and "text" or kind == "done" and "muted" or "dim"))
+            row.background:SetColorTexture(Theme.Unpack(kind == "now" and "glassActive" or row.restKey))
+            row.edge:SetShown(kind == "now")
+            row.tick:SetShown(kind == "done")
+            row.now:SetShown(kind == "now")
+            row.dot:SetShown(kind == "next")
+            local tall = math.max(TRIP_ROW, TextHeight(row.text, "small", width) + 10)
+            row:SetHeight(tall)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", trip, "TOPLEFT", 1, -y)
+            row:SetPoint("TOPRIGHT", trip, "TOPRIGHT", -1, -y)
+            y = y + tall
+        end
+    end
+    local height = y + 1
+    trip:SetHeight(height)
+    trip:ClearAllPoints()
+    trip:SetPoint("BOTTOMLEFT", hold, "BOTTOMLEFT", 12, bottom)
+    trip:SetPoint("BOTTOMRIGHT", hold, "BOTTOMRIGHT", -12, bottom)
+    trip:Show()
+    return height
 end
 
 --- Why It's Better: the plain line, a bar for each stat that goes up or
@@ -1774,8 +1945,11 @@ function Find:PaintSheet()
     -- On the auction house: its price at the last scan, how many, and the
     -- gold you carry.
     local auction = Find.AuctionSource(line)
+    self.sheetScanTip = nil
     if auction then
-        for _, words in ipairs(Find.AuctionLines(auction)) do notes[#notes + 1] = words end
+        local lines, scan = Find.AuctionLines(auction)
+        for _, words in ipairs(lines) do notes[#notes + 1] = words end
+        self.sheetScanTip = scan
     end
     self.sheetNotes:SetText(table.concat(notes, "\n"))
     self.sheetNotes:ClearAllPoints()
@@ -1805,6 +1979,9 @@ function Find:PaintSheet()
     else
         self.sheetWhy:Hide()
     end
+    -- Who Makes It, over the buttons.
+    local tripHeight = self:PaintTrip(line, foot + 4, inner)
+    if tripHeight > 0 then foot = foot + 4 + tripHeight + 6 end
 
     -- Every place that fits above the buttons, then how many more.
     local okHeight, height = pcall(hold.GetHeight, hold)
@@ -1985,27 +2162,22 @@ function Find.FooterText(shown, total, waiting, amber, specs, onSale)
     if specs then
         parts[#parts + 1] = L.Format("%d upgrades for %s, %d for %s.", specs[1], specs[2], specs[3], specs[4])
     elseif shown == 1 then
-        parts[#parts + 1] = L["1 upgrade you can go and get."]
+        parts[#parts + 1] = L["1 upgrade."]
     elseif shown > 1 then
-        parts[#parts + 1] = L.Format("%d upgrades you can go and get.", shown)
+        parts[#parts + 1] = L.Format("%d upgrades.", shown)
     end
-    -- "4 are on the auction house."
-    if (onSale or 0) == 1 then
-        parts[#parts + 1] = L["1 is on the auction house."]
-    elseif (onSale or 0) > 1 then
-        parts[#parts + 1] = L.Format("%d are on the auction house.", onSale)
+    -- "4 on the auction house."
+    if (onSale or 0) > 0 then
+        parts[#parts + 1] = L.Format("%d on the auction house.", onSale)
     end
     local hidden = math.max(0, total - shown)
-    if hidden == 1 then
-        parts[#parts + 1] = L["Your filters hide 1 more."]
-    elseif hidden > 1 then
-        parts[#parts + 1] = L.Format("Your filters hide %d more.", hidden)
+    if hidden > 0 then
+        parts[#parts + 1] = L.Format("%d hidden by your filters.", hidden)
     end
-    if amber then parts[#parts + 1] = Colored("warn", L["Amber gear is for later: it says what it waits on."]) end
     if (waiting or 0) > 0 then
         parts[#parts + 1] = Colored("dim", (L.Format("  Still asking the server about %d items.", waiting):gsub("^%s+", "")))
     end
-    return table.concat(parts, "  ")
+    return table.concat(parts, " ")
 end
 
 --- What an empty list says, and the button under it.

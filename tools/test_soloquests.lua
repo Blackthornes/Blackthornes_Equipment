@@ -84,9 +84,9 @@ Finder:SetSoloOnly(true)
 suite.check("ticking it saves it", ns.db.soloQuestsOnly == true and Finder:SoloOnly())
 suite.check("group and dungeon quests are gone", Offered() == "1002,1001", Offered())
 
-ns.SettingsUI:Show()
-suite.check("Settings shows it ticked", ns.SettingsUI.controls.soloQuests:GetChecked())
-ns.SettingsUI.controls.soloQuests:GetScript("OnClick")(ns.SettingsUI.controls.soloQuests)
+local solo = env.SettingsControl(ns, "equipment", "quest", "Quest Filters:"):GetChildren()
+suite.check("Settings shows it ticked", solo:GetChecked())
+solo:GetScript("OnClick")(solo)
 suite.check("unticked in Settings", ns.db.soloQuestsOnly == false)
 suite.check("the list follows", Offered() == "1003,1004,1002", Offered())
 ns.SettingsUI:Hide()
@@ -167,6 +167,8 @@ S.ITEMS[1008] = { 15, 18, 0, 0, 0, q = { 23 } }
 ns.FOREVER_DUNGEON_QUESTS = { [20] = { "36", "Into the Mine", 15, 18, "", 0, "Someone", "Elwynn Forest", 40, 40, 0, 0 } }
 ns.DUNGEON_QUESTS = { [21] = { "36", "Down Below", 15, 18, "", 0, "Someone", "Elwynn Forest", 40, 40, 0, 0 },
     [23] = { "99", "The Core", 15, 18, "", 0, "Someone", "Elwynn Forest", 40, 40, 0, 0 } }
+-- The pretend quests take real quest IDs: nothing real comes before them.
+for id = 20, 23 do S.NEEDS[id], ns.QUEST_SIDES[id] = nil, nil end
 Finder:MarkStale()
 
 local learned = Finder:SourcesFor(1006, player)[1]

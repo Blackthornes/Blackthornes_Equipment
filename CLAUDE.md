@@ -40,8 +40,9 @@ repos together. UI overlap and Settings ideas waiting on the owner are in
 
 Before every PR, follow `.claude/skills/verify/SKILL.md`: a bug fix starts
 with a test that fails the way the game failed; act the steps out in the
-fake game; run `python tools/check_house_rules.py` (player words and dark
-glass, lines this change adds) and `python tools/checklist_for_change.py`
+fake game; run `python tools/check_house_rules.py` (player words, labels, dots,
+dark glass, colors, Settings switches, muted sounds and German lines, on
+lines this change adds) and `python tools/checklist_for_change.py`
 (the items in `Docs/change-checklist.md` this change touches). Every PR
 body ends with `Checked:` and `Not checked:` lines. After three failed
 rounds, stop and ask the owner. A miss a diff could have shown gets a
@@ -60,18 +61,23 @@ that touches one.
   of the one playing counts) or `Alts.PlayerGUID()` for "the one
   playing"; never compare keys or names by hand. Tested in
   `tools/test_alts.lua`.
-- **Mute All Sounds.** Every `PlaySound` and `PlaySoundFile` asks
-  `ns.Muted()` first, a new one too. Saved as `muteSounds` and
+- **Mute All Sounds.** `check_house_rules.py` flags a new sound that skips `ns.Muted()`. Saved as `muteSounds` and
   `muteSoundsAt` (never rename). `/beq mute [on|off]`.
 - **Window spots.** Windows remember where they were dragged
   (`SharedWindow.KeepSpot(frame, key)`, `windowSpots`,
   `oneWindowDockSpots`, `foldedWindows`; never rename). `UI/SharedWindow.lua` is
-  FILE_VERSION 17 (the round button, the swap gem, Butler at the vendor, shelves, dock places, All Addons gear, no placing mid-drag; see "Shelves,
+  FILE_VERSION 19 (stays on screen, the round button, the swap gem, Butler at the vendor, vendor pop-ups on top, shelves, dock places, All Addons gear, no placing mid-drag; see "Shelves,
   dock places and the All Addons page" in Docs/claude-notes.md) and
-  `UI/WhatsNew.lua` FILE_VERSION 7.
+  `UI/WhatsNew.lua` FILE_VERSION 8.
 - **Writing for players.** Plain, warm, sixth grade. Short sentences. No
   hype, no filler, no em-dashes, no questions to the reader. deDE changes
   with the English, in the "du" voice. `About.NOTE` is the owner's own.
+  A hover says only what the player needs: no second sentence that
+  restates the first or says why (the owner, 2026-12-03).
+  Cut taglines, helper text and secondary labels. If a screen needs them
+  to make sense, fix the layout. Keep a one-sentence hover where a control
+  can't explain itself. This covers new and changed screens only; do not
+  sweep old ones (the owner, 2026-12-04).
 - **Plain prose everywhere** (the owner, 2026-11-21): notes, commits, PRs
   and replies as well as player words. Say plainly what you mean, with no
   stock figures of speech. Use a short word where one will do. Cut every
@@ -83,9 +89,22 @@ that touches one.
   `border` line under each, `glassHover` with a gold edge under the mouse,
   `glassActive` with a gold left edge when picked. Fade a gradient through
   `Theme.LightGradient`, never SetAlpha alone.
+- **Bronze Plate buttons** (the owner, 2026-12-04): every button is a dark
+  metal face in a 1 px edge with gold words; the main one is bronze. Drawn
+  by `Widgets.CreateButton` from Theme keys. See "Bronze Plate buttons
+  (2026-12-04)" in Docs/claude-notes.md.
+- **Every arrow can be put away** (the owner, 2026-11-29): the red close
+  gem cancels what the arrow tracked and takes its map marker off, and
+  taking its waypoint off TomTom (or off TomTom's arrow) does the same,
+  with or without TomTom. A newer Blackthornes arrow taking over puts an
+  arrow that has shown away for good. Never bring back an arrow the player
+  put away.
 - **No red gems on a rim's ends** (the owner, 2026-11-22): never put red
   circles on the left and right of a window, plaque or pop-up, in any
   addon. The red close gem (the X) and the corner gems stay.
+- **No title plate across a window's top** (the owner, 2026-12-02): the
+  house frame names a window in plain gold words inside its top left
+  corner, never on a pointed plate over the top edge.
 - **Clear to post.** Nothing is published or uploaded without the owner's
   go-ahead. He tags releases himself.
 - **Keep his data safe.** Never commit saved variables, tokens or anything
@@ -105,7 +124,13 @@ that touches one.
   (`ns.NothingChanged`); `/beq perf` times the big pieces. Big jobs run
   on the frame worker (`ns.Worker:Run`), a gear swap judges only its slot
   again, and `tools/test_engine.lua` counts the work: see "The speed
-  engine" in Docs/claude-notes.md before touching a scan.
+  engine", "Stutter fixes (2026-12-01)" and "Gentle scans and kept item
+  facts (2026-12-04)" (a scan nothing on screen waits for is gentle; the
+  save's `itemFacts`, never rename it) in Docs/claude-notes.md before
+  touching a scan, a bag read or a source learned in play.
+- **Made for Forever** (the owner, 2026-12-02): no badge, tag, note,
+  filter or sort sets Forever's content apart as "Forever" or "Forever's
+  own". `tools/test_noforeverlabel.lua` guards player text.
 - **The client is WoW: Forever** (`## Interface: 16001`, a retail engine,
   classic classes: one trait tree per class, judged by
   `Weights:TraitPoints`). Read client values inside a pcall; register
@@ -139,12 +164,12 @@ Code:
 - `Logic/Weights.lua` 1667 lines, 69 KB: stat weights.
 - `UI/Widgets.lua` 1683 lines, 62 KB: shared widgets.
 - `Logic/Finder.lua` 1572 lines, 64 KB: upgrade finder.
-- `UI/Settings.lua` 1329 lines, 58 KB: the Settings tab and its page list; `UI/WeightsPage.lua` and `UI/CharactersPage.lua` are its Stat Weights and Characters pages (see "Settings pages and the old windows removed" in Docs/claude-notes.md).
+- `UI/SettingsOnePages.lua`: Equipment's pages in the one Settings window; `UI/WeightsPage.lua` and `UI/CharactersPage.lua` draw its Stat Weights and Characters lists. `UI/Settings.lua` keeps the spec picks, saved keys, Set Default and slash commands (see "One Settings window (2026-12-04)" in Docs/claude-notes.md).
 - `UI/WhatsNew.lua` 1245 lines, 46 KB: the What's New window.
 - `Logic/ClassTraining.lua` 1085 lines, 43 KB: class training.
 - `UI/SharedWindow.lua` 1082 lines, 41 KB: the one window.
 
-Over 800 lines or 30 KB, same rule: `UI/SettingsPages.lua`, `Logic/QuestArrow.lua`, `Logic/Travel.lua`, `Logic/Compare.lua`, `UI/FinderShared.lua` (what the tabs share from the old Upgrades list), `Docs/claude-notes.md` (120 KB), `CHANGELOG.md` (1069 lines), `README.md`, `docs/FOREVER_API_FINDINGS.md`.
+Over 800 lines or 30 KB, same rule: `Logic/QuestArrow.lua`, `Logic/Travel.lua`, `Logic/Compare.lua`, `UI/FinderShared.lua` (what the tabs share from the old Upgrades list), `Docs/claude-notes.md` (120 KB), `CHANGELOG.md` (1069 lines), `README.md`, `docs/FOREVER_API_FINDINGS.md`.
 
-The same file lives in several addons: `UI/SharedWindow.lua`, `UI/WhatsNew.lua`, `UI/SettingsPages.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets). A fix to one belongs in all.
+The same file lives in several addons: `UI/SharedWindow.lua`, `UI/OneSettings.lua` (FILE_VERSION 3, see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/WhatsNew.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets). A fix to one belongs in all.
 

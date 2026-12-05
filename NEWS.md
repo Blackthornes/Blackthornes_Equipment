@@ -23,6 +23,125 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.9.1
+
+Fixes and changes:
+- An upgrade you can have crafted names only the characters on your realm and side as makers.
+
+## 2.9.0
+
+- Settings for all five addons open in one window. To open it: 1. Open Equipment. 2. Click Settings.
+- Buttons are dark metal plates with gold words, and the main button is bronze.
+- See-through panels get a thin black outline on their words and lighter grey words while the mouse is off them.
+- Find Upgrades, Upgrade Quest, Dungeons, Training, the small panel, the Level Up card and Gear Road show fewer extra lines.
+
+Fixes and changes:
+- Level-ups and hovers over gear cause less stutter.
+
+## 2.8.0
+
+- Tooltip lines name each spec, Main Spec first. With a Restoration Main Spec and a Feral Combat Off Spec they read "Restoration: +97%" and "Feral Combat: +42%".
+
+Fixes and changes:
+- Each spec is weighed against its own set of gear, whichever set you have on.
+- Gear you wore before a level-up still counts as worn.
+- A better Off Spec piece waiting in your bags no longer makes every Main Spec piece for that slot show better stats.
+- Gear you are wearing no longer shows spec lines for the spec it belongs to.
+- Who Makes It shows every step of a long trip.
+
+## 2.7.0
+
+- Gear an alt makes shows a Who Makes It list on the Find Upgrades sheet, with each step from the Tradeskills queue to your bags. Queue It says Queued once Tradeskills holds the craft. It needs the new Tradeskills.
+
+## 2.6.3
+
+Fixes and changes:
+- A Druid with Main Spec on Auto sees both spec lines after talents move into the Off Spec's tree.
+
+## 2.6.2
+
+Fixes and changes:
+- Pieces of your Off Spec outfit no longer show as Look at It in Butler.
+
+## 2.6.1
+
+Fixes and changes:
+- Windows no longer have the pointed name plate on top. The name sits in the top left corner.
+
+## 2.6.0
+
+- The Dungeons tab has a Dungeons or Raids pick. Raids have their own list and their own tab in Upgrade Quest.
+- You only see quests your side can do.
+- To pick: 1. Open Equipment. 2. Click Dungeons. 3. Click Dungeons or Raids at the left of the bar.
+
+Fixes and changes:
+- Gear sources and Upgrade Quest steps all show the same way.
+
+## 2.5.0
+
+- The arrow keeps the way you are on unless a new one is clearly quicker, takes the Deeprun Tram, starts with a Mage or Druid teleport you know, and goes around zones far above your level and the other side's towns.
+- Boat and zeppelin steps tell you when the next one leaves, after your first ride. Walks over a zone line follow the roads and tunnels you have walked.
+- When you die, the arrow points to your body, and gold dots on the minimap show the walk ahead.
+- To change any of these: 1. Open Equipment. 2. Click Settings. 3. Open the Upgrade Quest page. 4. Find Use Teleports:, Walk Around Danger:, Trail on Minimap: and Lead Me to My Body: next to Guide Me:.
+
+Fixes and changes:
+- The one window stays on screen when a page makes it taller, and after a change of screen size or UI scale.
+- Less stutter when bags or worn gear change and when an auction scan finishes.
+
+## 2.4.4
+
+Fixes and changes:
+- With an Off Spec picked, a new piece that helps only your Main Spec shows its bag arrow and goes on with Put On Upgrades.
+- An off-hand weapon beside a two-hander in your bags counts at half its damage.
+- A two-hander no longer shows as a big Main Spec upgrade while your Off Spec's two-hander is on.
+
+## 2.4.3
+
+Fixes and changes:
+- Opening the character sheet no longer lags.
+
+## 2.4.2
+
+Fixes and changes:
+- Closing the quest arrow with the red X also takes off the big map marker.
+- Taking Equipment's waypoint off TomTom, or clearing it from TomTom's arrow, puts the arrow away for good.
+- A newer Blackthornes arrow puts this one away for good once it has shown.
+
+## 2.4.1
+
+- Nothing new to try in this one.
+
+## 2.4.0
+
+- Better or Worse and the lines under it now sit at the bottom of an item's tooltip.
+- The boss drop line is gone from tooltips. The Equipment window still shows drops.
+- Settings use switches in place of check boxes, and short lists show each choice side by side. Click anywhere on a row to flip its switch.
+
+Fixes and changes:
+- A one-hand weapon in your bags now gets an arrow when you hold an item in your off hand, if your class can dual wield.
+
+## 2.3.1
+
+Fixes and changes:
+- The Upgrade Quest no longer ticks the skill, travel and recipe steps just because you have the materials.
+
+## 2.3.0
+
+- Colors has a third pick, Blue, the cool blue look from before. To turn it on: 1. Open the addon. 2. Click Settings. 3. Open the All Addons page. 4. Click Colors until it reads Blue. 5. Type /reload.
+
+## 2.2.2
+
+Fixes and changes:
+- The Off Spec counts the gear you keep in the bank.
+- Switch Gear puts your shield back on after a two-hander from the Off Spec.
+- Put On Upgrades waits for your click while your Off Spec gear is on, and no longer puts a Main Spec upgrade over an Off Spec piece.
+- The Off Spec counts an off-hand weapon at its real damage.
+- The quest Take button picks an upgrade that waits on a level, or one for your Off Spec, over the piece that sells for most.
+- Pointing at a slot on your character sheet no longer makes the tooltip lines refresh without end or lag the game.
+- The upgrade list on a slot tooltip shows at once. Tooltip Line: Off on the Tooltips page takes it off.
+- A fold gem on a window set to a round button no longer reads "Expand this window" at the wrong time.
+- The vendor window sits under the stack split pop-up and other buy pop-ups.
+
 ## 2.2.1
 
 Fixes and changes:

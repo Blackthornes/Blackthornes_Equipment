@@ -4,6 +4,152 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.9.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** An upgrade you can have crafted names only the characters on your realm and side as makers.
+
+## 2.9.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **One Settings window.** Settings for all five Blackthornes addons open in one window. To open it: 1. Open Equipment. 2. Click Settings. All Addons and Equipment are in the left column.
+- **Bronze Plate buttons.** Buttons are dark metal plates with gold words. The main button is bronze.
+- **See-through panels.** While a see-through panel has no mouse on it, its words get a thin black outline and grey words turn light parchment.
+- **Plainer screens.** Find Upgrades, Upgrade Quest, Dungeons, Training, the small panel, the Level Up card, Gear Road and the banners show fewer extra lines. Details sit on hovers. Find Upgrades names its side sheet Where to Get It.
+- **What's New and About.** Both windows have a cleaner top, and Show After Updates and Motion are switches.
+- **Fix.** Level-ups and hovers over gear cause less stutter.
+## 2.8.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Spec names.** Tooltip lines name each spec, Main Spec first. With a Restoration Main Spec and a Feral Combat Off Spec they read "Restoration: +97%" and "Feral Combat: +42%".
+- **Fix.** Each spec is weighed against its own set of gear, whichever set you have on.
+- **Fix.** Gear you wore before a level-up still counts as worn.
+- **Fix.** A better Off Spec piece waiting in your bags no longer makes every Main Spec piece for that slot show better stats.
+- **Fix.** Gear you are wearing no longer shows spec lines for the spec it belongs to.
+- **Fix.** Who Makes It shows every step of a long trip.
+
+## 2.7.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Who Makes It.** Gear an alt makes shows a Who Makes It list on the Find Upgrades sheet, over the buttons. It lists each step from the Tradeskills queue to your bags: the queue, the materials mailed to the crafter, anything nobody has, the craft, the mail back, and putting it on. The step waiting now is lit. Done steps get a gold tick. With Butler, the mail and craft steps say Butler fills the mail and shows the craft.
+- **Queued.** Queue It says Queued once Tradeskills holds the craft.
+- **Needs.** Who Makes It needs the new Tradeskills.
+
+## 2.6.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** A Druid with Main Spec on Auto sees both spec lines on tooltips after talents move into the Off Spec's tree.
+
+## 2.6.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Off Spec gear.** Pieces of your Off Spec outfit no longer show as Look at It in Butler. Butler keeps them.
+
+## 2.6.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Windows.** Windows no longer have the pointed name plate on top. The name sits in the top left corner.
+
+## 2.6.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Dungeons and Raids apart.** The Dungeons tab has a Dungeons or Raids pick. Raids show on their own list and say they need a raid group. Upgrade Quest has a Raids tab after Dungeons.
+- **Your side's quests only.** A Horde character no longer sees or counts Alliance quests in the upgrade lists and the dungeon quest lists, and the other way round.
+- **To change it.** Open Equipment, click Dungeons, then click Dungeons or Raids at the left of the bar.
+- **Fix.** Gear sources and Upgrade Quest steps all show the same way.
+
+## 2.5.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Steady routes.** The arrow keeps the way you are on unless a new way saves a tenth of the trip or 30 seconds.
+- **Tram.** Trips take the Deeprun Tram between Stormwind and Ironforge once you have ridden it. The step says Take the tram to NAME and Get on at the NAME station.
+- **Teleports.** Trips can start with a Mage or Druid teleport you know, when you carry its rune and it is ready. The step says Cast SPELL.
+- **Walk Around Danger.** Walks go around zones far above your level and the other side's towns. The step says Goes around ZONE.
+- **Lead Me to My Body.** When you die, the arrow points to your body and shows how far.
+- **Trail on Minimap.** Gold dots on the minimap show the walk ahead.
+- **Boat and zeppelin waits.** After your first ride on a boat or zeppelin, the step says when the next one leaves. Trips pick the one that comes soonest.
+- **Learned paths.** Walks over a zone line follow the roads and tunnels you have walked. The step says Along the road to NAME or Through the tunnel at NAME.
+- **To change them.** 1. Open Equipment. 2. Click Settings. 3. Open the Upgrade Quest page. 4. Find Use Teleports:, Walk Around Danger:, Trail on Minimap: and Lead Me to My Body: next to Guide Me:. All four start on.
+- **Fix.** The one window stays on screen when a page makes it taller, and after a change of screen size or UI scale.
+- **Fix.** Less stutter when bags or worn gear change and when an auction scan finishes.
+
+## 2.4.4
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With an Off Spec picked, a new piece that helps only your Main Spec shows its bag arrow, writes its chat line, goes on with Put On Upgrades, and is no longer sent to Butler to sell.
+- **Fix.** An off-hand weapon beside a two-hander in your bags counts at half its damage, as it does once worn.
+- **Fix.** A two-hander no longer shows as a big Main Spec upgrade while your Off Spec's two-hander is on.
+
+## 2.4.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Opening the character sheet no longer lags.
+
+## 2.4.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Closing the quest arrow with the red X also takes off the big map marker.
+- **Fix.** Taking Equipment's waypoint off TomTom, or clearing it from TomTom's arrow, puts the arrow away for good.
+- **Fix.** A newer Blackthornes arrow puts this one away for good once it has shown.
+
+## 2.4.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+Fixes:
+
+- Nothing new to try in this one.
+
+## 2.4.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Better or Worse at the bottom.** Better or Worse and the lines under it now sit at the bottom of an item's tooltip, below other addons' lines.
+- **Drops From removed.** The boss drop line is gone from tooltips, with its row on the Settings page. The Equipment window still shows drops.
+- **Settings switches.** Every check box on the Settings pages is now a switch, and short lists show each choice side by side. Click anywhere on a row to flip its switch. Your settings stay as they were.
+
+Fixes:
+
+- A dagger or other one-hand weapon in your bags now gets an arrow when you hold an item in your off hand, if your class can dual wield.
+
+## 2.3.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Upgrade Quest no longer ticks Raise the skill, Travel and Learn the recipe just because you have the materials. The materials step ticks only itself.
+
+## 2.3.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Blue colors.** The Colors row on the All Addons page has a third pick, Blue, the cool blue look from before. To turn it on: 1. Open the addon. 2. Click Settings. 3. Open the All Addons page. 4. Click Colors until it reads Blue. 5. Type `/reload`. To go back, pick Warm or Darker the same way.
+
+## 2.2.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Off Spec counts the gear you keep in the bank.
+- **Fix.** Switch Gear puts your shield back on after a two-hander from the Off Spec.
+- **Fix.** Put On Upgrades waits for your click while your Off Spec gear is on, and no longer puts a Main Spec upgrade over an Off Spec piece.
+- **Fix.** The Off Spec counts an off-hand weapon at its real damage.
+- **Fix.** The quest Take button picks an upgrade that waits on a level, or one for your Off Spec, over the piece that sells for most.
+- **Fix.** Pointing at a slot on your character sheet no longer makes the tooltip lines refresh without end or lag the game.
+- **Fix.** The upgrade list on a slot tooltip shows at once. Tooltip Line: Off on the Tooltips page takes it off.
+- **Fix.** A fold gem on a window set to a round button no longer reads "Expand this window" at the wrong time.
+- **Fix.** The vendor window sits under the stack split pop-up and other buy pop-ups.
+
 ## 2.2.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

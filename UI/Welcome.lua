@@ -32,7 +32,7 @@ local Widgets = ns.Widgets
 
 local PAD = 30
 local HEAD = 30
-local ROW = 50
+local ROW = 34
 local LINE = 1
 -- Kept above every page in the window's area.
 local LIFT = 60
@@ -56,7 +56,7 @@ local BOXES = {
             if ns.QuestArrow then ns.QuestArrow:SetOn(on) else ns.db.questArrow = on end
         end },
     { section = 2, key = "autoEquip", name = L["Put On Upgrades"],
-        what = L["Puts on better gear from your bags for you. It never touches gear that would bind."],
+        what = L["Puts on better gear from your bags, never gear that would bind."],
         get = function() return ns.db.autoEquip == true end,
         set = function(on) ns.db.autoEquip = on end },
     { section = 3, key = "bagArrows", name = L["Green Arrows"],
@@ -89,9 +89,9 @@ local BOXES = {
 Welcome.BOXES = BOXES
 
 local SECTIONS = {
-    L["1. HOW DO YOU PLAY"],
-    L["2. HOW MUCH HELP DO YOU WANT"],
-    L["3. WHERE TO SHOW UPGRADES"],
+    L["How You Play"],
+    L["How Much Help"],
+    L["Where to Show Upgrades"],
 }
 
 -- Asked for by /beq welcome: shown even after it was seen.
@@ -125,7 +125,7 @@ local function Head(parent, text, y, width)
     local rule = Theme.CreateDivider(band, "border")
     rule:SetPoint("BOTTOMLEFT")
     rule:SetWidth(width)
-    local label = Theme.CreateLabel(band, "tiny", "accent")
+    local label = Theme.CreateLabel(band, "small", "accent")
     label:SetPoint("LEFT", 14, 0)
     label:SetText(text)
     band.label = label
@@ -138,8 +138,8 @@ local function Paint(row)
     row.edge:SetShown(over)
 end
 
---- One box's row: dark glass, its name and what it does under it. A click
---- anywhere on the row ticks the box.
+--- One switch's row: dark glass, "Name:" and its switch on one line; what
+--- it does is on the row's hover. A click anywhere on the row flips it.
 local function BoxRow(parent, entry, place, y, width)
     local row = CreateFrame("Button", nil, parent)
     row:SetPoint("TOPLEFT", PAD - 14, y)
@@ -159,19 +159,13 @@ local function BoxRow(parent, entry, place, y, width)
     edge:SetColorTexture(Theme.Unpack("accentHi"))
     row.edge = edge
 
-    local box = Widgets.CreateCheckbox(row, entry.name, nil, false)
-    box:SetPoint("TOPLEFT", 14, -8)
-    pcall(box.label.SetFont, box.label, Theme.FONT, Theme.sizes.normal, "")
-    box:SetWidth((box.label:GetStringWidth() or 80) + 24)
+    local name = Theme.CreateLabel(row, "normal", "text")
+    name:SetPoint("LEFT", 14, 0)
+    name:SetText(entry.name .. ":")
+    row.name = name
+    local box = Widgets.CreateSwitch(row, nil, nil, false)
+    box:SetPoint("LEFT", name, "RIGHT", 10, 0)
     row.box = box
-
-    local what = Theme.CreateLabel(row, "small", "muted")
-    what:SetPoint("TOPLEFT", 34, -28)
-    what:SetPoint("RIGHT", row, "RIGHT", -14, 0)
-    what:SetJustifyH("LEFT")
-    what:SetWordWrap(true)
-    what:SetText(entry.what)
-    row.what = what
 
     row:SetScript("OnClick", function()
         local click = box:GetScript("OnClick")
@@ -180,6 +174,14 @@ local function BoxRow(parent, entry, place, y, width)
     local function Over(on)
         row.over = on
         Paint(row)
+        if on then
+            GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(entry.name, Theme.Unpack("accent"))
+            GameTooltip:AddLine(entry.what, 1, 1, 1, true)
+            GameTooltip:Show()
+        else
+            GameTooltip:Hide()
+        end
     end
     row:SetScript("OnEnter", function() Over(true) end)
     row:SetScript("OnLeave", function() Over(false) end)
@@ -214,7 +216,7 @@ function Welcome:Build(area)
     sub:SetPoint("RIGHT", card, "RIGHT", -PAD, 0)
     sub:SetJustifyH("LEFT")
     sub:SetWordWrap(true)
-    sub:SetText(L["Three quick picks and you are set. You can change them later in Settings."])
+    sub:SetText(L["Three quick picks and you are set."])
     self.sub = sub
 
     local body = CreateFrame("Frame", nil, card)
@@ -270,6 +272,12 @@ function Welcome:Build(area)
     local skip = Widgets.CreateButton(card, L["Skip"], function() Welcome:Skip() end,
         { width = math.max(96, Theme.TextWidth("normal", L["Skip"]) + 40), height = 30 })
     skip:SetPoint("RIGHT", done, "LEFT", -12, 0)
+    skip:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(L["You can change them later in Settings."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    skip:HookScript("OnLeave", function() GameTooltip:Hide() end)
     self.skipButton = skip
 
     card:Hide()

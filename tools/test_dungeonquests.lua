@@ -37,6 +37,9 @@ ns.DUNGEON_QUESTS = {
     [5] = { "389", "Only Mages", 9, 16, "", 128, "A Trainer", "Orgrimmar", 40, 40, 0, 0 },
     [6] = { "209", "Far Ahead", 44, 47, "H", 0, "Someone", "Tanaris", 50, 50, 0, 0 },
 }
+-- The pretend quests take real quest IDs: the real rows and the quests
+-- before them would give them a side.
+for id = 1, 6 do ns.Sources.QUESTS[id], ns.Sources.NEEDS[id], ns.QUEST_SIDES[id] = nil, nil, nil end
 DQ.version = (DQ.version or 0) + 1
 local player = { level = 14, faction = "H", classBit = 1 }
 ns.Finder.Player = function() return player end

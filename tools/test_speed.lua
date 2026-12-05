@@ -363,9 +363,10 @@ Perf:Report(10)
 suite.check("and says when nothing is measured yet", env.ChatText():find("nothing measured yet", 1, true) ~= nil)
 
 -- The speed check is typed only (the owner, 2026-10-23): no Settings row.
-ns.SettingsUI:Show()
+local gearRows = env.SettingsRows(ns, "equipment", "gear")
+local panelRows = env.SettingsRows(ns, "equipment", "panels")
 suite.check("Settings has no speed check row",
-    ns.SettingsUI.controls.perfShow == nil and ns.SettingsUI.controls.perfClear == nil)
+    gearRows["Speed Check:"] == nil and panelRows["Speed Check:"] == nil)
 ns.SettingsUI:Hide()
 
 _G.debugprofilestop = nil

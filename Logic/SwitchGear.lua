@@ -6,7 +6,8 @@
 -- Nothing is saved or set up by the player, and the game's own gear sets
 -- are never read or written. The Off Spec's pieces are the outfit
 -- Logic/OffSpec.lua already works out: the best piece the character owns
--- for the Off Spec in each slot, worn or in the bags. On the way there,
+-- for the Off Spec in each slot, worn, in the bags or in the bank. Only
+-- carried pieces are put on: a slot whose best piece is banked stays as it is. On the way there,
 -- what was worn in each slot that changes is noted per character in
 -- `charDB.swapBack` ({ [slot] = link }, never rename it), so the way back
 -- puts those very pieces on again. Without a note (the Off Spec gear was
@@ -15,6 +16,12 @@
 --
 -- Which gear is on is worked out, not saved: the Off Spec's when no piece
 -- of its outfit waits in the bags and the way back has something to do.
+-- A Main Spec piece this character has never worn is no way back: it is a
+-- new upgrade waiting in the bags (bug pass, 2026-12-01). Every piece
+-- seen worn is kept per character in `charDB.wornOnce` ({ [key] = true }
+-- by SwitchGear.WornKey: the link without the level the game writes into
+-- it; never rename it); the first time, what is carried and both outfits
+-- count too, so gear owned before the list began is known.
 --
 -- Pieces go on one at a time through the game's EquipItemByName, which
 -- addons may call out of combat. In a fight nothing is tried: the swap
@@ -128,6 +135,71 @@ function SwitchGear.Steps(target, only)
     return steps
 end
 
+--- A piece's key in the list of pieces worn: its link without the level
+--- and spec number the game writes into it (Items.SteadyKey), so a piece
+--- worn at one level is still known at the next.
+function SwitchGear.WornKey(link)
+    return Items.SteadyKey(link)
+end
+
+--- Was this piece worn before? `known` is what WornOnce gave.
+function SwitchGear.WasWorn(known, link)
+    local key = SwitchGear.WornKey(link)
+    return key ~= nil and type(known) == "table" and known[key] == true
+end
+
+-- The list whose keys were last made steady: one kept by whole link, from
+-- before the level was left out, is read once and kept by the new keys.
+local steadied
+
+local function Steady(known)
+    if steadied == known then return end
+    steadied = known
+    local old = {}
+    for link in pairs(known) do
+        if SwitchGear.WornKey(link) ~= link then old[#old + 1] = link end
+    end
+    for _, link in ipairs(old) do
+        known[link] = nil
+        local key = SwitchGear.WornKey(link)
+        if key then known[key] = true end
+    end
+end
+
+--- The pieces this character has worn, { [key] = true } by
+--- SwitchGear.WornKey, with what is worn now added. `targets` are outfits
+--- whose pieces count the first time. Ask with SwitchGear.WasWorn.
+function SwitchGear:WornOnce(...)
+    local db = Store()
+    if not db then return {} end
+    local known = db.wornOnce
+    if type(known) ~= "table" then
+        known = {}
+        db.wornOnce = known
+        for bag = 0, 4 do
+            for slot = 1, Items:BagSize(bag) or 0 do
+                local key = SwitchGear.WornKey(Items:InBag(bag, slot))
+                if key then known[key] = true end
+            end
+        end
+        for index = 1, select("#", ...) do
+            local target = select(index, ...)
+            if type(target) == "table" then
+                for _, link in pairs(target) do
+                    local key = type(link) == "string" and SwitchGear.WornKey(link)
+                    if key then known[key] = true end
+                end
+            end
+        end
+    end
+    Steady(known)
+    for slot = 1, 19 do
+        local key = SwitchGear.WornKey(Items:WornNow(slot))
+        if key then known[key] = true end
+    end
+    return known
+end
+
 --- The Off Spec's pieces, { [slot] = link or false }, or nil with Off Spec
 --- on None.
 function SwitchGear:OffTarget()
@@ -165,20 +237,48 @@ end
 --- Where things stand: { on = "main" or "off", go = "off" or "main" or
 --- nil, steps = { ... }, fill = { ... } }, or nil with Off Spec on None.
 --- The gear on is the spec's whose gear is fewer pieces away, so one piece
---- swapped by hand never flips it (a Discord report on 2.1.1). With the
---- Off Spec's gear on, `fill` holds the steps to its last pieces.
+--- swapped by hand never flips it (a Discord report on 2.1.1). Only Main
+--- Spec pieces worn before count as away, so a new upgrade landing in the
+--- bags never flips it either. With the Off Spec's gear on, `fill` holds
+--- the steps to its last pieces.
 function SwitchGear:State()
+    local state = self:Where()
+    -- With the Main Spec's gear on, a note of the way back is old: the gear
+    -- went back on by hand, with the game's own gear sets (a Discord report
+    -- on 2.7.0). Kept, it brought back pieces from an old swap. A swap under
+    -- way or waiting on a fight keeps it.
+    if state and state.on == "main" and not self:Busy() then
+        local db = Store()
+        if db and db.swapBack ~= nil then
+            db.swapBack = nil
+            if ns.OffSpec then ns.OffSpec:Forget() end
+            state = self:Where()
+        end
+    end
+    return state
+end
+
+function SwitchGear:Where()
     local off = self:OffTarget()
     if not off then return nil end
     local toOff = SwitchGear.Steps(off)
     local target, only = self:MainTarget()
     local toMain = SwitchGear.Steps(target, only)
+    local known = self:WornOnce(off, target)
     if #toOff == 0 and #toMain == 0 then
         -- Both specs wear the same pieces: nothing to switch.
         return { on = "main", steps = {} }
     end
-    if #toOff < #toMain then
+    local away = 0
+    for _, step in ipairs(toMain) do
+        if SwitchGear.WasWorn(known, step.to) then away = away + 1 end
+    end
+    if #toOff < away then
         return { on = "off", go = "main", steps = toMain, fill = toOff }
+    end
+    if #toOff == 0 then
+        -- Only new Main Spec pieces wait in the bags: nothing to switch.
+        return { on = "main", steps = {} }
     end
     return { on = "main", go = "off", steps = toOff }
 end
@@ -273,6 +373,8 @@ function SwitchGear:Next()
     local equip = Equipper()
     if equip and Items:WornNow(step.slot) ~= step.to and Carried(step.to) then
         local ok = pcall(equip, step.to, step.slot)
+        -- Gear moved by our own hand: reads shared for this piece of work are old.
+        if ns.Items and ns.Items.Forget then ns.Items.Forget() end
         if not ok then ns.Print(L["the game didn't put that on."]) end
     end
     local after = rawget(_G, "C_Timer") and _G.C_Timer.After
@@ -390,7 +492,7 @@ function SwitchGear:AskAt(key, state)
     local name = ns.OffSpec and ns.OffSpec:Name() or ""
     local count = #state.steps
     return Toast:Show({
-        title = DungeonName(key):upper(),
+        title = DungeonName(key),
         line = L.Format("Put on your %s gear.", name),
         text = count == 1 and L["1 piece from your bags."] or L.Format("%d pieces from your bags.", count),
         icon = state.steps[1] and state.steps[1].to,
@@ -412,6 +514,12 @@ end
 function SwitchGear:OnEnable()
     -- My Gear draws the row again on its own gear and bag events.
     ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", function() SwitchGear:FightOver() end)
+    -- A piece worn only for a moment still counts as worn before. Nothing
+    -- is noted until the first look at which gear is on has begun the list.
+    ns.RegisterEvent(self, "PLAYER_EQUIPMENT_CHANGED", function()
+        local db = Store()
+        if db and type(db.wornOnce) == "table" then pcall(SwitchGear.WornOnce, SwitchGear) end
+    end)
 end
 
 -- The key under Options, Keybindings, AddOns (Bindings.xml).

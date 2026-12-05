@@ -93,7 +93,7 @@ local quest = Quest:Current()
 suite.check("picks the best upgrade worth the trip", quest and quest.itemID == 1002, quest and quest.itemID)
 suite.check("kept per character", ns.charDB.upgradeQuest == quest)
 suite.check("with how much better", quest.howMuch == "+200%", quest.howMuch)
-suite.check("a banner says so", toasts[#toasts] and toasts[#toasts].title == "New upgrade quest")
+suite.check("a banner says so", toasts[#toasts] and toasts[#toasts].title == "New Upgrade Quest")
 suite.check("the panel shows", Panel.frame and Panel.frame:IsShown())
 
 local steps, current = Quest:Steps()
@@ -135,7 +135,7 @@ suite.check("with Upgrade Done!", (function()
 end)(), ns.UpgradeDone and ns.UpgradeDone.count and ns.UpgradeDone.count:GetText())
 suite.check("and no second banner", (function()
     for _, banner in ipairs(toasts) do
-        if banner.title == "Upgrade quest complete" then return false end
+        if banner.title == "Upgrade Quest Complete" then return false end
     end
     return true
 end)())
@@ -202,7 +202,7 @@ suite.check("an upgrade no longer wanted is dropped", Quest:Current() == nil)
 suite.check("and chat says why", env.ChatText():find("already wearing something as good", 1, true) ~= nil)
 suite.check("with a banner", (function()
     for _, banner in ipairs(toasts) do
-        if banner.title == "You already beat this one" then return true end
+        if banner.title == "You Already Beat This One" then return true end
     end
 end)())
 suite.check("without counting as done", Quest:DoneCount() == 1)
@@ -239,7 +239,7 @@ end
 local function Beaten()
     local count = 0
     for _, banner in ipairs(toasts) do
-        if banner.title == "You already beat this one" then count = count + 1 end
+        if banner.title == "You Already Beat This One" then count = count + 1 end
     end
     return count
 end
@@ -301,8 +301,8 @@ suite.check("a dungeon's steps", #steps == 4 and steps[1].text == "Travel to Wes
     and steps[2].text == "Gather a group and enter The Deadmines (levels 17 to 26)"
     and steps[3].text == "Defeat Edwin VanCleef and loot item:2001", steps[2].text)
 suite.check("in Westfall, the door is next", steps[1].done and current == 2, current)
-suite.check("with the drop chance", steps[3].note:find("5% drop", 1, true) and steps[3].note:find("Forever", 1, true),
-    steps[3].note)
+suite.check("with the drop chance", steps[3].note:find("5% drop", 1, true) ~= nil, steps[3].note)
+suite.check("and no Forever note", steps[3].note:find("Forever", 1, true) == nil, steps[3].note)
 suite.check("the map takes you to the door", steps[2].place.zone == "Westfall")
 _G.GetRealZoneText = function() return "The Deadmines" end
 steps, current = Quest:Steps(dungeon)
@@ -322,6 +322,42 @@ env.bags[0] = { "item:2318", "item:2318", "item:2318", "item:2318" }
 steps, current = Quest:Steps(craft)
 suite.check("materials in the bags tick it off", steps[1].done and current == 2, current)
 env.bags[0] = {}
+
+-- A Discord report: Leatherworking 77 of 80, the pattern not learned, yet
+-- every step up to Make was ticked, because having the materials carried
+-- the tick back over the skill and the recipe.
+do
+    local crafting = ns.Crafting
+    local oldProfessions, oldKnows, oldLearn = crafting.Professions, crafting.Knows, crafting.LearnText
+    crafting.Professions = function() return { [165] = 77 } end
+    crafting.Knows = function() return false end
+    crafting.LearnText = function() return "Pattern: Deviate Scale Gloves" end
+    local learnCraft = {
+        itemID = 2001, link = "item:2001",
+        source = { kind = "craft", state = "skill", profession = "Leatherworking", skill = 80, have = 77,
+            learn = 1, zone = "Kalimdor" },
+    }
+    _G.GetRealZoneText = function() return "Kalimdor" end
+    env.bags[0] = { "item:2318", "item:2318", "item:2318", "item:2318" }
+    steps, current = Quest:Steps(learnCraft)
+    suite.check("the craft with a skill to raise lists six steps", #steps == 6
+        and steps[1].text == "Raise Leatherworking to 80" and steps[3].text:find("Learn the recipe", 1, true),
+        steps[1] and steps[1].text)
+    suite.check("materials in the bags don't tick the skill", not steps[1].done, tostring(steps[1].done))
+    suite.check("materials in the bags don't tick the recipe", not steps[3].done, tostring(steps[3].done))
+    suite.check("the materials are still ticked", steps[4].done)
+    suite.check("raising the skill is the step to do now", current == 1, current)
+    crafting.Professions = function() return { [165] = 80 } end
+    steps, current = Quest:Steps(learnCraft)
+    suite.check("at 80 the skill ticks and the recipe is next", steps[1].done and not steps[3].done
+        and current == 3, current)
+    crafting.Knows = function() return true end
+    steps, current = Quest:Steps(learnCraft)
+    suite.check("with the recipe learned, Make is next", current == 5, current)
+    _G.GetRealZoneText = function() return "Westfall" end
+    crafting.Professions, crafting.Knows, crafting.LearnText = oldProfessions, oldKnows, oldLearn
+    env.bags[0] = {}
+end
 craft.source.state = "alt"
 craft.source.who = { "Bob" }
 steps = Quest:Steps(craft)
@@ -479,7 +515,7 @@ local offer = Quest:Offer()
 suite.check("a far better one is offered", offer and offer.pick.itemID == 3001, offer and offer.pick.itemID)
 suite.check("but not swapped in", Quest:Current().itemID == 1001)
 suite.check("with the level it opened at", offer and offer.level == 23, offer and offer.level)
-suite.check("and a banner", #toasts > shown and toasts[#toasts].title == "New upgrade on offer")
+suite.check("and a banner", #toasts > shown and toasts[#toasts].title == "New Upgrade on Offer")
 Quest:Update()
 suite.check("offered once, not again on every update", #toasts == shown + 1, #toasts - shown)
 
@@ -538,8 +574,8 @@ suite.check("/beq quest dungeons", Quest:Tab() == "dungeon")
 
 -- The tab is picked on the panel or typed; Settings has no row for it
 -- (the owner, 2026-10-15).
-ns.SettingsUI:Show()
-suite.check("Settings has no quest tab row", ns.SettingsUI.controls.questTab == nil)
+local questRows = env.SettingsRows(ns, "equipment", "quest")
+suite.check("Settings has no quest tab row", questRows["Quest Tab:"] == nil and questRows["Tab:"] == nil)
 ns.HandleSlash("quest vendor")
 suite.check("/beq quest vendor picks one", Quest:Tab() == "vendor", Quest:Tab())
 ns.SettingsUI:Hide()
@@ -570,11 +606,17 @@ ns.HandleSlash("quest")
 
 -- Ignore and Switch are on the panel and typed; Settings keeps Ignored
 -- (the owner, 2026-10-15), which opens the Upgrade Quest tab's list.
-ns.SettingsUI:Show()
-local controls = ns.SettingsUI.controls
+local questRows = env.SettingsRows(ns, "equipment", "quest")
 local function Click(button) button:GetScript("OnClick")(button) end
-suite.check("Settings has no Ignore or Switch button",
-    controls.questSkip == nil and controls.questSwitch == nil)
+-- Every button on the page, by its words.
+local buttonWords = {}
+for _, row in pairs(questRows) do
+    for _, frame in ipairs({ row, unpack(env.Descendants(row)) }) do
+        local label = rawget(frame, "label")
+        if type(label) == "table" and label.GetText then buttonWords[tostring(label:GetText())] = true end
+    end
+end
+suite.check("Settings has no Ignore or Switch button", not buttonWords["Ignore"] and not buttonWords["Switch"])
 local skippedID = Quest:Current() and Quest:Current().itemID
 ns.HandleSlash("quest ignore")
 suite.check("/beq quest ignore ignores", skippedID and ns.charDB.upgradeQuestSkipped[skippedID] == true
@@ -582,18 +624,15 @@ suite.check("/beq quest ignore ignores", skippedID and ns.charDB.upgradeQuestSki
 ns.HandleSlash("quest switch")
 suite.check("/beq quest switch with nothing on offer says so",
     env.ChatText():find("no new upgrade is on offer", 1, true) ~= nil)
-Click(controls.questReset)
+Click(questRows["Quest Panel:"].control)
 suite.check("the Ignored button opens the Upgrade Quest tab's list", ns.GearWindow.tab == "quest"
     and ns.QuestTab:View() == "ignored")
 Quest:RestoreAll()
 suite.check("and Restore all brings them back", next(ns.charDB.upgradeQuestSkipped) == nil)
-suite.check("Settings has no Open button for a window that is a tab", controls.questOpen == nil
-    and controls.openWindow == nil and controls.find == nil and controls.dungeonQuests == nil
-    and controls.dungeonLoot == nil and controls.weights == nil)
+suite.check("Settings has no Open button for a window that is a tab", not buttonWords["Open"])
 ns.HandleSlash("quest")
-ns.SettingsUI:Show()
 
-local box = ns.SettingsUI.controls.upgradeQuest
+local box = env.SettingsControl(ns, "equipment", "gear", "Upgrade Quest:")
 suite.check("the settings box is ticked while it is on", box:GetChecked())
 box:GetScript("OnClick")(box)
 suite.check("unticking it turns it off", ns.db.upgradeQuest == false and not Panel.frame:IsShown())

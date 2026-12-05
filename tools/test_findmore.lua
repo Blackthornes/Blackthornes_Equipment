@@ -130,16 +130,16 @@ suite.check("Show All ticks it too", ns.db.finderSourcesOff == nil and Box("rep"
 -- 2.
 local goggles = Row(1101)
 suite.check("the goggles stay listed", goggles ~= nil, Listed())
-suite.check("and say the skill they need", goggles and goggles.item:GetText():find("Needs Engineering 100 to wear", 1, true) ~= nil,
-    goggles and goggles.item:GetText())
-suite.check("in amber while you lack it", goggles and goggles.item:GetText():find(Colored("warn",
-    "Needs Engineering 100 to wear"), 1, true) ~= nil)
+suite.check("and their hover says the skill they need", goggles and goggles.notes[1]
+    and goggles.notes[1][1] == "Needs Engineering 100 to wear", goggles and goggles.item:GetText())
+suite.check("in amber while you lack it", goggles and goggles.notes[1] and goggles.notes[1][2] == "warn")
+suite.check("and the row stays one line", goggles and not goggles.item:GetText():find("\n", 1, true))
 local pick = LineFor(1101).pick
 suite.check("they wait on the skill", ns.Crafting.WearWaits(pick) and pick.wear.rank == 100 and pick.wear.have == 80)
 local follow, why = Quest.CanFollow(pick)
 suite.check("so they are not a quest yet", follow == nil and why == "Needs Engineering 100 to wear", why)
 suite.check("Only What I Can Get Now leaves them out", not FinderUI.GetsNow(pick.sources[1], pick))
-suite.check("the footer explains amber", Find.footer:GetText():find("Amber gear is for later", 1, true) ~= nil,
+suite.check("the footer has no amber helper line", Find.footer:GetText():find("Amber gear is for later", 1, true) == nil,
     Find.footer:GetText())
 skill = 120
 ns.Finder:MarkStale()

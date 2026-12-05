@@ -45,12 +45,95 @@ function AuctionGear:Watch()
     pcall(prices.WatchScans, prices, function() AuctionGear:ScanFinished() end)
 end
 
---- Tradeskills finished a scan: read again, and look for upgrades again.
+--- Is this item gear, by the client's instant item info? Nil while it can't say.
+local function IsGear(itemID)
+    local Items = ns.Items
+    local _, _, _, equipLoc, _, classID = Items.Call({ "C_Item.GetItemInfoInstant", "GetItemInfoInstant" },
+        ("item:%d"):format(itemID))
+    classID = tonumber(classID)
+    if classID == nil then return nil end
+    if classID ~= 2 and classID ~= 4 then return false end
+    return type(equipLoc) == "string" and not NOT_WORN[equipLoc]
+end
+
+--- The gear on sale as one string (each piece with its lowest price and
+--- how many): two scans that match list the same gear at the same prices.
+local function Signature(list, ids)
+    local parts = {}
+    for index, itemID in ipairs(ids) do
+        local entry = list[itemID]
+        parts[index] = ("%d=%s/%s"):format(itemID, tostring(type(entry) == "table" and entry.price),
+            tostring(type(entry) == "table" and entry.count))
+    end
+    return table.concat(parts, ";")
+end
+
+--- Tradeskills finished a scan: read again, and look for upgrades again
+--- when the gear on sale changed.
+---
+--- Every scan used to throw the list away and mark the finder's scan old,
+--- so a whole upgrade scan followed each auction scan, and its first frame
+--- read everything on sale and sorted it for gear in one go (players said
+--- the game hitched right after a scan). Now the new list is read a little
+--- per frame on the frame worker while the old one stays in use, and
+--- upgrades are looked for again only when the gear on sale, a price or a
+--- count is not what it was.
 function AuctionGear:ScanFinished()
-    self.list, self.ids = nil, nil
-    if ns.Finder then ns.Finder:MarkStale() end
+    local worker = ns.Worker
+    -- Never read yet (nothing has asked what is on sale), or no worker:
+    -- as before, the next ask reads it.
+    if not (self.list and worker and type(worker.Run) == "function") then
+        self.list, self.ids, self.sig = nil, nil, nil
+        self:Changed(true)
+        return
+    end
+    local job = {}
+    self.reading = job
+    worker:Run(function(pause)
+        local prices = TSPrices()
+        local list, at = {}, nil
+        if prices then
+            local ok, got, when = pcall(prices.OnSale, prices)
+            if ok and type(got) == "table" then list, at = got, tonumber(when) end
+        end
+        if pause then pause() end
+        local ids, walked = {}, 0
+        for itemID in pairs(list) do
+            walked = walked + 1
+            if pause and walked % 100 == 0 then pause() end
+            if type(itemID) == "number" and AuctionGear.Offered(list, itemID) and IsGear(itemID) ~= false then
+                ids[#ids + 1] = itemID
+            end
+        end
+        table.sort(ids)
+        return { list = list, at = at, ids = ids }
+    end, function(read)
+        -- A newer scan finished meanwhile: its read is the one to keep.
+        if AuctionGear.reading ~= job then return end
+        AuctionGear.reading = nil
+        if type(read) ~= "table" then
+            AuctionGear.list, AuctionGear.ids, AuctionGear.sig = nil, nil, nil
+            AuctionGear:Changed(true)
+            return
+        end
+        local before = AuctionGear.sig or Signature(AuctionGear.list or {}, AuctionGear:IDs())
+        local now = Signature(read.list, read.ids)
+        AuctionGear.list, AuctionGear.at, AuctionGear.ids, AuctionGear.sig = read.list, read.at, read.ids, now
+        AuctionGear:Changed(now ~= before)
+    end)
+end
+
+--- Tell the finder and Find Upgrades a scan was read. `moved` is true when
+--- the gear on sale changed: then upgrades are looked for again. When it
+--- did not, only the words for how long ago the scan was are drawn again.
+function AuctionGear:Changed(moved)
     local find = ns.FindUpgrades
-    if find and find.RefreshSoon then pcall(find.RefreshSoon, find) end
+    if moved then
+        if ns.Finder then ns.Finder:MarkStale() end
+        if find and find.RefreshSoon then pcall(find.RefreshSoon, find) end
+    elseif find and find.ScanAgeMoved then
+        pcall(find.ScanAgeMoved, find)
+    end
 end
 
 --- What was on sale at the recent scans: { [itemID] = { price, count,
@@ -77,22 +160,16 @@ end
 --- One item's entry, or nil when it was not on sale. Random suffix gear is
 --- never offered.
 function AuctionGear:For(itemID)
-    local entry = self:List()[itemID]
+    return AuctionGear.Offered(self:List(), itemID)
+end
+
+--- One item's entry in a list read from Tradeskills, or nil.
+function AuctionGear.Offered(list, itemID)
+    local entry = list[itemID]
     if type(entry) ~= "table" or not tonumber(entry.price) then return nil end
     local rolls = ns.RollData and ns.RollData.ITEMS
     if rolls and rolls[itemID] then return nil end
     return entry
-end
-
---- Is this item gear, by the client's instant item info? Nil while it can't say.
-local function IsGear(itemID)
-    local Items = ns.Items
-    local _, _, _, equipLoc, _, classID = Items.Call({ "C_Item.GetItemInfoInstant", "GetItemInfoInstant" },
-        ("item:%d"):format(itemID))
-    classID = tonumber(classID)
-    if classID == nil then return nil end
-    if classID ~= 2 and classID ~= 4 then return false end
-    return type(equipLoc) == "string" and not NOT_WORN[equipLoc]
 end
 
 --- The gear on sale, as item IDs in order. Kept until the next scan.

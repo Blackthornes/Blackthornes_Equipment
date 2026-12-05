@@ -178,6 +178,13 @@ function DQ.ForMe(quest, player)
     if not player then return true end
     if quest.side == "A" and player.faction ~= "A" then return false end
     if quest.side == "H" and player.faction ~= "H" then return false end
+    -- A row that names no side: the other data, and the quests before it
+    -- (Finder.SideOpenTo), so the other side's quests are never counted.
+    local Finder = ns.Finder
+    if quest.questID and Finder and Finder.SideOpenTo
+        and not Finder.SideOpenTo(quest.questID, player.faction) then
+        return false
+    end
     local classes = quest.classes or 0
     if classes ~= 0 and (player.classBit or 0) ~= 0 and Band(classes, player.classBit) == 0 then
         return false
@@ -281,11 +288,12 @@ function DQ:Build(everyLevel)
         end)
         list[#list + 1] = dungeon
     end
-    -- Classic's by their levels, raids after dungeons, Forever's own last.
+    -- By their levels, raids after dungeons; none set apart for where it
+    -- came from (the owner, 2026-12-02).
     table.sort(list, function(a, b)
-        if (a.forever or false) ~= (b.forever or false) then return not a.forever end
         if (a.raid or false) ~= (b.raid or false) then return not a.raid end
-        if (a.low or 0) ~= (b.low or 0) then return (a.low or 0) < (b.low or 0) end
+        local x, y = tonumber(a.low) or 999, tonumber(b.low) or 999
+        if x ~= y then return x < y end
         return a.name < b.name
     end)
     return { dungeons = list, done = done, all = all }

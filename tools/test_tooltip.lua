@@ -9,14 +9,16 @@ local ITEMS = {
     ["item:2"] = { loc = "INVTYPE_CHEST", class = 4, subclass = 2, stats = { ITEM_MOD_AGILITY_SHORT = 15 } },
 }
 
-local postCall
+local postCalls = {}
+local function postCall(...) for _, fn in ipairs(postCalls) do fn(...) end end
 local function LoadWithProcessor()
+    for i = #postCalls, 1, -1 do postCalls[i] = nil end
     local ns = env.Load()
     _G.UnitClass = function() return "HUNTER", "HUNTER" end
     env.InstallItems(ITEMS, { [5] = "item:1" })
     _G.Enum = { TooltipDataType = { Item = 0 } }
     _G.TooltipDataProcessor = {
-        AddTooltipPostCall = function(_, fn) postCall = fn end,
+        AddTooltipPostCall = function(_, fn) postCalls[#postCalls + 1] = fn end,
     }
     ns.Tooltip:OnEnable()
     -- Why It's Better has its own suite (tools/test_whybetter.lua); the
@@ -34,7 +36,7 @@ suite.check("the data processor is hooked", ns.Tooltip.installed["tooltip block"
 local tip = _G.GameTooltip
 postCall(tip, { id = 2, hyperlink = "item:2" })
 suite.check("the block starts with a blank row", tip._lines[1] == " ", tip._lines[1])
-suite.check("the line goes on", tip._lines[2] == "For Beast Mastery: Upgrade, +50%", tip._lines[2])
+suite.check("the line goes on", tip._lines[2] == "Beast Mastery: Upgrade, +50%", tip._lines[2])
 
 postCall(tip, { id = 2, hyperlink = "item:2" })
 suite.check("but only once", #tip._lines == 2, #tip._lines)
@@ -106,8 +108,9 @@ postCall(tip, { id = 1, hyperlink = "item:1" })
 suite.check("and new stat weights judge it afresh", judges == 1, judges)
 
 -- Forever says GET_ITEM_INFO_RECEIVED each time a tooltip reads gear it
--- knows. That threw the kept lines away on every draw, so hovering judged
--- the item over and over. Only the item shown arriving does that now.
+-- knows, the item under the pointer too. That threw the kept lines away on
+-- every draw, so hovering judged the item over and over. Only lines judged
+-- before the item's details had loaded go when it arrives.
 local function Fire(...) ns.eventFrame:GetScript("OnEvent")(ns.eventFrame, "GET_ITEM_INFO_RECEIVED", ...) end
 judges = 0
 for _ = 1, 5 do
@@ -118,10 +121,27 @@ for _ = 1, 5 do
     clock = clock + 0.15
 end
 suite.check("another item arriving keeps the lines while hovering", judges == 0, judges)
-Fire(1, true)
+for _ = 1, 5 do
+    Fire(1, true)
+    tip._scripts.OnTooltipCleared(tip)
+    tip._lines = {}
+    postCall(tip, { id = 1, hyperlink = "item:1" })
+    clock = clock + 0.15
+end
+suite.check("the item shown arriving on every draw keeps them too", judges <= 1, judges)
+-- An item the client had not loaded when it was judged: its arrival
+-- judges it afresh at once.
+clock = clock + 5
 tip._scripts.OnTooltipCleared(tip)
-postCall(tip, { id = 1, hyperlink = "item:1" })
-suite.check("the item shown arriving judges it afresh", judges == 1, judges)
+tip._lines = {}
+postCall(tip, { id = 3, hyperlink = "item:3" })
+ITEMS["item:3"] = { loc = "INVTYPE_CHEST", class = 4, subclass = 2, stats = { ITEM_MOD_AGILITY_SHORT = 20 } }
+judges = 0
+Fire(3, true)
+tip._scripts.OnTooltipCleared(tip)
+tip._lines = {}
+postCall(tip, { id = 3, hyperlink = "item:3" })
+suite.check("an item judged before it loaded is judged afresh when it arrives", judges == 1, judges)
 ns.Compare.Judge = realJudge
 _G.GetTime = nil
 
@@ -151,34 +171,32 @@ local ok = pcall(tip._scripts.OnTooltipSetItem, tip)
 suite.check("a secret link does not raise", ok)
 suite.check("and adds nothing", #tip._lines == 0, #tip._lines)
 
--- Boss drops: which boss drops it, and where.
+-- Boss drops are off the tooltip (the owner, 2026-11-29): an item a boss
+-- drops gets no Drops From line, whatever the old setting says. The
+-- Equipment window still shows the boss.
 local S = ns.Sources
 S.ITEMS[7001] = { d = { 9001, 12, 9002, 30 } }
 S.BOSSES[9001] = { "Lord Cobrahn", "test_wc", 20 }
 S.BOSSES[9002] = { "Mutanus", "test_wc", 22 }
 S.DUNGEONS.test_wc = S.DUNGEONS.test_wc or { "Wailing Caverns", 17, 24, "The Barrens" }
-suite.check("the boss most likely to drop it is named", ns.Tooltip.DropLine(7001) == "Drops from Mutanus in Wailing Caverns",
-    ns.Tooltip.DropLine(7001))
 S.FOREVER = S.FOREVER or {}
 S.FOREVER[7001] = { { "Lady Anacondra", "test_wc", 5 } }
-suite.check("a drop seen on Forever wins", ns.Tooltip.DropLine(7001) == "Drops from Lady Anacondra in Wailing Caverns",
-    ns.Tooltip.DropLine(7001))
-suite.check("nothing for an item no boss drops", ns.Tooltip.DropLine(7002) == nil)
 local function DropLines(link)
     local count = 0
     for _, line in ipairs(ns.Tooltip:MoreLines(link)) do
-        if line.key == "drops" then count = count + 1 end
+        if line.key == "drops" or line.label == "Drops From:" then count = count + 1 end
     end
     return count
 end
-suite.check("the line goes on the tooltip", DropLines("item:7001") == 1, DropLines("item:7001"))
-ns.db.dropsTooltip = false
-suite.check("and the setting takes it off", DropLines("item:7001") == 0)
+suite.check("no drop line for a boss drop", DropLines("item:7001") == 0, DropLines("item:7001"))
+ns.db.dropsTooltip = true
+suite.check("not even with the old setting on", DropLines("item:7001") == 0)
 ns.db.dropsTooltip = nil
+suite.check("the block has no source part from Equipment", not ns.TooltipBlock:Provides("Equipment:source"))
 
 -- The block's names and answers.
 local pair = { ns.Tooltip.VerdictPair({ verdict = "upgrade", specName = "Fury", percent = 12 }) }
-suite.check("an upgrade names the spec", pair[1] == "For Fury:" and pair[2] == "Upgrade, +12%", pair[2])
+suite.check("an upgrade names the spec", pair[1] == "Fury:" and pair[2] == "Upgrade, +12%", pair[2])
 pair = { ns.Tooltip.VerdictPair({ verdict = "upgrade", specName = "Fury", percent = 12, level = 24 }) }
 suite.check("a level wait is said", pair[2] == "Upgrade at level 24, +12%", pair[2])
 pair = { ns.Tooltip.VerdictPair({ verdict = "downgrade", specName = "Fury", percent = -4 }) }
@@ -187,28 +205,93 @@ pair = { ns.Tooltip.VerdictPair({ verdict = "same", specName = "Fury" }) }
 suite.check("about the same", pair[2] == "About the same", pair[2])
 pair = { ns.Tooltip.VerdictPair({ verdict = "cantuse", specName = "Fury", className = "WARRIOR" }) }
 suite.check("can't use", pair[2] == "Can't use this", pair[2])
-local drops
-for _, line in ipairs(ns.Tooltip:MoreLines("item:7001")) do if line.key == "drops" then drops = line end end
-suite.check("the drop line's name", drops and drops.label == "Drops From:", drops and drops.label)
-suite.check("and its answer", drops and drops.answer == "Lady Anacondra, Wailing Caverns", drops and drops.answer)
-_G.GameTooltip._lines = {}
-local source = ns.Tooltip:BlockLines(_G.GameTooltip, { id = 7001, hyperlink = "item:7001" }, "source")
-suite.check("the drop goes in the source part", source and source[1] and source[1][1] == "Drops From:")
+-- Better or worse at the very bottom (the owner, 2026-11-29): below every
+-- other Blackthornes line and below other addons' lines, with Shift lines
+-- of its own last.
+ns = LoadWithProcessor()
+tip = _G.GameTooltip
+local function Show(link, id)
+    if tip._scripts.OnTooltipCleared then tip._scripts.OnTooltipCleared(tip) end
+    tip._lines = {}
+    postCall(tip, { id = id, hyperlink = link })
+    return tip._lines
+end
+local function Find(lines, text)
+    for i, line in ipairs(lines) do if line == text then return i end end
+    return nil
+end
+suite.check("the bottom lines have a hook of their own", ns.Tooltip.bottomInstalled == "post-call",
+    ns.Tooltip.bottomInstalled)
+suite.check("hooked after the block", #postCalls == 2, #postCalls)
 
--- A line on Shift, with Shift held, goes at the bottom of the block
--- (2026-11-26); on Always it stays put.
+-- Another Blackthornes addon's line in the last part of the block (Butler's
+-- You Have:), and Equipment's own Best Enchant on a worn item.
+ns.TooltipBlock:Provide("Butler:holders", "holders", 1, function()
+    return { { "You Have:", "3" } }
+end)
+local lines = Show("item:2", 2)
+local verdictAt, haveAt = Find(lines, "Beast Mastery: Upgrade, +50%"), Find(lines, "You Have: 3")
+suite.check("the verdict comes after every Blackthornes line", verdictAt and haveAt and verdictAt > haveAt,
+    table.concat(lines, " | "))
+local blanks = 0
+for _, line in ipairs(lines) do if line == " " then blanks = blanks + 1 end end
+suite.check("straight on from the block, no second blank row", verdictAt == haveAt + 1 and lines[1] == " "
+    and blanks == 1, table.concat(lines, " | "))
+suite.check("the verdict is the last line", verdictAt == #lines, #lines)
+
+-- Another addon's line, from a hook it made as it loaded.
+table.insert(postCalls, 2, function(shown) shown:AddLine("Other Addon: 12g") end)
+local realRule, ruleAt = ns.TooltipBlock.PlaceRule, nil
+ns.TooltipBlock.PlaceRule = function(shown, index, store)
+    if store == ns.Tooltip.bottomRules then ruleAt = index end
+    return realRule(shown, index, store)
+end
+lines = Show("item:2", 2)
+ns.TooltipBlock.PlaceRule = realRule
+local otherAt = Find(lines, "Other Addon: 12g")
+verdictAt = Find(lines, "Beast Mastery: Upgrade, +50%")
+suite.check("below another addon's line", otherAt and verdictAt and verdictAt > otherAt,
+    table.concat(lines, " | "))
+suite.check("under a blank row of its own", lines[verdictAt - 1] == " ", lines[verdictAt - 1])
+suite.check("with its gold line on that row", ruleAt == verdictAt - 1, ruleAt)
+suite.check("and still the last line", verdictAt == #lines, #lines)
+
+-- A second call for the same showing adds nothing.
+local before = #tip._lines
+postCall(tip, { id = 2, hyperlink = "item:2" })
+local count = 0
+for _, line in ipairs(tip._lines) do if line == "Beast Mastery: Upgrade, +50%" then count = count + 1 end end
+suite.check("the verdict goes on once a showing", count == 1, count)
+
+-- Why It's Better rides with the verdict at the bottom; on Shift it goes
+-- after it, and only while Shift is held.
+ns.db.whyTooltip = nil
+ns.Tooltip.ForgetLines()
+lines = Show("item:2", 2)
+verdictAt = Find(lines, "Beast Mastery: Upgrade, +50%")
+suite.check("why it's better sits under the verdict, at the bottom", verdictAt and #lines == verdictAt + 1
+    and lines[#lines]:find("Agility", 1, true) ~= nil, table.concat(lines, " | "))
 local savedShiftKey = _G.IsShiftKeyDown
+_G.IsShiftKeyDown = function() return false end
+ns.db.tooltipShift = { upgrade = true }
+ns.Tooltip.ForgetLines()
+lines = Show("item:2", 2)
+suite.check("verdict on Shift: held back, the hint last", Find(lines, "Beast Mastery: Upgrade, +50%") == nil
+    and lines[#lines] == "Hold Shift for more.", table.concat(lines, " | "))
 _G.IsShiftKeyDown = function() return true end
-local savedKept = ns.db.tooltipShift
-ns.db.tooltipShift = { drops = true }
-ns.Tooltip:ForgetLines()
-source = ns.Tooltip:BlockLines(_G.GameTooltip, { id = 7001, hyperlink = "item:7001" }, "source")
-suite.check("Shift: the drop is marked for the bottom", source and source[1] and source[1].shift == true)
-ns.db.tooltipShift = {}
-ns.Tooltip:ForgetLines()
-source = ns.Tooltip:BlockLines(_G.GameTooltip, { id = 7001, hyperlink = "item:7001" }, "source")
-suite.check("Always: the drop stays put", source and source[1] and source[1].shift == nil)
-ns.db.tooltipShift = savedKept
+ns.Tooltip.ForgetLines()
+lines = Show("item:2", 2)
+suite.check("and with Shift held it goes after why it's better",
+    lines[#lines] == "Beast Mastery: Upgrade, +50%", table.concat(lines, " | "))
+ns.db.tooltipShift = nil
 _G.IsShiftKeyDown = savedShiftKey
+ns.db.whyTooltip = false
+
+-- A worn item: Best Enchant stays in the block, no bottom part.
+ns.Tooltip.ForgetLines()
+table.remove(postCalls, 2)
+lines = Show("item:1", 1)
+suite.check("a worn item keeps Best Enchant in the block", Find(lines, "You Have: 3") ~= nil
+    and lines[2] ~= nil and lines[2]:find("Best Enchant: ", 1, true) ~= nil, table.concat(lines, " | "))
 
 suite.done()

@@ -348,31 +348,108 @@ do
     ArrowUI:Draw(true)
     suite.check("drawn again, the same waypoint stays", TomTom.uid == uid and Count() == 1)
 
-    -- TomTom clears a waypoint on arrival (or the player removes it): the
-    -- dial comes back rather than leaving nothing pointing the way.
+    -- TomTom clears a waypoint on arrival: close by, the dial comes back
+    -- for the last steps rather than leaving nothing pointing the way.
     _G.TomTom.IsValidWaypoint = function(self, id) return points[id] ~= nil end
-    points[uid] = nil
+    local wasX, wasY = where.x, where.y
+    where.x, where.y = 0.421, 0.669
+    clock = clock + 5
     ArrowUI:Draw(true)
-    suite.check("a waypoint TomTom dropped brings the dial back", dial:IsShown() and Count() == 0)
+    points[TomTom.uid] = nil
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    suite.check("a waypoint TomTom dropped on arrival brings the dial back",
+        Arrow.IsOn() and dial:IsShown() and Count() == 0)
     ArrowUI:Draw(true)
     suite.check("and it is not put back on TomTom for the same place", dial:IsShown() and Count() == 0)
-    _G.TomTom.IsValidWaypoint = nil
+    where.x, where.y = wasX, wasY
     -- Turning the arrow off and on offers the place to TomTom again.
     ns.HandleSlash("arrow off")
     ns.HandleSlash("arrow on")
+    clock = clock + 5
     ArrowUI:Draw(true)
-    uid = TomTom.uid
     suite.check("a fresh waypoint once the arrow is turned off and on", not dial:IsShown() and Count() == 1,
         tostring(dial:IsShown()) .. " " .. Count())
+    -- The player takes our waypoint off TomTom far from the place: the
+    -- arrow is put away, as its close gem does, never brought back as the
+    -- pill (every arrow can be put away, the owner 2026-11-29).
+    -- The big map marker laid with the arrow goes with it.
+    local pins = ns.MapPins
+    if pins then pins:Spotlight({ zone = "Elwynn Forest", x = 42.1, y = 65.9 }, nil, "Marshal Dughan", { arrow = true }) end
+    points[TomTom.uid] = nil
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    suite.check("removed from TomTom far away: the arrow is put away", not Arrow.IsOn())
+    suite.check("and its map marker is taken off", pins ~= nil and pins.spotlight == nil)
+    pins:Spotlight({ zone = "Elwynn Forest", x = 42.1, y = 65.9 }, nil, "Marshal Dughan", { gamePin = true })
+    ns.HandleSlash("arrow on")
+    ns.HandleSlash("arrow off")
+    suite.check("a marker that came with the game's pin stays", pins.spotlight ~= nil)
+    pins:Spotlight(nil)
+    suite.check("and the pill does not come back", not dial:IsShown())
+    ArrowUI:Draw(true)
+    suite.check("and no new waypoint is added", Count() == 0 and TomTom.uid == nil)
+    -- Cleared from TomTom's arrow but left on its list ("Clear waypoint
+    -- from crazy arrow"): put away too, or it came back on TomTom's arrow
+    -- at the next reload or dungeon (2026-11-30).
+    do
+        local listeners = {}
+        _G.TomTom.RegisterCallback = function(owner, event, fn) listeners[event] = fn end
+        local addWaypoint = _G.TomTom.AddWaypoint
+        _G.TomTom.AddWaypoint = function(self, map, x, y, opts)
+            local id = addWaypoint(self, map, x, y, opts)
+            if opts and opts.crazy and listeners.ArrowTargetChanged then
+                listeners.ArrowTargetChanged("ArrowTargetChanged", id)
+            end
+            return id
+        end
+        TomTom.listening = nil
+        ns.HandleSlash("arrow on"); clock = clock + 5
+        ArrowUI:Draw(true)
+        suite.check("TomTom tells where its arrow points", listeners.ArrowTargetChanged ~= nil
+            and TomTom.onArrow == true and Count() == 1)
+        -- Another waypoint taking TomTom's arrow is not the player putting ours away.
+        listeners.ArrowTargetChanged("ArrowTargetChanged", { 1, 0.1, 0.1 })
+        ArrowUI:Draw(true)
+        suite.check("another waypoint on TomTom's arrow leaves ours", Arrow.IsOn() and Count() == 1)
+        listeners.ArrowTargetChanged("ArrowTargetChanged", TomTom.uid)
+        listeners.ArrowTargetChanged("ArrowTargetChanged", nil)
+        ArrowUI:Draw(true)
+        suite.check("cleared from TomTom's arrow: the arrow is put away", not Arrow.IsOn())
+        suite.check("and our waypoint leaves TomTom's list", Count() == 0)
+        ArrowUI:Draw(true)
+        suite.check("and it does not come back", Count() == 0 and not dial:IsShown())
+        _G.TomTom.AddWaypoint = addWaypoint
+        _G.TomTom.RegisterCallback = nil
+        TomTom.listening = nil
+    end
+    _G.TomTom.IsValidWaypoint = nil
+    ns.HandleSlash("arrow on")
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    uid = TomTom.uid
+    suite.check("turned on again: TomTom gets it again", not dial:IsShown() and Count() == 1)
 
     -- Another Blackthornes arrow aimed later: TomTom's goes too.
     local shared = _G.BlackthornesArrows
     shared.wants.Other, shared.claims.Other = true, 1e12
     ArrowUI:Draw(true)
     suite.check("another addon's arrow aimed later takes it away", Count() == 0)
+    -- Having shown, it is put away for good, not brought back when the
+    -- newer one goes (the owner, 2026-11-30).
+    suite.check("and this arrow is put away for good", not Arrow.IsOn() and shared.wants["Equipment"] == nil)
     shared.wants.Other, shared.claims.Other = nil, nil
     ArrowUI:Draw(true)
-    suite.check("and it comes back once that one is put away", Count() == 1)
+    suite.check("and it does not come back once that one is put away", Count() == 0 and not Arrow.IsOn())
+    -- One that never showed yet (another arrow up at login) waits, then shows.
+    ArrowUI.shown = nil
+    shared.wants.Other, shared.claims.Other = true, 1e12
+    ns.HandleSlash("arrow on")
+    ArrowUI:Draw(true)
+    suite.check("one that never showed waits behind the other", Arrow.IsOn() and Count() == 0)
+    shared.wants.Other, shared.claims.Other = nil, nil
+    ArrowUI:Draw(true)
+    suite.check("and shows once the other goes", Arrow.IsOn() and Count() == 1)
 
     ns.HandleSlash("arrow tomtom off")
     ArrowUI:Draw(true)
@@ -381,8 +458,7 @@ do
     ArrowUI:Draw(true)
     suite.check("and on: TomTom again", not dial:IsShown() and Count() == 1)
 
-    ns.SettingsUI:Show()
-    local box = ns.SettingsUI.controls.useTomTom
+    local box = env.SettingsControl(ns, "all", "arrows", "Use TomTom:")
     suite.check("Settings has the TomTom switch, ticked", box and box:GetChecked() == true)
     box:GetScript("OnClick")(box)
     suite.check("which unticks it", ns.db.useTomTom == false and Count() == 0)
@@ -432,15 +508,15 @@ env.bags[0] = {}
 -- Settings and /beq arrow check
 --------------------------------------------------------------------------------
 
-ns.SettingsUI:Show()
-suite.check("Settings has the switch", ns.SettingsUI.controls.questArrow:GetChecked() == true)
-ns.SettingsUI.controls.questArrow:GetScript("OnClick")(ns.SettingsUI.controls.questArrow)
+local arrowSwitch = env.SettingsControl(ns, "equipment", "gear", "Quest Arrow:")
+suite.check("Settings has the switch", arrowSwitch:GetChecked() == true)
+arrowSwitch:GetScript("OnClick")(arrowSwitch)
 suite.check("which turns it off", not Arrow.IsOn() and ns.db.questArrow == false)
-ns.SettingsUI.controls.questArrow:GetScript("OnClick")(ns.SettingsUI.controls.questArrow)
+arrowSwitch:GetScript("OnClick")(arrowSwitch)
 suite.check("and on", Arrow.IsOn())
 
 env.chat = {}
-suite.check("the check is typed only", ns.SettingsUI.controls.questArrowCheck == nil)
+suite.check("the check is typed only", env.SettingsRows(ns, "equipment", "quest")["Arrow Check:"] == nil)
 ns.HandleSlash("arrow check")
 local text = env.ChatText()
 suite.check("/beq arrow check runs", text:find("quest arrow check", 1, true) ~= nil, text)

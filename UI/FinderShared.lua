@@ -27,8 +27,16 @@ local Weights = ns.Weights
 local TOOLTIP_SOURCES = 8
 
 -- The tag in front of a source, in its own colour.
-local KIND_COLORS = { vendor = "accent", quest = "quest", dungeon = "dungeon", craft = "craft", auction = "gilt" }
+local KIND_COLORS = { vendor = "accent", quest = "quest", dungeon = "dungeon", raid = "raid", craft = "craft",
+    auction = "gilt" }
 FinderUI.KIND_COLORS = KIND_COLORS
+
+--- The colour a source's tag is drawn in: a raid's drop has its own, apart
+--- from a dungeon's (FinderUI.SourceKind).
+function FinderUI.KindColor(source)
+    if type(source) ~= "table" then return "text" end
+    return KIND_COLORS[FinderUI.SourceKind(source)] or KIND_COLORS[source.kind] or "text"
+end
 
 -- A tick box for each kind of source, in this order. Raids are dungeon
 -- drops from a raid (FinderUI.SourceKind).
@@ -168,10 +176,9 @@ end
 --- character is in shown in green.
 function FinderUI.SourceLine(source, zone)
     zone = zone or (ns.UpgradeQuest and ns.UpgradeQuest.Zone())
-    local line = Colored(KIND_COLORS[source.kind] or "text", Finder.Label(source))
+    local line = Colored(FinderUI.KindColor(source), Finder.Label(source))
         .. "  " .. FinderUI.MarkZone(Finder:Describe(source), zone)
-    -- Seen on Forever, the way Farmer marks what it has confirmed.
-    if source.forever then line = line .. "  " .. Colored("good", "[Forever]") end
+    -- No [Forever] tag (the owner, 2026-12-02): every source is shown the same.
     return line
 end
 
@@ -289,7 +296,7 @@ local function ShowTooltip(row)
             GameTooltip:AddLine(L.Format("Not a quest yet: %s", why), wr, wg, wb, true)
         else
             GameTooltip:AddLine(L["Click to follow it on the quest panel"], Theme.Unpack("good"))
-            GameTooltip:AddLine(L["It becomes your upgrade quest, with steps to get it. A green Quest tag marks it here."], r, g, b, true)
+            GameTooltip:AddLine(L["It becomes your upgrade quest, with steps to get it."], r, g, b, true)
         end
     end
     if FinderUI.Place(pick) then
@@ -706,8 +713,14 @@ end
 --- client's, else the data's. Nil when it asks for none.
 function FinderUI.LevelOf(pick)
     if pick.at then return pick.at end
+    -- What the item reader kept first (Items:Info): a list asked the game
+    -- for every row's level each time it was drawn.
+    local link = pick.link or (pick.itemID and ("item:%d"):format(pick.itemID))
+    local kept = ns.Items and type(link) == "string" and ns.Items:Info(link)
     local info = (_G.C_Item and _G.C_Item.GetItemInfo) or _G.GetItemInfo
-    if type(info) == "function" then
+    if kept and kept.minLevel then
+        if kept.minLevel > 0 then return kept.minLevel end
+    elseif type(info) == "function" then
         local ok, _, _, _, _, level = pcall(info, pick.link or pick.itemID)
         if ok and tonumber(level) and level > 0 then return level end
     end

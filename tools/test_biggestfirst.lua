@@ -67,8 +67,7 @@ Quest:SetBiggestFirst(false)
 suite.check("unticked saves nothing", ns.db.upgradeQuestBiggest == nil and not Quest:BiggestFirst())
 
 -- Settings shows the box and ticking it there saves it.
-ns.SettingsUI:Show()
-local box = ns.SettingsUI.controls.questBiggest
+local box = env.SettingsControl(ns, "equipment", "quest", "Biggest Upgrade First:")
 suite.check("Settings has the box, unticked", box and not box:GetChecked())
 box:GetScript("OnClick")(box)
 suite.check("ticked in Settings", ns.db.upgradeQuestBiggest == true)

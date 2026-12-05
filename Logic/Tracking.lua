@@ -180,7 +180,7 @@ end
 
 --- Look at what is held: a tracked item that came into the bags is got
 --- (and a banner says so), one that is worn is done.
-function Tracking:Check()
+function Tracking:CheckNow()
     local store = Store(false)
     if not store or not next(store) then return end
     local carried, worn = self:Holding()
@@ -196,13 +196,13 @@ function Tracking:Check()
             for i = #done, DONE_KEPT + 1, -1 do done[i] = nil end
             changed = true
             if ns.Toast then
-                ns.Toast:Show({ title = L["Hunt done"], link = hunt.link, text = L["You're wearing it now."] })
+                ns.Toast:Show({ title = L["Hunt Done"], link = hunt.link, text = L["You're wearing it now."] })
             end
         elseif carried[itemID] and not hunt.got then
             hunt.got = Now()
             changed = true
             if ns.Toast then
-                ns.Toast:Show({ title = L["Tracked upgrade in your bags"], link = hunt.link, wear = true,
+                ns.Toast:Show({ title = L["Tracked Upgrade in Your Bags"], link = hunt.link, wear = true,
                     text = L["Put it on to finish the hunt."] })
             end
         elseif hunt.got and not carried[itemID] then
@@ -213,6 +213,11 @@ function Tracking:Check()
     end
 
     if changed then self:Changed() end
+end
+
+--- One check, with the bags and worn gear read once for all of it (Items.Scoped).
+function Tracking:Check()
+    return ns.Items.Scoped(self.CheckNow, self)
 end
 
 --- Tell whatever shows hunts to draw them again.

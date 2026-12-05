@@ -6,7 +6,8 @@
 -- Find Upgrades (UI/FindUpgrades.lua, step 3) is the second page. Upgrade
 -- Quest (UI/UpgradeQuestTab.lua, step 4) is the third, Dungeons
 -- (UI/DungeonsTab.lua) and Training (UI/TrainingTab.lua, step 5) come
--- next, and Settings (UI/Settings.lua) is last, at the right end.
+-- next, and Settings is last, at the right end: it opens the one Settings
+-- window (UI/OneSettings.lua).
 --
 -- Every tab is a page built here since step 6 (2026-11-23): the old
 -- windows that were laid into the page area are gone. A key an old tab had
@@ -429,6 +430,14 @@ end
 function Gear:ShowTab(key)
     if not self.frame then return end
     key = Gear.TabFor(key)
+    -- The Settings tab opens the one Settings window (UI/OneSettings.lua);
+    -- the tab showing stays lit.
+    if key == "settings" then
+        if ns.SettingsUI then ns.SettingsUI:Show() end
+        if self.strip and self.tab then self.strip:Select(self.tab) end
+        if self.tab then return end
+        key = "gear"
+    end
     self.tab = key
     if self.strip then self.strip:Select(key) end
     self:HidePages(key)
@@ -455,6 +464,11 @@ end
 --- window when "One Window:" is ticked, else in its own frame.
 function Gear:Open(key)
     key = Gear.TabFor(key or "gear")
+    -- Settings live in the one Settings window now.
+    if key == "settings" then
+        if ns.SettingsUI then ns.SettingsUI:Show() end
+        return
+    end
     self:Build()
     if not Shown(self.frame) then
         local One = Gear.One()

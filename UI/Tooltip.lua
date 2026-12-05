@@ -26,13 +26,22 @@ local TOOLTIP_NAMES = { "GameTooltip", "ItemRefTooltip" }
 -- Each line's key for Off, Shift or Always (UI/TooltipShift.lua): the
 -- verdict and the weapon master under it ("upgrade", tooltipLine), a random
 -- roll's name ("suffix", suffixLine), an alt's upgrade ("alt",
--- altTooltipLine), the best enchant ("enchant", enchantTooltip) and the
--- boss that drops it ("drops", dropsTooltip), and why it is better or
--- worse ("why", whyTooltip, Compare:WhyLine). A line
+-- altTooltipLine), the best enchant ("enchant", enchantTooltip), and why
+-- it is better or worse ("why", whyTooltip, Compare:WhyLine). A line
 -- carries its key as `line.key`; the Shift answer is asked as the lines go
 -- on the tooltip, never kept with them.
+--
+-- The boss that drops an item is no longer on its tooltip (the owner,
+-- 2026-11-29); the Equipment window still shows it. `dropsTooltip` stays in
+-- old saves, read by nothing.
+--
+-- Better or worse goes at the very bottom of the tooltip (the owner,
+-- 2026-11-29): the verdict, the spec and backup set lines, Why It's
+-- Better and the weapon master under the verdict carry `bottom = true`, and a post-call hooked after every addon
+-- has loaded puts them on last, below other addons' lines
+-- (Tooltip:WriteBottom).
 if ns.TooltipShift then
-    ns.TooltipShift.KEYS = { "upgrade", "suffix", "alt", "enchant", "drops", "why" }
+    ns.TooltipShift.KEYS = { "upgrade", "suffix", "alt", "enchant", "why" }
 end
 
 local function Field(object, key)
@@ -150,13 +159,6 @@ function Tooltip:MoreLines(link)
         end
     end
     local itemID = tonumber(link:match("item:(%d+)"))
-    if itemID and not (ns.db and ns.db.dropsTooltip == false) then
-        local drop, boss, where = Tooltip.DropLine(itemID)
-        if drop then
-            lines[#lines + 1] = { drop, "muted", key = "drops", label = L["Drops From:"],
-                answer = L.Format("%s, %s", boss, where) }
-        end
-    end
     if itemID and ns.Crafting then
         local text, color = ns.Crafting:TooltipLine(itemID)
         if text then lines[#lines + 1] = { text, color, label = L["Crafting:"], answer = text } end
@@ -202,43 +204,6 @@ function Tooltip:AltLine(link, result, bag, slot)
     return L.Format("Upgrade for %s: %s", name, how), label, L.Format("Upgrade, %s", how)
 end
 
---- "Drops from BOSS in DUNGEON" for gear a dungeon drops, or nil (the
---- owner picked it, 2026-10-22). What Farmer saw drop on Forever comes
---- first, the best rate leading; else Classic's boss with the best chance.
-function Tooltip.DropLine(itemID)
-    local S = ns.Sources
-    if not S then return nil end
-    local DQ = ns.DungeonQuests
-    local function DungeonName(key)
-        local dungeon = DQ and DQ.Dungeon and DQ.Dungeon(key)
-        if dungeon then return dungeon.name end
-        local row = S.DUNGEONS and S.DUNGEONS[key]
-        return type(row) == "table" and row[1] or nil
-    end
-    local best, bestRate
-    for _, drop in ipairs(S.FOREVER and S.FOREVER[itemID] or {}) do
-        local where = type(drop) == "table" and DungeonName(drop[2])
-        local rate = type(drop) == "table" and tonumber(drop[3]) or 0
-        if where and drop[1] and (not best or rate > bestRate) then
-            best, bestRate = { drop[1], where }, rate
-        end
-    end
-    if not best then
-        local item = S.ITEMS and S.ITEMS[itemID]
-        local drops = type(item) == "table" and item.d or {}
-        for i = 1, #drops, 2 do
-            local boss = S.BOSSES and S.BOSSES[drops[i]]
-            local where = boss and DungeonName(boss[2])
-            local rate = tonumber(drops[i + 1]) or 0
-            if where and (not best or rate > bestRate) then
-                best, bestRate = { boss[1], where }, rate
-            end
-        end
-    end
-    if not best then return nil end
-    return L.Format("Drops from %s in %s", best[1], best[2]), best[1], best[2]
-end
-
 --- The lines for one item, worked out afresh.
 function Tooltip:WorkOutLines(link, carried, bag, slot)
     local lines = {}
@@ -252,20 +217,25 @@ function Tooltip:WorkOutLines(link, carried, bag, slot)
     if okPair and paired then result = paired end
     local text, color = Compare:Describe(result)
     -- With an Off Spec (Logic/OffSpec.lua): a line for each spec when either
-    -- gains, "Main Spec: +97%" and "Off Spec: +42%".
+    -- gains, "Restoration: +97%" and "Feral: +42%".
     local specLines, off = Tooltip.SpecLines(link, carried, result)
     local partnerLine = Tooltip.PartnerLine(result)
     if specLines then
         if partnerLine then specLines[1] = partnerLine end
-        for _, line in ipairs(specLines) do lines[#lines + 1] = line end
+        for _, line in ipairs(specLines) do
+            line.bottom = true
+            lines[#lines + 1] = line
+        end
     elseif partnerLine then
+        partnerLine.bottom = true
         lines[#lines + 1] = partnerLine
     elseif text then
         local label, answer = Tooltip.VerdictPair(result)
-        lines[#lines + 1] = { text, color, key = "upgrade", label = label, answer = answer }
+        lines[#lines + 1] = { text, color, key = "upgrade", label = label, answer = answer, bottom = true }
     end
     if partnerLine and result.verdict == "upgrade" then
-        lines[#lines + 1] = { L["Your backup set beats your two-hander."], "muted", true, key = "upgrade" }
+        lines[#lines + 1] = { L["Your backup set beats your two-hander."], "muted", true, key = "upgrade",
+            bottom = true }
     end
     -- A carried piece of the backup set is kept, never sold.
     local okKept, kept = pcall(Tooltip.KeptLine, link, carried, result)
@@ -273,11 +243,14 @@ function Tooltip:WorkOutLines(link, carried, bag, slot)
     -- Better than the backup set's piece for its hand, with Backup Weapon
     -- Set on: "Backup Set: +12% over Sample Ritual Dagger".
     local okBeats, beatsLine = pcall(Tooltip.BackupLine, link)
-    if okBeats and beatsLine then lines[#lines + 1] = beatsLine end
+    if okBeats and beatsLine then
+        beatsLine.bottom = true
+        lines[#lines + 1] = beatsLine
+    end
     -- Why It's Better: "More Strength and Crit. A little less Agility."
     -- With an Off Spec, it speaks for the spec the item helps.
     local okWhy, why = pcall(Tooltip.WhyLine, link, result, off)
-    if okWhy and why then lines[#lines + 1] = { why, "muted", true, key = "why" } end
+    if okWhy and why then lines[#lines + 1] = { why, "muted", true, key = "why", bottom = true } end
     -- No use to you, but an upgrade for another of your characters.
     local okAlt, altLine, altLabel, altAnswer = pcall(Tooltip.AltLine, Tooltip, link, result, bag, slot)
     if okAlt and altLine then
@@ -286,7 +259,7 @@ function Tooltip:WorkOutLines(link, carried, bag, slot)
     local okTrainer, trainer, trainerColor = pcall(WeaponSkills.Describe, WeaponSkills, link)
     if okTrainer and trainer then
         local okPair, answer = pcall(Tooltip.TrainerAnswer, link)
-        lines[#lines + 1] = { trainer, trainerColor, true, key = "upgrade",
+        lines[#lines + 1] = { trainer, trainerColor, true, key = "upgrade", bottom = true,
             label = okPair and answer and L["Weapon Master:"] or nil, answer = okPair and answer or nil }
     end
     -- On a piece you wear: the best enchant for it (Logic/Enchants.lua).
@@ -316,8 +289,10 @@ function Tooltip:LinesFor(link, carried, bag, slot)
         return kept.lines
     end
     local lines = self:WorkOutLines(link, carried, bag, slot)
+    -- Were the item's details loaded when it was judged? (OnItemInfo.)
+    local okKnown, known = pcall(Items.Info, Items, link)
     lastLines = now and { link = link, carried = carried, where = where, generation = generation,
-        at = now, lines = lines } or nil
+        at = now, lines = lines, known = okKnown and known ~= nil } or nil
     return lines
 end
 
@@ -347,7 +322,7 @@ function Tooltip:Decorate(tooltip, data)
     self.writing = true
     local shift = ns.TooltipShift
     local held = false
-    for _, line in ipairs(lines) do
+    for _, line in ipairs(Tooltip.BottomLast(lines)) do
         -- A line on Shift waits while Shift is up.
         if line.key and shift and not shift:Shows(line.key) then
             held = true
@@ -373,7 +348,10 @@ end
 --- Every hook comes through here, so one bad item costs its line and never a
 --- Lua error on hover.
 function Tooltip:OnTooltip(tooltip, data, source)
+    -- The worn gear is read once for all of this tooltip's lines.
+    Items.Open()
     local ok, outcome = pcall(self.Decorate, self, tooltip, data)
+    Items.Close()
     if not ok then
         self.writing = false
         return "noitem"
@@ -415,11 +393,15 @@ function Tooltip:InstallScriptHooks()
 end
 
 --- An item's details arrived. Forever says so each time a tooltip reads
---- gear it already knows, so the kept lines go only when the item they are
---- for is the one that arrived (or the client names no item).
+--- gear it already knows, the item under the pointer too, on every draw of
+--- its tooltip. So the kept lines go only when they were worked out before
+--- the item's details had loaded, and the item that arrived is theirs (or
+--- the client names no item). Lines judged with the details in hand stay:
+--- throwing them away judged the hovered item afresh five times a second
+--- (a player's report, 2026-11-28).
 function Tooltip.OnItemInfo(_, _, itemID)
     local kept = lastLines
-    if not kept then return end
+    if not kept or kept.known then return end
     local id = tonumber(itemID)
     local shown = type(kept.link) == "string" and tonumber(kept.link:match("item:(%d+)")) or nil
     if id and shown and id ~= shown then return end
@@ -430,13 +412,23 @@ end
 -- The shared tooltip block (UI/TooltipBlock.lua, 2026-11-21)
 --------------------------------------------------------------------------------
 
---- The verdict as a name and an answer: "For Fury:" and "Upgrade, +12%".
+--- A spec's name as a tooltip label: "Restoration:". Every spec line
+--- names its spec, one line or two, so the labels match (Discord, 12-04).
+function Tooltip.SpecLabel(name)
+    return L.Format("%s:", name)
+end
+
+--- The verdict as a name and an answer: "Fury:" and "Upgrade, +12%".
 --- Nil for a verdict with nothing to say, as Compare:Describe.
 function Tooltip.VerdictPair(result)
     if type(result) ~= "table" then return nil end
     local verdict = result.verdict
-    local who = result.specName or result.className or L["You"]
-    local label = L.Format("For %s:", who)
+    local label
+    if result.specName then
+        label = Tooltip.SpecLabel(result.specName)
+    else
+        label = L.Format("For %s:", result.className or L["You"])
+    end
     local percent = result.percent and ("%+d%%"):format(math.floor(result.percent + 0.5)) or nil
     if verdict == "cantuse" and result.ignoredSkill then
         return label, L.Format("Ignored until you train %s", result.ignoredSkill)
@@ -461,7 +453,7 @@ function Tooltip.Paired(link, result)
     return Backup and Backup:WithPartner(link, result) or nil
 end
 
---- "Main Spec: +5% with Sample Ritual Dagger", for a verdict weighed with
+--- "Restoration: +5% with Sample Ritual Dagger", for a verdict weighed with
 --- a partner; nil for any other.
 function Tooltip.PartnerLine(result)
     local partner = type(result) == "table" and result.partner
@@ -476,7 +468,7 @@ function Tooltip.PartnerLine(result)
         how, tone = L["About the same"], "muted"
     end
     local answer = L.Format("%s with %s", how, ns.Items.ShowLink(partner.link) or "")
-    local label = L["Main Spec:"]
+    local label = Tooltip.SpecLabel(Tooltip.MainSpecName(result))
     return { label .. " " .. answer, tone, key = "upgrade", label = label, answer = answer }
 end
 
@@ -502,9 +494,15 @@ function Tooltip.BackupLine(link)
 end
 
 --- One spec's answer on the tooltip: "+97%", "Upgrade at level 30, +5%",
---- or "no upgrade"; and its colour.
+--- "Worse, -2%", "About the same", "Can't use this" or "no upgrade"; and
+--- its colour.
 function Tooltip.SpecAnswer(result, tone)
-    if type(result) ~= "table" or result.verdict ~= "upgrade" then return L["no upgrade"], "muted" end
+    local verdict = type(result) == "table" and result.verdict or nil
+    if verdict == "downgrade" or verdict == "same" or verdict == "cantuse" then
+        local _, answer = Tooltip.VerdictPair(result)
+        return answer, verdict == "downgrade" and "downgrade" or "muted"
+    end
+    if verdict ~= "upgrade" then return L["no upgrade"], "muted" end
     if result.level or result.train or result.skill then
         local _, answer = Tooltip.VerdictPair(result)
         return answer, "warn"
@@ -512,17 +510,52 @@ function Tooltip.SpecAnswer(result, tone)
     return Compare:HowMuch(result), tone
 end
 
---- The two spec lines, when an Off Spec is picked and the item is an
---- upgrade for either; else nil (the one line as before).
+--- The Main Spec's name for a verdict ("Restoration"), or "Main Spec"
+--- when no name is known.
+function Tooltip.MainSpecName(result)
+    local name = type(result) == "table" and result.specName or nil
+    if not name then
+        local Weights = ns.Weights
+        if Weights then
+            local ok, spec = pcall(Weights.MainSpec, Weights)
+            name = ok and spec and Weights:SpecName(Weights:PlayerClass(), spec) or nil
+        end
+    end
+    return name or L["Main Spec"]
+end
+
+--- The Off Spec's name for a verdict ("Feral"), or "Off Spec".
+function Tooltip.OffSpecName(result)
+    local name = type(result) == "table" and result.specName or nil
+    if not name and ns.OffSpec then name = ns.OffSpec:Name() end
+    return name or L["Off Spec"]
+end
+
+--- The two spec lines, when an Off Spec is picked and the item is better
+--- or worse for either; else nil (the one line as before). Both show
+--- whichever gear is on, so a piece is weighed for each spec at once (a
+--- Discord report on 2.7.0: worse for the spec worn, the other spec's line
+--- went missing).
 function Tooltip.SpecLines(link, carried, main)
     local OffSpec = ns.OffSpec
     if not (OffSpec and OffSpec:On()) then return nil end
     local off = OffSpec:Judge(link, carried)
-    local mainUp = type(main) == "table" and main.verdict == "upgrade"
-    local offUp = type(off) == "table" and off.verdict == "upgrade"
-    if not (mainUp or offUp) then return nil end
+    local function Moves(result)
+        return type(result) == "table" and (result.verdict == "upgrade" or result.verdict == "downgrade")
+    end
+    if not (Moves(main) or Moves(off)) then return nil end
+    -- One spec's own piece (worn, or its set's piece in the bags) shows
+    -- them only when the other spec gains from it: the gear worn said
+    -- "no upgrade" and "Worse, -100%" on every piece (bug pass, 2026-12-04).
+    local function Own(result) return type(result) == "table" and result.verdict == "equipped" end
+    local function Gains(result) return type(result) == "table" and result.verdict == "upgrade" end
+    if (Own(main) or Own(off)) and not (Gains(main) or Gains(off)) then return nil end
     local out = {}
-    for _, entry in ipairs({ { L["Main Spec:"], main, "upgrade" }, { L["Off Spec:"], off, "offspec" } }) do
+    -- Each line names its spec, "Restoration: +97%" and "Feral: +42%",
+    -- Main first (Discord, 12-04).
+    local mainLabel = Tooltip.SpecLabel(Tooltip.MainSpecName(main))
+    local offLabel = Tooltip.SpecLabel(Tooltip.OffSpecName(off))
+    for _, entry in ipairs({ { mainLabel, main, "upgrade" }, { offLabel, off, "offspec" } }) do
         local answer, tone = Tooltip.SpecAnswer(entry[2], entry[3])
         out[#out + 1] = { entry[1] .. " " .. answer, tone, key = "upgrade", label = entry[1], answer = answer }
     end
@@ -568,34 +601,144 @@ local function AnswerColor(key)
 end
 Tooltip.AnswerColor = AnswerColor
 
---- Equipment's lines for one section of the shared block ("source" holds
---- the boss drop, "advice" the rest), and whether one was held back.
-function Tooltip:BlockLines(tooltip, data, section)
+--- The lines with every `bottom` line moved to the end, each part in its
+--- own order.
+function Tooltip.BottomLast(lines)
+    local out, last = {}, {}
+    for _, line in ipairs(lines) do
+        if line.bottom then last[#last + 1] = line else out[#out + 1] = line end
+    end
+    for _, line in ipairs(last) do out[#out + 1] = line end
+    return out
+end
+
+--- Equipment's lines for the shared block, `bottom` (better or worse) or
+--- not, and whether one was held back for Shift. Lines on Shift come last.
+function Tooltip:BlockLines(tooltip, data, bottom)
     if not self:IsEnabled() or not self:Wanted(tooltip) then return nil end
     local link = self:LinkFor(tooltip, data)
     if not link then return nil end
     local bag, slot = self:BagSlot(tooltip)
     local lines = self:LinesFor(link, self:FromBag(tooltip), bag, slot)
     local shift = ns.TooltipShift
-    local out, held = {}, false
+    local out, extra, held = {}, {}, false
     for _, line in ipairs(lines) do
-        if ((line.key == "drops") and "source" or "advice") == section then
+        if (line.bottom and true or false) == (bottom and true or false) then
             if line.key and shift and not shift:Shows(line.key) then
                 held = true
             else
                 -- A line on Shift shows only while Shift is held, so it
-                -- goes at the bottom of the block (2026-11-26).
+                -- goes at the bottom of its part (2026-11-26).
                 local onShift = line.key and shift and shift.Read and shift.Read(line.key) and true or nil
+                local made
                 if line.label and line.answer then
-                    out[#out + 1] = { line.label, line.answer, rightColor = AnswerColor(line[2]), shift = onShift }
+                    made = { line.label, line.answer, rightColor = AnswerColor(line[2]), shift = onShift }
                 else
-                    out[#out + 1] = { line[1], leftColor = AnswerColor(line[2]) or { 1, 1, 1 },
+                    made = { line[1], leftColor = AnswerColor(line[2]) or { 1, 1, 1 },
                         wrap = line[3] and true, shift = onShift }
                 end
+                if onShift and bottom then extra[#extra + 1] = made else out[#out + 1] = made end
             end
         end
     end
+    for _, line in ipairs(extra) do out[#out + 1] = line end
     return out, held
+end
+
+-- Which tooltip already carries the bottom lines, for which item and at what
+-- length; and the gold line over them, one texture per tooltip.
+local bottomDone = setmetatable({}, { __mode = "k" })
+local bottomRules = setmetatable({}, { __mode = "k" })
+local bottomHooked = setmetatable({}, { __mode = "k" })
+Tooltip.bottomDone = bottomDone
+Tooltip.bottomRules = bottomRules
+
+local function ForgetBottom(tooltip)
+    bottomDone[tooltip] = nil
+    local rule = bottomRules[tooltip]
+    if rule then pcall(rule.Hide, rule) end
+end
+Tooltip.ForgetBottom = ForgetBottom
+
+local function HookBottomClear(tooltip)
+    if bottomHooked[tooltip] then return end
+    if type(tooltip.HookScript) ~= "function" then return end
+    if pcall(tooltip.HookScript, tooltip, "OnTooltipCleared", ForgetBottom) then bottomHooked[tooltip] = true end
+end
+
+--- Put the better or worse lines on last, below every other line on the
+--- tooltip. They follow the block straight on when nothing came after it;
+--- otherwise they start under a blank row with a gold line of their own.
+-- @return "added", "quiet", "duplicate" or "noitem"
+function Tooltip:WriteBottom(tooltip, data)
+    local block = ns.TooltipBlock
+    if type(tooltip) ~= "table" or not block then return "noitem" end
+    if self.writingBottom then return "duplicate" end
+    if type(tooltip.AddLine) ~= "function" or type(tooltip.AddDoubleLine) ~= "function" then return "noitem" end
+    local key = block.ItemKey(tooltip, data)
+    if not key then return "noitem" end
+    local mark = bottomDone[tooltip]
+    if mark and mark.key == key then
+        local now = LineCount(tooltip)
+        if not now or now >= mark.lines then return "duplicate" end
+    end
+    local lines, held = self:BlockLines(tooltip, data, true)
+    if type(lines) ~= "table" or #lines == 0 then
+        -- Held back for Shift with nothing else to say: the hint, once.
+        if held and ns.TooltipShift then pcall(ns.TooltipShift.Held, ns.TooltipShift, tooltip) end
+        return "quiet"
+    end
+
+    HookBottomClear(tooltip)
+    self.writingBottom = true
+    local shared = block.shared
+    local blockMark = shared and shared.decorated and shared.decorated[tooltip]
+    local count = LineCount(tooltip)
+    local followsBlock = blockMark and blockMark.key == key and count == blockMark.lines
+    if not followsBlock then
+        pcall(tooltip.AddLine, tooltip, " ")
+        local ruleAt = LineCount(tooltip)
+        if ruleAt and block.PlaceRule then pcall(block.PlaceRule, tooltip, ruleAt, bottomRules) end
+    end
+    for _, line in ipairs(lines) do block.WriteLine(tooltip, line) end
+    if held and ns.TooltipShift then pcall(ns.TooltipShift.Held, ns.TooltipShift, tooltip) end
+    pcall(function() if tooltip:IsShown() then tooltip:Show() end end)
+    self.writingBottom = false
+    bottomDone[tooltip] = { key = key, lines = LineCount(tooltip) or 0 }
+    return "added"
+end
+
+local function OnBottom(tooltip, data)
+    local ok = pcall(Tooltip.WriteBottom, Tooltip, tooltip, data)
+    if not ok then Tooltip.writingBottom = false end
+end
+Tooltip.OnBottom = OnBottom
+
+--- Hook the bottom lines, once. Hooked a frame after login, so the hook
+--- runs after the ones every other addon made as it loaded.
+function Tooltip:InstallBottom()
+    if self.bottomInstalled then return self.bottomInstalled end
+    for _, name in ipairs(TOOLTIP_NAMES) do
+        local tooltip = rawget(_G, name)
+        if type(tooltip) == "table" then HookBottomClear(tooltip) end
+    end
+    local processor = rawget(_G, "TooltipDataProcessor")
+    local itemType = Field(Field(rawget(_G, "Enum"), "TooltipDataType"), "Item")
+    local add = Field(processor, "AddTooltipPostCall")
+    if type(add) == "function" and itemType ~= nil and pcall(add, itemType, OnBottom) then
+        self.bottomInstalled = "post-call"
+        return self.bottomInstalled
+    end
+    for _, name in ipairs(TOOLTIP_NAMES) do
+        local tooltip = rawget(_G, name)
+        local hook = Field(tooltip, "HookScript")
+        if type(hook) == "function" and pcall(hook, tooltip, "OnTooltipSetItem", function(shown)
+            OnBottom(shown, nil)
+        end) then
+            self.bottomInstalled = "scripts"
+        end
+    end
+    return self.bottomInstalled
 end
 
 function Tooltip:OnEnable()
@@ -607,15 +750,18 @@ function Tooltip:OnEnable()
     self.fired = {}
     -- The shared block writes every Blackthornes addon's lines in one go,
     -- in one order; Equipment hands it its lines instead of writing them.
+    -- Better or worse goes on last, by its own hook (Tooltip:WriteBottom).
     local block = ns.TooltipBlock
     if block then
-        block:Provide("Equipment:source", "source", 2, function(tooltip, data)
-            return Tooltip:BlockLines(tooltip, data, "source")
-        end)
         block:Provide("Equipment:advice", "advice", 1, function(tooltip, data)
-            return Tooltip:BlockLines(tooltip, data, "advice")
+            return Tooltip:BlockLines(tooltip, data, false)
         end)
         self.installed = { ["tooltip block"] = block:Install() }
+        local timer = rawget(_G, "C_Timer")
+        if not (type(timer) == "table" and type(timer.After) == "function"
+            and pcall(timer.After, 0, function() Tooltip:InstallBottom() end)) then
+            self:InstallBottom()
+        end
         return
     end
     self.installed = {

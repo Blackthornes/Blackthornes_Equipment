@@ -26,7 +26,7 @@ Characters.KEY = "characters"
 
 local HEAD = 24
 local ROW_HEIGHT = 28
-local FOOT = 44
+local FOOT = 0
 local PAD = 10
 
 -- How long a row waits on Confirm, in seconds.
@@ -105,6 +105,7 @@ end
 
 --- A column heading that sorts by its column.
 function Characters:Heading(x, text, by, tip)
+    local page = self
     local panel = self.frame
     local button = CreateFrame("Button", nil, panel)
     button:SetPoint("TOPLEFT", x, 0)
@@ -122,7 +123,7 @@ function Characters:Heading(x, text, by, tip)
     arrow:SetVertexColor(Theme.Unpack("accent"))
     arrow:Hide()
     button.arrow = arrow
-    button:SetScript("OnClick", function() Characters:SortBy(by) end)
+    button:SetScript("OnClick", function() page:SortBy(by) end)
     button:SetScript("OnEnter", function(self)
         label:SetTextColor(Theme.Unpack("accent"))
         if tip and GameTooltip then
@@ -139,7 +140,7 @@ function Characters:Heading(x, text, by, tip)
     return button
 end
 
---- Build the page on Settings' pages (UI/SettingsPages.lua), `width` wide.
+--- Build the page on the one Settings window (through UI/SettingsOnePages.lua), `width` wide.
 function Characters:Build(pages, key, width)
     if self.frame then return self.frame end
     local page = pages and pages.pages[key or Characters.KEY]
@@ -154,7 +155,7 @@ function Characters:Build(pages, key, width)
     self.frame = panel
     self.rows = {}
 
-    local skipTip = L["Good for a crafting alt. It never hears about upgrades or gets your other characters' gear."]
+    local skipTip = L["It never hears about upgrades or gets your other characters' gear."]
     self.heads = {
         name = self:Heading(PAD, L["CHARACTER"], "name"),
         class = self:Heading(math.floor(width * CLASS_AT), L["CLASS"], "class"),
@@ -167,16 +168,6 @@ function Characters:Build(pages, key, width)
     empty:Hide()
     self.empty = empty
 
-    local foot = Theme.CreateLabel(panel, "small", "muted")
-    foot:SetPoint("BOTTOMLEFT", PAD, 0)
-    foot:SetPoint("BOTTOMRIGHT", -PAD, 0)
-    foot:SetWordWrap(true)
-    foot:SetJustifyH("LEFT")
-    foot:SetJustifyV("BOTTOM")
-    foot:SetHeight(FOOT - 8)
-    foot:SetText(L["For a character you deleted. Equipment stops picking gear for it. It shows up again if it logs in."]
-        .. " " .. L["The character you are playing can never be forgotten."])
-    self.foot = foot
 
     pages:Searchable(self.key, panel, table.concat({ L["CHARACTERS"], L["CHARACTER"], L["CLASS"],
         L["SKIP UPGRADES"], L["Forget"], skipTip }, " "))
@@ -185,6 +176,7 @@ end
 
 --- One character's row: name, level and class, the Skip tick, and Forget.
 function Characters:BuildRow(index)
+    local page = self
     local panel, width = self.frame, self.width
     local row = CreateFrame("Button", nil, panel)
     row:SetSize(width, ROW_HEIGHT)
@@ -220,7 +212,7 @@ function Characters:BuildRow(index)
     row.class = Theme.CreateLabel(row, "small", "muted")
     row.class:SetPoint("LEFT", row, "LEFT", classX, 0)
 
-    row.skip = Widgets.CreateCheckbox(row, "", function(checked)
+    row.skip = Widgets.CreateSwitch(row, "", function(checked)
         if row.key and ns.Alts then ns.Alts:SetSkipped(row.key, checked) end
     end, false)
     row.skip:SetPoint("LEFT", row, "LEFT", skipX, 0)
@@ -228,9 +220,15 @@ function Characters:BuildRow(index)
     local confirmWidth = math.max(70, Theme.TextWidth("small", L["Confirm"]) + 24,
         Theme.TextWidth("small", L["Forget"]) + 24)
     row.forget = Widgets.CreateButton(row, L["Forget"], function()
-        Characters:ForgetClicked(row)
+        page:ForgetClicked(row)
     end, { width = confirmWidth, height = 20 })
     row.forget:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    row.forget:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(L["Equipment forgets it until it logs in again."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    row.forget:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- "Forget this one" beside Confirm while the row waits for it.
     row.ask = Theme.CreateLabel(row, "small", "loss", "RIGHT")
@@ -265,6 +263,7 @@ end
 
 --- Turn a row's Forget to Confirm, or back.
 function Characters:Arm(row, on)
+    local page = self
     row.armed = on and true or false
     row.armedAt = on and (type(GetTime) == "function" and GetTime() or 0) or nil
     row.armedKey = on and row.key or nil
@@ -274,7 +273,7 @@ function Characters:Arm(row, on)
     if on and C_Timer and C_Timer.After then
         local at = row.armedAt
         C_Timer.After(self.FORGET_ARMED, function()
-            if row.armed and row.armedAt == at then Characters:Arm(row, false) end
+            if row.armed and row.armedAt == at then page:Arm(row, false) end
         end)
     end
 end

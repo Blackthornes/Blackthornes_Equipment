@@ -96,7 +96,7 @@ UpgradeChat:Scan()
 suite.check("chat says it waits on training",
     env.ChatText():find("upgrade in your bags once you train Staves: item:2", 1, true), env.ChatText())
 local banner = banners[1]
-suite.check("one banner", #banners == 1 and banner.title == "Upgrade once you train Staves",
+suite.check("one banner", #banners == 1 and banner.title == "Upgrade Once You Train Staves",
     banner and banner.title)
 suite.check("with no Put it on", banner.wear == nil)
 suite.check("but the trainer and Ignore", #banner.actions == 2
@@ -145,7 +145,7 @@ UpgradeChat.untrained = { ["item:2"] = true }
 banners = {}
 known[227] = true
 ns.WeaponSkills:Learned()
-suite.check("learning it brings the usual banner", #banners == 1 and banners[1].title == "Ready to wear"
+suite.check("learning it brings the usual banner", #banners == 1 and banners[1].title == "Ready to Wear"
     and banners[1].wear == true, banners[1] and banners[1].title)
 suite.check("and chat says so", env.ChatText():find("you can wear item:2 now", 1, true), env.ChatText())
 suite.check("said once", next(UpgradeChat.untrained) == nil)
@@ -205,17 +205,16 @@ ns.charDB.upgradeQuestTabs = {}
 ns.db.upgradeQuest = nil
 
 -- The Settings row is a Show or Hide stepper that follows the save.
-ns.SettingsUI:Show()
-local stepper = ns.SettingsUI.controls.weapons
-suite.check("the row reads Show", stepper and stepper.text:GetText() == "Show", stepper and stepper.text:GetText())
-stepper:SetValue(0)
-suite.check("picking Hide hides them", stepper.text:GetText() == "Hide" and ns.charDB.hideUntrainedWeapons == true)
-stepper:SetValue(1)
-suite.check("picking Show shows them", stepper.text:GetText() == "Show" and ns.charDB.hideUntrainedWeapons == nil)
+local stepper = env.SettingsControl(ns, "equipment", "gear", "Untrained Weapons:")
+suite.check("the row reads Show", stepper and stepper:GetValue() == 1, stepper and stepper:GetValue())
+stepper.choose(0)
+suite.check("picking Hide hides them", stepper:GetValue() == 0 and ns.charDB.hideUntrainedWeapons == true)
+stepper.choose(1)
+suite.check("picking Show shows them", stepper:GetValue() == 1 and ns.charDB.hideUntrainedWeapons == nil)
 ns.charDB.ignoredWeaponTypes = { [10] = true }
 ns.SettingsUI:Refresh()
-suite.check("a type ignored from a banner reads Hide", stepper.text:GetText() == "Hide")
-stepper:SetValue(1)
+suite.check("a type ignored from a banner reads Hide", stepper:GetValue() == 0)
+stepper.choose(1)
 suite.check("and Show clears it", next(ns.charDB.ignoredWeaponTypes) == nil)
 
 suite.done()

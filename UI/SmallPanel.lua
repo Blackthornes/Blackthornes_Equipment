@@ -373,7 +373,7 @@ local function BarButton(bar, icon, crop, title, line, onClick)
         self.fill:SetColorTexture(Theme.Unpack("glassHover"))
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(title, Theme.Unpack("accent"))
-        GameTooltip:AddLine(line, 1, 1, 1, true)
+        if line then GameTooltip:AddLine(line, 1, 1, 1, true) end
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function(self)
@@ -386,14 +386,14 @@ end
 
 --- The small gold button after the tabs: opens the Upgrade Quest tab.
 function Panel:BuildOpenButton()
-    return BarButton(self.bar, OPEN_ICON, true, L["Upgrade Quest"], L["Opens the Upgrade Quest tab."],
+    return BarButton(self.bar, OPEN_ICON, true, L["Upgrade Quest"], nil,
         function() Panel:OpenTab() end)
 end
 
 --- The magnifying glass right of the scroll: Equipment looks for upgrades
 --- again. Dimmed while a search runs.
 function Panel:BuildSearchButton()
-    return BarButton(self.bar, SEARCH_ICON, false, L["Search Again"], L["Looks for upgrades again now."],
+    return BarButton(self.bar, SEARCH_ICON, false, L["Search Again"], nil,
         function() Panel:SearchAgain() end)
 end
 
@@ -552,8 +552,8 @@ function Panel:Build()
     end)
     gems.close:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText(L["Close the upgrade quest"], Theme.Unpack("accent"))
-        GameTooltip:AddLine(L["Your quests stay saved. Bring it back with Upgrade quest in the gear window, or Shift-click the minimap button."], 1, 1, 1, true)
+        GameTooltip:SetText(L["Close the Upgrade Quest"], Theme.Unpack("accent"))
+        GameTooltip:AddLine(L["Shift-click the minimap button to bring it back."], 1, 1, 1, true)
         GameTooltip:Show()
     end)
     if ns.FoldWindow and ns.FoldWindow.Join then
@@ -742,9 +742,8 @@ function Panel:OptionLines()
             run = function() Panel:OpenLevels() end }
     end
     lines[#lines + 1] = { text = L["Settings"], run = function()
-        -- Opened on the Upgrade quest page (UI/SettingsPages.lua).
-        if ns.db then ns.db.settingsPage = "quest" end
-        if ns.SettingsUI then ns.SettingsUI:Show() end
+        -- Opened on the Upgrade Quest page of the one Settings window.
+        if ns.SettingsUI then ns.SettingsUI:Show("quest") end
     end }
     return lines
 end
@@ -1481,13 +1480,13 @@ function Panel:MenuLines()
     local finder = ns.Finder
     if QuestOn() then
         local zoneOnly = logic:ZoneOnly()
-        lines[#lines + 1] = { text = L["Current Zone Only"], checked = zoneOnly,
+        lines[#lines + 1] = { text = L["This Zone Only"], checked = zoneOnly,
             run = function()
                 logic:SetZoneOnly(not zoneOnly)
                 logic:BoxChanged("zone", not zoneOnly)
             end }
         local swap = logic:ZoneSwap()
-        lines[#lines + 1] = { text = L["Update on Zone Change"], checked = swap, disabled = not zoneOnly,
+        lines[#lines + 1] = { text = L["Change on a New Zone"], checked = swap, disabled = not zoneOnly,
             run = function() logic:SetZoneSwap(not swap) end }
         if finder then
             local solo = finder:SoloOnly()
@@ -1553,13 +1552,11 @@ function Panel:BuildOffer()
     Theme.Border(box, "borderLit")
     Theme.Halo(box, 10, 0.3, "accent")
 
-    local head = Theme.CreatePanel(box, "header", false)
-    head:SetPoint("TOPLEFT")
-    head:SetPoint("TOPRIGHT")
-    head:SetHeight(24)
-    local title = Theme.CreateLabel(head, "large", "gilt", "CENTER")
-    title:SetPoint("CENTER")
+    -- Plain gold words in the top left corner, no plate.
+    local title = Theme.CreateLabel(box, "large", "gilt")
+    title:SetPoint("TOPLEFT", 12, -9)
     title:SetText(L["New Upgrade Unlocked"])
+    box.title = title
 
     box.icon = Theme.CreateItemIcon(box, ICON)
     box.icon:SetPoint("TOPLEFT", 12, -32)
@@ -1568,9 +1565,6 @@ function Panel:BuildOffer()
     box.name = Theme.CreateLabel(box, "normal", "text")
     box.name:SetPoint("TOPLEFT", 12 + ICON + 8, -35)
     box.name:SetWordWrap(true)
-    box.text = Theme.CreateLabel(box, "small", "muted")
-    box.text:SetWidth(OFFER_WIDTH - 24)
-    box.text:SetWordWrap(true)
 
     local switchText, keepText = L["Switch"], L["Keep Current"]
     local width = math.max(Theme.TextWidth("normal", switchText), Theme.TextWidth("normal", keepText)) + 28
@@ -1650,19 +1644,14 @@ function Panel:FillOffer()
     box.name:SetWidth(nameWidth)
     box.name:SetText(ns.Items.ShowLink(link))
     local itemHeight = math.max(ICON, TextHeight(box.name, "normal", nameWidth) + 6)
-    box.text:SetText(offer.level
-        and L.Format("New upgrade on offer at level %d", offer.level)
-        or L["New upgrade on offer"])
-    box.text:ClearAllPoints()
-    box.text:SetPoint("TOPLEFT", 12, -(32 + itemHeight + 6))
-    local textHeight = TextHeight(box.text, "small", OFFER_WIDTH - 24)
-    box:SetHeight(32 + itemHeight + 6 + textHeight + 12 + 22 + 12)
+    box:SetHeight(32 + itemHeight + 12 + 22 + 12)
     pcall(box.SetScale, box, Panel.ScaleOf(self.frame))
     self:PlaceOffer(box)
     if not Shown(box) then
         box:Show()
-        Motion:Run(box, "offer", 0.9, function(p)
-            Theme.SetHalo(box, 0.7 + (0.3 - 0.7) * p, "accent")
+        -- The glow flares as it opens, then fades out.
+        Motion:Run(box, "offer", 1.4, function(p)
+            Theme.SetHalo(box, 0.7 * (1 - p), "accent")
         end)
     end
 end

@@ -312,21 +312,21 @@ function Road.Read(found, player, pass, skipped)
     return { level = level, stops = stops, done = done, total = total }
 end
 
---- A stop's heading on the line: "NOW", "PLATE OPENS", "ULDAMAN",
---- "LEVEL 44" or "YOUR GOAL".
+--- A stop's heading on the line, in Title Case: "Now", "Plate Opens",
+--- "Uldaman", "Level 44" or "Your Goal".
 function Road.Head(stop)
-    if stop.kind == "now" then return L["NOW"] end
-    if stop.kind == "goal" then return L["YOUR GOAL"] end
-    if stop.kind == "armor" then return L.Format("%s OPENS", stop.name:upper()) end
-    if stop.kind == "dungeon" then return stop.name:upper() end
-    return L.Format("Level %d", stop.level):upper()
+    if stop.kind == "now" then return L["Now"] end
+    if stop.kind == "goal" then return L["Your Goal"] end
+    if stop.kind == "armor" then return L.Format("%s Opens", stop.name) end
+    if stop.kind == "dungeon" then return stop.name end
+    return L.Format("Level %d", stop.level)
 end
 
---- The heading over a stop's list: "LEVEL 40, PLATE OPENS".
+--- The heading over a stop's list: "Level 40, Plate Opens".
 function Road.ListHead(stop)
-    if stop.kind == "now" then return L["NOW"] end
+    if stop.kind == "now" then return L["Now"] end
     if stop.kind == "level" then return Road.Head(stop) end
-    return L.Format("Level %d", stop.level):upper() .. ", " .. Road.Head(stop)
+    return L.Format("Level %d", stop.level) .. ", " .. Road.Head(stop)
 end
 
 --------------------------------------------------------------------------------
@@ -373,7 +373,7 @@ function Road:BuildCard(index)
     dot.number:SetPoint("CENTER", 0, 0)
     card.dot = dot
 
-    card.head = Theme.CreateLabel(card, "tiny", "gilt")
+    card.head = Theme.CreateLabel(card, "small", "gilt")
     card.head:SetPoint("TOPLEFT", PAD, -PAD)
     card.head:SetWordWrap(true)
     card.pieces = { BuildPiece(card), BuildPiece(card) }
@@ -511,7 +511,7 @@ function Road:Build(parent, top)
     head:SetPoint("TOPLEFT")
     head:SetPoint("TOPRIGHT")
     Theme.Fill(head, "glassActive")
-    head.label = Theme.CreateLabel(head, "tiny", "gilt")
+    head.label = Theme.CreateLabel(head, "small", "gilt")
     head.label:SetPoint("LEFT", 12, 0)
     self.listHead = head
     self.empty = Theme.CreateLabel(list, "normal", "muted")
@@ -601,7 +601,7 @@ function Road:PaintCard(card, stop, x, width)
         local road = self.road
         card.more:SetWidth(inner)
         card.more:SetText(L["Best gear before raids"] .. "\n"
-            .. Colored("muted", L.Format("%d of %d slots done", road.done, road.total)))
+            .. Colored("muted", L["Done:"]) .. " " .. L.Format("%d of %d", road.done, road.total))
         card.more:ClearAllPoints()
         card.more:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -6)
         card.more:Show()

@@ -91,8 +91,9 @@ suite.check("nothing to say, no line", Compare.WhyLine({}) == nil and Compare.Wh
 
 -- 4.
 _G.Enum = { TooltipDataType = { Item = 0 } }
-local postCall
-_G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCall = fn end }
+local postCalls = {}
+local function postCall(...) for _, fn in ipairs(postCalls) do fn(...) end end
+_G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCalls[#postCalls + 1] = fn end }
 ns.Tooltip:OnEnable()
 local tip = _G.GameTooltip
 local function Hover(link)
@@ -111,12 +112,11 @@ ns.db.whyTooltip = false
 suite.check("Off takes it away", not Hover("item:801"):find("More ", 1, true), Hover("item:801"))
 ns.db.whyTooltip = nil
 
-ns.SettingsUI:Show()
-local stepper = ns.SettingsUI.controls.whyTooltip
+local stepper = env.SettingsControl(ns, "all", "tooltips", "Why It's Better:")
 suite.check("Settings has its row, on Always", stepper and stepper:GetValue() == 2, stepper and stepper:GetValue())
-stepper:SetValue(0)
+stepper.choose(0)
 suite.check("Off there saves it off", ns.db.whyTooltip == false)
-stepper:SetValue(2)
+stepper.choose(2)
 suite.check("and Always turns it back on", ns.db.whyTooltip == true)
 
 -- 5.

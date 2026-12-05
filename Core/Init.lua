@@ -28,7 +28,7 @@ end
 -- section changes this line too, and tools/check_release.py refuses a tag it
 -- does not match. Played straight from the repository there is no packager
 -- to fill in the TOC's version, so this is the one shown.
-ns.RELEASED_VERSION = "2.2.1"
+ns.RELEASED_VERSION = "2.9.1"
 
 -- The TOC carries @project-version@, which the release packager rewrites to
 -- the tag it is building, "v0.2.0" say. Running straight from the repository
@@ -383,12 +383,9 @@ function Perf:Report(count)
     end
 end
 
-eventFrame:SetScript("OnEvent", function(_, event, ...)
-    local list = handlers[event]
-    if not list then return end
-    if ns.NothingChanged(event) then return end
-
-    -- One handler erroring must not swallow the rest.
+-- Hand one event to everything that listens for it. One handler erroring
+-- must not swallow the rest.
+local function Dispatch(list, event, ...)
     for i = 1, #list do
         local entry = list[i]
         if entry then
@@ -412,6 +409,27 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
             end
         end
     end
+end
+
+local function DispatchChanged(list, event, ...)
+    if ns.NothingChanged(event) then return end
+    Dispatch(list, event, ...)
+end
+
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+    local list = handlers[event]
+    if not list then return end
+    -- The bags and the worn gear are read once for everything that hears
+    -- this event (Items.Scoped): the check below and each handler share it.
+    local items = ns.Items
+    if not (items and items.Open) then
+        if ns.NothingChanged(event) then return end
+        return Dispatch(list, event, ...)
+    end
+    items.Open()
+    local ok, err = pcall(DispatchChanged, list, event, ...)
+    items.Close()
+    if not ok then error(err, 0) end
 end)
 
 --------------------------------------------------------------------------------
@@ -562,9 +580,8 @@ local DEFAULTS = {
     questLogTrackedOnly = false,
     hideQuestTracker = false,
 
-    -- The settings window (UI/SettingsPages.lua): its words under every row
-    -- rather than in tooltips, and Tradeskills' Text size. The page it was
-    -- left on is settingsPage, which has no default.
+    -- The old settings window's words under every row (kept, never read
+    -- since the one Settings window), and Tradeskills' Text size.
     settingsDescriptions = false,
     textSize = "normal",
 
@@ -696,7 +713,7 @@ ns.RegisterHiddenCommand("perf", function(rest)
         return
     end
     -- Kept for Claude too, as the probe is (2026-10-11).
-    ns.KeepCheck("perf", Perf.Report, Perf, 15)
+    ns.KeepCheck("perf", Perf.Report, Perf, 30)
 end)
 
 SLASH_BLACKTHORNESEQUIPMENT1 = "/beq"

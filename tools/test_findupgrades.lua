@@ -132,7 +132,7 @@ suite.check("the zone you stand in is green", Row(1201).where:GetText():find("|c
 suite.check("each source counts its upgrades", Find.sourceCounts.vendor:GetText() == "5"
     and Find.sourceCounts.quest:GetText() == "0" and Find.sourceCounts.craft:GetText() == "0",
     Find.sourceCounts.vendor:GetText())
-suite.check("the footer counts them", Find.footer:GetText():find("5 upgrades you can go and get.", 1, true) == 1,
+suite.check("the footer counts them", Find.footer:GetText():find("5 upgrades.", 1, true) == 1,
     Find.footer:GetText())
 suite.check("the rows are dark glass in turn", Find.rows[1].restKey == "glass" and Find.rows[2].restKey == "glassAlt")
 suite.check("it never scans in one go", whole == 0, whole)
@@ -175,7 +175,7 @@ suite.check("ticked again they come back", Listed() == "1201,1102,1002,1101,1001
 
 Find.slotChoice:Pick(1)
 suite.check("the slot drop-down narrows to Head", Listed() == "1102,1101" and ns.db.findSlot == 1, Listed())
-suite.check("the footer says what is hidden", Find.footer:GetText():find("Your filters hide 3 more.", 1, true) ~= nil,
+suite.check("the footer says what is hidden", Find.footer:GetText():find("3 hidden by your filters.", 1, true) ~= nil,
     Find.footer:GetText())
 Find.slotChoice:Pick(0)
 suite.check("All Slots shows every slot again", Listed() == "1201,1102,1002,1101,1001" and ns.db.findSlot == nil
@@ -331,7 +331,7 @@ suite.check("the sheet says what it waits on", Find.sheetNotes:GetText():find("Y
 suite.check("and why it can't be a quest yet", Find.sheetWhy:IsShown()
     and Find.sheetWhy:GetText():find("Not a quest yet:", 1, true) == 1 and Button("Make It My Quest").dimmed == true,
     Find.sheetWhy:GetText())
-suite.check("the footer explains amber", Find.footer:GetText():find("Amber gear is for later", 1, true) ~= nil,
+suite.check("the footer has no amber helper line", Find.footer:GetText():find("Amber gear is for later", 1, true) == nil,
     Find.footer:GetText())
 Quiet()
 Gear:ShowTab("gear")
@@ -340,6 +340,64 @@ suite.check("kept: opening again scans nothing", scans == 0 and Row(1301) ~= nil
 Find.aheadChoice:Pick(0)
 suite.check("back to Now, the later gear goes", Row(1301) == nil and ns.db.finderAhead == 0, Listed())
 suite.check("never in one go", whole == 0, whole)
+
+-- Who Makes It (2026-12-03): gear an alt makes shows its steps over the
+-- buttons, the one waiting now lit, and Queue It reads Queued.
+local TSQ = ns.TradeskillsQueue
+local realTrip, realSource, realAvailable, realLabel = TSQ.Trip, TSQ.CraftSource, TSQ.Available, TSQ.Label
+TSQ.CraftSource = function() return { kind = "craft", itemID = 1001, state = "alt", who = { "Wyneth Ashdown" },
+    profession = "Tailoring" } end
+TSQ.Available = function() return true end
+TSQ.Label = function() return "Queued" end
+local tripSteps = { stage = "queued", crafterName = "Wyneth Ashdown", skill = 165, mats = {}, short = {},
+    sent = { { from = "Brannoc Hale", itemID = 1001, count = 3 } } }
+TSQ.Trip = function(_, source) return tripSteps, source end
+Gear:ShowTab("find")
+Find.sheetHold:SetHeight(590)
+Click(Row(1001), "LeftButton")
+local trip = Find.sheetTrip
+suite.check("the block shows for gear an alt makes", trip:IsShown())
+suite.check("titled Who Makes It: and the crafter", trip.title:GetText():find("Who Makes It:", 1, true) ~= nil
+    and trip.title:GetText():find("Wyneth Ashdown, Tailoring 165", 1, true) ~= nil, trip.title:GetText())
+local shownRows = 0
+for _, row in ipairs(trip.rows) do if row:IsShown() then shownRows = shownRows + 1 end end
+suite.check("one row per step", shownRows == #Find.tripSteps and shownRows == 4, shownRows)
+suite.check("done steps are muted with a gold tick", trip.rows[1].tick:IsShown() and not trip.rows[1].edge:IsShown())
+suite.check("the one waiting now is lit with a gold left edge", trip.rows[3].edge:IsShown()
+    and trip.rows[3].now:IsShown() and Find.tripSteps[3].kind == "now")
+suite.check("later steps are dim", trip.rows[4].dot:IsShown() and not trip.rows[4].edge:IsShown())
+suite.check("the rows are dark glass in turn", trip.rows[1].restKey == "glass" and trip.rows[2].restKey == "glassAlt")
+suite.check("Queue It reads Queued once Tradeskills holds it", Button("Queued") ~= nil and Button("Queue It") == nil)
+-- Every step shows, however many (bug pass, 2026-12-04): the block drew
+-- eight rows at most, so a craft short of five materials or more lost
+-- "mails it to you" and "Put it on when it comes."
+tripSteps = { stage = "queued", crafterName = "Wyneth Ashdown", skill = 165,
+    sent = { { from = "Brannoc Hale", itemID = 1001, count = 3 } },
+    mats = { { from = "Cara Lee", itemID = 1002, count = 2 }, { from = "Dan Poe", itemID = 1003, count = 1 } },
+    short = { { itemID = 1004, count = 2 }, { itemID = 1005, count = 1 }, { itemID = 1006, count = 4 },
+        { itemID = 1007, count = 1 }, { itemID = 1008, count = 2 } } }
+Find:PaintSheet()
+shownRows = 0
+for _, row in ipairs(trip.rows) do if row:IsShown() then shownRows = shownRows + 1 end end
+suite.check("a long trip has more than eight steps", #Find.tripSteps > 8, #Find.tripSteps)
+suite.check("and every one of them shows", shownRows == #Find.tripSteps, shownRows .. " of " .. #Find.tripSteps)
+local lastRow = trip.rows[#Find.tripSteps]
+suite.check("the last row says the last step", lastRow ~= nil and lastRow.text:GetText() == Find.tripSteps[#Find.tripSteps].text)
+suite.check("the rows past eight are dark glass in turn too", trip.rows[9] ~= nil and trip.rows[9].restKey == "glass"
+    and trip.rows[10] ~= nil and trip.rows[10].restKey == "glassAlt")
+tripSteps = { stage = "queued", crafterName = "Wyneth Ashdown", skill = 165, mats = {}, short = {},
+    sent = { { from = "Brannoc Hale", itemID = 1001, count = 3 } } }
+Find:PaintSheet()
+shownRows = 0
+for _, row in ipairs(trip.rows) do if row:IsShown() then shownRows = shownRows + 1 end end
+suite.check("a short trip after a long one hides the rows left over", shownRows == 4, shownRows)
+
+TSQ.Trip = function() return nil end
+Find:PaintSheet()
+suite.check("no trip, no block", not trip:IsShown())
+TSQ.Trip, TSQ.CraftSource, TSQ.Available, TSQ.Label = realTrip, realSource, realAvailable, realLabel
+Find:PaintSheet()
+suite.check("and none for gear nobody on the account makes", not trip:IsShown())
 
 -- The old list's callers open this tab now.
 Gear:Close()

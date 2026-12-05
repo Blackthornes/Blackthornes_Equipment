@@ -21,37 +21,19 @@ local function Is(texture, key)
     return type(seen) == "table" and seen[1] == r and seen[2] == g and seen[3] == b
 end
 
--- The list of pages down the left of Settings.
-ns.SettingsUI:Show("gear")
-local pages = ns.SettingsUI.pages
-local parts = {}
-for _, part in ipairs(pages.switch) do
-    if part.button:IsShown() then
-        parts[#parts + 1] = part
-        Watch(part.back)
-    end
-end
-pages:Paint()
-suite.check("the page showing is lit, gold down its left", parts[1].key == "gear"
-    and Is(parts[1].back, "glassActive") and parts[1].underline:IsShown())
-suite.check("the next rests on the other band", Is(parts[2].back, "glassAlt") and not parts[2].underline:IsShown())
-suite.check("and the one after on glass", Is(parts[3].back, "glass"))
-parts[3].button:GetScript("OnEnter")(parts[3].button)
-suite.check("under the mouse a row lights with a gold edge", Is(parts[3].back, "glassHover") and parts[3].edge:IsShown())
-suite.check("but not the row beside it", not parts[2].edge:IsShown() and Is(parts[2].back, "glassAlt"))
-parts[3].button:GetScript("OnLeave")(parts[3].button)
-suite.check("when the mouse leaves it goes dark", Is(parts[3].back, "glass") and not parts[3].edge:IsShown())
-
 -- The stat rows of the Stat Weights page.
-pages:Show("weights")
+-- (The list of pages down the left is the one Settings window's own,
+-- tested in its suite.) The one window draws a copy of the page.
+ns.SettingsUI:Show("weights")
+local Weights = ns.OnePages.weights
 local shown = {}
-for _, row in ipairs(ns.WeightsPage.rows) do
+for _, row in ipairs(Weights.rows) do
     if row:IsShown() then
         shown[#shown + 1] = row
         Watch(row.background)
     end
 end
-ns.WeightsPage:Refresh()
+Weights:Refresh()
 suite.check("stat rows rest on dark glass", shown[1].restKey == "glass" and Is(shown[1].background, "glass"))
 suite.check("a band apart from the next", shown[2].restKey == "glassAlt" and Is(shown[2].background, "glassAlt"))
 shown[1]:GetScript("OnEnter")(shown[1])

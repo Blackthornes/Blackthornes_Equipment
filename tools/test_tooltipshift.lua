@@ -13,19 +13,20 @@ local ITEMS = {
 local shiftDown = false
 _G.IsShiftKeyDown = function() return shiftDown end
 
-local postCall
+local postCalls = {}
+local function postCall(...) for _, fn in ipairs(postCalls) do fn(...) end end
 local ns = env.Load()
 _G.UnitClass = function() return "HUNTER", "HUNTER" end
 env.InstallItems(ITEMS, { [5] = "item:1" })
 _G.Enum = { TooltipDataType = { Item = 0 } }
-_G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCall = fn end }
+_G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) postCalls[#postCalls + 1] = fn end }
 ns.Tooltip:OnEnable()
 -- Why It's Better is tested in tools/test_whybetter.lua.
 ns.db.whyTooltip = false
 
 local Shift = ns.TooltipShift
 suite.check("the shared file is loaded", type(Shift) == "table")
-suite.check("with this addon's lines", #Shift.KEYS == 6, #Shift.KEYS)
+suite.check("with this addon's lines", #Shift.KEYS == 5, #Shift.KEYS)
 
 -- A player who never touches it: every line reads as it does today.
 suite.check("an on line reads Always", Shift:Mode(ns.db.tooltipLine ~= false, "upgrade") == Shift.ALWAYS)
@@ -36,14 +37,15 @@ suite.check("and nothing is written to the save", ns.db.tooltipShift == nil)
 suite.check("an Always line shows", Shift:Shows("upgrade"))
 
 -- The Settings stepper.
-ns.SettingsUI:Show()
-local controls = ns.SettingsUI.controls
+local controls = {
+    tooltip = env.SettingsControl(ns, "all", "tooltips", "Tooltip Line:"),
+    enchantTooltip = env.SettingsControl(ns, "all", "tooltips", "Best Enchant:"),
+}
 suite.check("the tooltip stepper starts on Always", controls.tooltip:GetValue() == 2, controls.tooltip:GetValue())
-suite.check("and says so", controls.tooltip.text:GetText() == "Always", controls.tooltip.text:GetText())
 suite.check("the enchant stepper too", controls.enchantTooltip:GetValue() == 2)
 suite.check("opening Settings wrote nothing", ns.db.tooltipShift == nil)
 
-controls.tooltip:SetValue(1)
+controls.tooltip.choose(1)
 suite.check("Shift keeps the choice", ns.db.tooltipShift and ns.db.tooltipShift.upgrade == true)
 suite.check("and leaves the line on", ns.db.tooltipLine ~= false)
 suite.check("it is held back with Shift up", not Shift:Shows("upgrade"))
@@ -66,16 +68,16 @@ tip._scripts.OnTooltipCleared(tip)
 tip._lines = {}
 postCall(tip, { id = 2, hyperlink = "item:2" })
 suite.check("with Shift down the verdict comes back",
-    tip._lines[2] == "For Beast Mastery: Upgrade, +50%", tip._lines[2])
+    tip._lines[2] == "Beast Mastery: Upgrade, +50%", tip._lines[2])
 suite.check("and no hint", #tip._lines == 2, #tip._lines)
 shiftDown = false
 
 -- Off and back to Always.
-controls.tooltip:SetValue(0)
+controls.tooltip.choose(0)
 suite.check("Off turns the line off", ns.db.tooltipLine == false)
-controls.tooltip:Sync()
+ns.OneSettings:Refresh()
 suite.check("and reads Off", controls.tooltip:GetValue() == 0)
-controls.tooltip:SetValue(2)
+controls.tooltip.choose(2)
 suite.check("Always turns it on", ns.db.tooltipLine == true)
 suite.check("and clears the Shift choice", ns.db.tooltipShift.upgrade == nil)
 suite.check("so it shows with Shift up", Shift:Shows("upgrade"))
@@ -87,7 +89,7 @@ suite.check("and the verdict is back on the tooltip", #tip._lines == 2
     and tip._lines[2]:find("Upgrade, ", 1, true) ~= nil, tip._lines[2])
 
 -- The enchant line on Shift, on a worn piece.
-controls.enchantTooltip:SetValue(1)
+controls.enchantTooltip.choose(1)
 tip._scripts.OnTooltipCleared(tip)
 tip._lines = {}
 postCall(tip, { id = 1, hyperlink = "item:1" })

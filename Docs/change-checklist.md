@@ -29,6 +29,17 @@ Check: Nothing places the window while it is dragged, a spot is saved only
 Why: The one window snapped back under the cursor mid-drag (2026-11-16),
   with every test green.
 
+## The one window's size or place
+Files: ^tools/test_windowonscreen\.lua$
+Lines: SharedWindow\.(Fit|Room|Reach|KeepOnScreen|Settle)|one:SetHeight|one:SetWidth|OnSizeChanged
+Check: All of the one window stays on screen: its height is capped to
+  `SharedWindow.Room` and `KeepOnScreen` moves it up when its bottom would
+  leave the screen. Keep the `OnSizeChanged` hook and the move in `Fit`;
+  `tools/test_windowonscreen.lua` must pass.
+Why: The window hung off the bottom four times (last 2026-12-01). Each
+  fix capped only the height, so a low saved top, or an addon that grew it
+  without asking, ran it off the screen again.
+
 ## A saved key
 Lines: muteSounds|muteSoundsAt|windowSpots|oneWindowDockSpots|formerCharacters|retiredInto|SavedVariables
 Check: Never rename or drop a saved key. Old saves must still load: read the
@@ -163,3 +174,55 @@ Check: A reason to keep gear goes in `BagIcons:Sells`, not only where the
   `Butler:Advise` and must give the same answer as the bags.
 Why: Butler said to sell the Off Spec's pieces while the bags kept them
   (2026-11-26).
+
+## Lines on a game tooltip
+Lines: tooltip:Add(Double)?Line|GameTooltip:Add(Double)?Line|GET_ITEM_INFO_RECEIVED
+Check: A line added to an item's tooltip goes off with "Tooltip Line:" on
+  the Tooltips page, and goes on in the same pass as the game's draw. The
+  game draws a hovered item's tooltip five times a second and says
+  GET_ITEM_INFO_RECEIVED for that item each time: nothing that event does
+  may throw away work the next draw redoes.
+Why: Hovering a slot on the character sheet judged its gear on every draw
+  and the Tooltips page did not turn the slot's list off (2026-11-28).
+
+## A source learned while the game runs
+Files: ^Logic/(QuestLearn|NPCSpots|Finder)\.lua$
+Lines: Sources\.[A-Z]+\[|SourcesFor|NoSources
+Check: Anything that adds or takes away a place to get gear while the
+  game runs (a quest or vendor learned, a quest handed in, a filter that
+  hides sources) calls `Finder:SourcesMoved()`. The finder remembers gear
+  with nowhere to get it and skips it until that call.
+Why: Scans worked out sources for about 2,400 items with none on every
+  scan; the memo that skips them goes stale without the call (2026-12-01).
+
+## A quest listed or counted
+Lines: DUNGEON_QUESTS|ForeverQuests|Sources\.QUESTS|QUEST_SIDES|QuestOpenTo|ForMe
+Check: Every quest shown or counted asks `Finder.SideOpenTo` (through
+  `Finder:QuestOpenTo` or `DungeonQuests.ForMe`), so a character never sees
+  a quest only the other side can take. A data row with no side is not a
+  quest for both: Data/QuestSides.lua and the quests before it may say one.
+Why: Horde characters were shown and counted Alliance quests whose row
+  named no side (Victory for the Alliance, one of the two Krol'dok No
+  More quests) (2026-12-02).
+
+## An item link kept or matched
+Lines: charDB\.[A-Za-z]+\[[a-z]*[Ll]ink|\[link\] = true|wornOnce|swapBack|known\[
+Check: A link kept in the save, or matched against one read at another
+  time, is keyed by `Items.SteadyKey` (the link without the level and spec
+  number), never by the whole link. Test it with links that carry a level
+  and a level-up in between.
+Why: The game writes the character's level into every item link, so the
+  list of pieces worn before missed every piece after a level-up, and the
+  Main Spec's set showed as upgrades over the Off Spec's set (2026-12-04).
+
+## A scan or big job started
+Lines: Worker:Run|ScanInBackground|ScanSliced|ScanOff|GetItemStats|C_TooltipInfo
+Check: Work started by an event, a hover or a timer, with no Equipment
+  page open and waiting for it, runs on the worker as a gentle job
+  (`Worker:Run(..., true)`, `Finder:ScanInBackground(done, true)`). Nothing
+  reads a tooltip or an item's stats from the game for every item on every
+  scan: ask `Items:Stats`, `Items:SchoolDamage` and
+  `Items:ClassesOnTooltip`, which keep their answers.
+Why: A level-up or a hover started a scan that took a quarter of every
+  frame for seconds, and each session's first scan read about 1,400
+  tooltips (2026-12-04).

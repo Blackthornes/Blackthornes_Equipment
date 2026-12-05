@@ -83,7 +83,7 @@ suite.check("nothing shows at login", not (Card.frame and Card.frame:IsShown()))
 LevelTo(21)
 local frame = Card.frame
 suite.check("a level up shows the card", frame and frame:IsShown())
-suite.check("with its heading and level", Card.kicker:GetText() == "LEVEL UP" and Card.title:GetText() == "Level 21",
+suite.check("with its level and no LEVEL UP word over it", rawget(Card, "kicker") == nil and Card.title:GetText() == "Level 21",
     Card.title and Card.title:GetText())
 suite.check("no armor line for a hunter at 21", not Card.armor:IsShown())
 local lines = Lines()
@@ -94,7 +94,7 @@ suite.check("the best is named, an empty slot first", Card.rows[2].under:IsShown
     and Card.rows[2].under:GetText():find("Best: ", 1, true) == 1
     and Card.rows[2].under:GetText():find("item:1402", 1, true) ~= nil, Card.rows[2].under:GetText())
 suite.check("an upgrade from an earlier level is not new", Card.read.new == 2, Card.read.new)
-suite.check("numbered in order", Card.rows[1].number:GetText() == "1" and Card.rows[2].number:GetText() == "2")
+suite.check("the lines carry no number boxes", rawget(Card.rows[1], "number") == nil and rawget(Card.rows[2], "number") == nil)
 suite.check("the trainer line shows only with spells to train", (Card.read.training ~= nil) == (#lines == 3), #lines)
 suite.check("no sound", sounds == 0, sounds)
 
@@ -158,5 +158,35 @@ suite.check("Show Me opens Find Upgrades", Gear.frame:IsShown() and Gear.tab == 
 -- 7.
 suite.check("not dragged, it joins the top shelf", not Card:Dragged()
     and _G.BlackthornesShelves.pieces["upgrade.levelup"] ~= nil)
+
+-- 8. The card's two reads take a frame each (together they made one long
+-- frame at every level), and a newer level's card wins.
+do
+    local waiting = {}
+    local realAfter = _G.C_Timer.After
+    _G.C_Timer.After = function(_, fn) waiting[#waiting + 1] = fn end
+    local order = {}
+    local realRead, realNew = ns.MyGear.Read, Card.NewPicks
+    ns.MyGear.Read = function(...) order[#order + 1] = "gear" return realRead(...) end
+    Card.NewPicks = function(...) order[#order + 1] = "new" return realNew(...) end
+    Card:Hide()
+    local found = ns.Finder:Fresh() or ns.Finder:Build()
+    Card:Present(found, { from = 20, to = 21 })
+    suite.check("the first frame reads the gear to put on only", table.concat(order, ",") == "gear"
+        and not frame:IsShown(), table.concat(order, ","))
+    suite.check("one more frame is asked for", #waiting == 1, #waiting)
+    table.remove(waiting, 1)()
+    suite.check("the next frame counts what the level opened and shows the card",
+        table.concat(order, ",") == "gear,new" and frame:IsShown(), table.concat(order, ","))
+    Card:Hide()
+    Card:Present(found, { from = 20, to = 21 })
+    Card:Present(found, { from = 20, to = 22 })
+    table.remove(waiting, 1)()
+    suite.check("an older card on its way gives way to a newer one", not frame:IsShown())
+    table.remove(waiting, 1)()
+    suite.check("and the newer one shows", frame:IsShown() and Card.title:GetText() == "Level 22", Card.title:GetText())
+    ns.MyGear.Read, Card.NewPicks = realRead, realNew
+    _G.C_Timer.After = realAfter
+end
 
 suite.done()

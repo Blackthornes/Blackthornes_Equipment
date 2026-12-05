@@ -290,9 +290,12 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
     local slots = SLOTS[equipLoc]
 
     -- A one-handed weapon also fits the off hand, for a character who can
-    -- dual wield and is not holding a shield or book there or swinging a
+    -- dual wield and is not holding a shield there or swinging a
     -- two-hander. Otherwise an empty off hand would make every dagger look
-    -- like an upgrade.
+    -- like an upgrade. A held item there (a book, an orb, a fish) is up
+    -- against the weapon too (a Discord report: a rogue holding a fish got
+    -- no arrow for a dagger in the bags).
+    local heldInOffHand = false
     if equipLoc == "INVTYPE_WEAPON"
         and Weights:CanDualWield(Weights:PlayerClass(), Items:PlayerLevel()) then
         local offHand = Items:Equipped(17)
@@ -301,8 +304,9 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
         local mainInfo = mainHand and Items:Info(mainHand)
         local offIsWeapon = offInfo and (offInfo.equipLoc == "INVTYPE_WEAPON"
             or offInfo.equipLoc == "INVTYPE_WEAPONOFFHAND")
+        heldInOffHand = offInfo and offInfo.equipLoc == "INVTYPE_HOLDABLE" or false
         local mainIsTwoHand = mainInfo and mainInfo.equipLoc == "INVTYPE_2HWEAPON"
-        if offIsWeapon or (not offHand and mainHand and not mainIsTwoHand) then
+        if offIsWeapon or heldInOffHand or (not offHand and mainHand and not mainIsTwoHand) then
             slots = { 16, 17 }
         end
     end
@@ -329,6 +333,11 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
             -- item's stats go for a while). Scoring it as nothing made
             -- anything look like an upgrade, so there's no verdict yet.
             if not score then return nil end
+            -- Put in place of a held item, this weapon deals half its
+            -- damage, so the held item has that half to beat as well.
+            if slot == 17 and heldInOffHand then
+                score = score + self:OffHandCut(link, weights)
+            end
         end
         if not weakest or score < weakest then
             weakest, weakestSlot, wornHit, wornValue = score, slot, hit or 0, value or 0
@@ -351,7 +360,10 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
 
     -- An off-hand item cannot go on beside a two-hander; it is up against
     -- the two-hander itself. A shield tank wants a shield there anyway, so
-    -- for it the off hand counts as empty.
+    -- for it the off hand counts as empty. A weapon there deals half
+    -- its damage, so the two-hander has that half to beat as well (bug
+    -- pass, 2026-12-01: at full damage a strong off-hand weapon showed as
+    -- an upgrade, and once on, the two-hander did).
     if slots[1] == 17 and not shieldTank then
         local mainHand = Items:Equipped(16)
         local mainInfo = mainHand and Items:Info(mainHand)
@@ -359,7 +371,7 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
             empty = false
             local score, hit, value = self:ScoreOf(mainHand, weights)
             if not score then return nil end
-            weakest, wornHit, wornValue = score, hit or 0, value or 0
+            weakest, wornHit, wornValue = score + self:OffHandCut(link, weights), hit or 0, value or 0
         end
     end
 
@@ -678,6 +690,44 @@ end
 -- calls both "equipped". A copy in the bags is free to go in the other ring
 -- or trinket slot, so it is measured against that one instead.
 function Compare:JudgeCarried(link)
+    -- While the gear you own is read (UI:ReadBags), a piece judged under the
+    -- same verdicts keeps its answer (Compare:KeepCarried).
+    local kept = self.carriedKept
+    -- Never while the Off Spec is judged: a kept answer is the Main Spec's.
+    if kept and type(link) == "string" and not (ns.OffSpec and ns.OffSpec:Inside()) then
+        local answer = kept.byLink[link]
+        if answer then return answer end
+        answer = self:JudgeCarriedNow(link)
+        -- Only a full answer is kept: a piece still loading is judged again.
+        if type(answer) == "table" then kept.byLink[link] = answer end
+        return answer
+    end
+    return self:JudgeCarriedNow(link)
+end
+
+--- Read the gear you own with each piece's verdict kept while `key` (what
+--- every verdict leans on) stays the same. `fn` runs with the kept answers
+--- on; they stay off for everyone else. Opening the character sheet after
+--- a scan went old judged the bags, the bank and every other character's
+--- spare gear again in one frame, though nothing they are judged by had
+--- changed (a Discord report on 2.4.2: big lag each time the sheet opened).
+--- Gives back what `fn` gives (its first answer).
+function Compare:KeepCarried(key, fn, ...)
+    if type(key) ~= "string" then return fn(...) end
+    local kept = self.carriedMemo
+    if not kept or kept.key ~= key then
+        kept = { key = key, byLink = {} }
+        self.carriedMemo = kept
+    end
+    local was = self.carriedKept
+    self.carriedKept = kept
+    local ok, answer = pcall(fn, ...)
+    self.carriedKept = was
+    if not ok then error(answer, 0) end
+    return answer
+end
+
+function Compare:JudgeCarriedNow(link)
     local result = self:Judge(link)
     if not (result and result.verdict == "equipped") then return result end
     -- Not really worn: it stands in for what is worn (the Main Spec's

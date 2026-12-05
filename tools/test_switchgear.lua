@@ -190,7 +190,7 @@ SwitchGear:NoteSpot({ zone = "Tirisfal Glades", x = 20, y = 20 })
 suite.check("away from a door it asks nothing", #shown == 0)
 SwitchGear:NoteSpot(door)
 local card = shown[1]
-suite.check("at the door it asks", card ~= nil and card.title == "SCARLET MONASTERY", card and card.title)
+suite.check("at the door it asks", card ~= nil and card.title == "Scarlet Monastery", card and card.title)
 suite.check("in the card's words", card and card.line == "Put on your Protection gear."
     and card.text == "3 pieces from your bags." and card.always == true, card and card.text)
 SwitchGear:NoteSpot(door)

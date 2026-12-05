@@ -90,8 +90,9 @@ _G.Settings = {
 local SettingsUI = ns.SettingsUI
 if SettingsUI.OnEnable then SettingsUI:OnEnable() end
 ns.HandleSlash("settings")
-local Page = ns.CharactersPage
-SettingsUI.pages:Show("characters")
+SettingsUI:Show("characters")
+-- The one Settings window draws a copy of the page (UI/SettingsOnePages.lua).
+local Page = ns.OnePages.characters
 local printed = {}
 local realPrint = ns.Print
 ns.Print = function(text) printed[#printed + 1] = text end
@@ -111,7 +112,7 @@ local function Click(key)
 end
 
 suite.check("Settings opens on the Characters page", SettingsUI:IsShown() and Page:IsShown()
-    and ns.db.settingsPage == "characters")
+    and ns.OneSettings.Window.page == "characters")
 suite.check("every character has a row", Row("Player-1") ~= nil and Row("Player-3") ~= nil
     and Row("Player-4") ~= nil)
 local mine = Row("Player-1")

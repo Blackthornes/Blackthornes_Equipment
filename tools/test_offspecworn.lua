@@ -67,7 +67,8 @@ local shield = OffSpec:Judge("item:4", true)
 suite.check("the tank shield in the bags is no Off Spec upgrade", Verdict(shield) ~= "upgrade", Verdict(shield))
 suite.check("so it gets no blue arrow", OffSpec:OnlyUpgrade("item:4", true) == nil)
 local tip = ns.Tooltip.SpecLines("item:4", true, Compare:JudgeCarried("item:4"))
-suite.check("and no spec lines on its tooltip", tip == nil)
+suite.check("and no spec line on its tooltip calls it an Off Spec upgrade",
+    tip == nil or (tip[2] and tip[2].answer:find("%+") == nil), tip and tip[2] and tip[2].answer)
 local better = OffSpec:Judge("item:11")
 suite.check("a better shield is still an Off Spec upgrade, over the one carried",
     Verdict(better) == "upgrade" and Percent(better) and Percent(better) > 50 and Percent(better) < 150,

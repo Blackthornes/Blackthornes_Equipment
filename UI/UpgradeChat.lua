@@ -157,7 +157,7 @@ function UpgradeChat:Announce(link, result)
     -- which gets its own.
     local itemID = tonumber(link:match("item:(%d+)"))
     if ns.Toast and not (ns.Tracking and itemID and ns.Tracking:IsTracked(itemID)) then
-        ns.Toast:Show({ title = L["Upgrade in your bags"], link = link, wear = true,
+        ns.Toast:Show({ title = L["Upgrade in Your Bags"], link = link, wear = true,
             text = ForWhom(result) })
     end
 end
@@ -184,7 +184,7 @@ function UpgradeChat:Untrained(link, result)
     if skills and subclassID then
         actions[#actions + 1] = { text = L.Format("Ignore %s", skill), fn = function() skills:Ignore(subclassID) end }
     end
-    ns.Toast:Show({ title = L.Format("Upgrade once you train %s", skill), link = link, actions = actions,
+    ns.Toast:Show({ title = L.Format("Upgrade Once You Train %s", skill), link = link, actions = actions,
         text = ForWhom(result) })
 end
 
@@ -211,7 +211,7 @@ function UpgradeChat:Recheck()
             if carried[link] and ok and Compare.WearableUpgrade(result) and not result.skill then
                 ns.Print(L.Format("you can wear %s now: |c%s%s|r", link, ns.COLORS.upgrade, Compare:HowMuch(result)))
                 if ns.Toast then
-                    ns.Toast:Show({ title = L["Ready to wear"], link = link, wear = true,
+                    ns.Toast:Show({ title = L["Ready to Wear"], link = link, wear = true,
                         text = ForWhom(result) })
                 end
             end
@@ -220,7 +220,7 @@ function UpgradeChat:Recheck()
 end
 
 --- Look at the bags once. A baseline scan only takes the counts.
-function UpgradeChat:Scan()
+function UpgradeChat:ScanNow()
     local counts, readable = self:Counts()
     local wornNow = self:Worn()
     local wornBefore = self.worn or {}
@@ -259,6 +259,11 @@ function UpgradeChat:Scan()
     self.worn = wornNow
     self.pending = pending
     self.baseline = false
+end
+
+--- One scan, with the bags and worn gear read once for all of it (Items.Scoped).
+function UpgradeChat:Scan()
+    return ns.Items.Scoped(self.ScanNow, self)
 end
 
 --- Scan once things settle, so a burst of bag events costs one pass.

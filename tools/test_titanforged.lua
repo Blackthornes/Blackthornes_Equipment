@@ -2,7 +2,8 @@
 --
 -- What must hold:
 --   1. A dressed window gets its rim, four corner gems turned to their
---      corners, the name on a plate wide enough for it, the portrait with
+--      corners, the name in plain words inside the top left corner (never a
+--      plate across the top edge, 2026-12-02), the portrait with
 --      the emblem, and a close gem that closes.
 --   2. Its art comes from this addon's own Media\Frame folder.
 --   3. The light round the portrait runs once as the window opens and goes
@@ -165,9 +166,8 @@ check("from this addon's art", trim.corners[1].texture,
 check("the top left one unturned", trim.corners[1].coords[1] == 0 and trim.corners[1].coords[2] == 1, true)
 check("the top right one turned to face it", trim.corners[2].coords[1] == 1 and trim.corners[2].coords[2] == 0, true)
 check("the bottom right one upside down too", trim.corners[3].coords[3] == 1 and trim.corners[3].coords[4] == 0, true)
-check("the name on the plate", trim.plate.label.text, "Blackthornes Equipment")
-check("which is wide enough for it", trim.plate.width >= #"Blackthornes Equipment" * 6 + 30, true)
-check("sat on the top edge", trim.plate.points[1][3], "TOP")
+check("the name is kept for the folded bar", trim.plate.label.text, "Blackthornes Equipment")
+check("but unseen, where the portrait sits", trim.plate.shown, false)
 check("a portrait", trim.portrait ~= nil, true)
 check("its light starts out", trim.portrait.sweep.alpha, 0)
 check("drawn added, as light", trim.portrait.sweep.blend, "ADD")
@@ -186,11 +186,26 @@ check("and a little past the right for the gem", right > 3, true)
 local plated = Titanforged:Dress(Region(), { title = "Blackthornes Equipment", close = function() end })
 local _, plateRight, plateTop = Titanforged.Reach(plated)
 check("a window with a plate and no portrait", plated.portrait, nil)
-check("reaches up by half the plate", plateTop, 15)
+check("reaches up only by its corners", plateTop, 3)
 check("and right for its gem", plateRight > 3, true)
 
 local plain = Titanforged:Dress(Region())
 check("a side panel gets no plate", plain.plate, nil)
+
+-- No title plate across the top edge (the owner, 2026-12-02): the name is
+-- plain words inside the top left corner.
+local named = Titanforged:Dress(Region(), { title = "Test Window", close = function() end })
+check("a name shows inside the top left corner", named.plate.shown and named.plate.points[1][1] == "TOPLEFT"
+    and named.plate.points[1][3] == "TOPLEFT" and named.plate.points[1][5] < 0, true)
+check("never on a plate across the top edge", named.plate.points[1][3] ~= "TOP", true)
+check("so the window reaches up only by its corners", select(3, Titanforged.Reach(named)), 3)
+named.plate:SetTitle("Another Name")
+check("and it can be renamed", named.plate.label.text, "Another Name")
+local unnamed = Titanforged:Dress(Region(), { title = "Test Window", unnamed = true }).plate
+check("a window whose contents fill the top keeps its name unseen", unnamed.shown, false)
+check("for the folded bar", unnamed.label.text, "Test Window")
+local frameSource = assert(io.open(lfs_cwd .. "/UI/Titanforged.lua")):read("*a")
+check("the frame never asks for the title plate's art", frameSource:find("TitlePlate", 1, true), nil)
 check("or portrait", plain.portrait, nil)
 local pl, _, pt = Titanforged.Reach(plain)
 check("so it reaches out only by its corners", pl == 3 and pt == 3, true)
@@ -248,27 +263,42 @@ local function Same(color, key)
         and math.abs(color[2] - want[2]) < 0.001 and math.abs(color[3] - want[3]) < 0.001
 end
 
+-- A Bronze Plate face is a gradient; its top color is what is checked.
+local function Face(button)
+    return rawget(button.background, "plateTop") or button.background.color
+end
+
 local primary = Widgets.CreateButton(Region(), "Find upgrades", function() end, { primary = true })
-check("a primary button is solid gold", Same(primary.background.color, "accent"), true)
-check("with dark lettering", Same(primary.label.textColor, "ink"), true)
-check("and a faint glow at rest", primary.haloTextures[1].shown, true)
+check("a primary button is bronze", Same(Face(primary), "bronzeTop")
+    and Same(rawget(primary.background, "plateBottom"), "bronzeBottom"), true)
+check("with bright gold words", Same(primary.label.textColor, "accentHi"), true)
+check("in a metal edge with a gold top edge", Same(primary.borderTextures[2].color, "metal")
+    and Same(primary.borderTextures[1].color, "accent"), true)
+check("and no glow", rawget(primary, "haloTextures"), nil)
 primary.scripts.OnEnter(primary)
 Motion:Step(1)
-check("it lights under the mouse", Same(primary.background.color, "accentHi"), true)
+check("it lights under the mouse", Same(Face(primary), "bronzeLitTop"), true)
+check("its edge turns gold", Same(primary.borderTextures[2].color, "accent")
+    and Same(primary.borderTextures[1].color, "accentHi"), true)
 primary:SetLabelColor("accent")
-check("and its lettering stays dark whatever is asked", Same(primary.label.textColor, "ink"), true)
+check("and its words stay bright whatever is asked", Same(primary.label.textColor, "accentHi"), true)
 primary.scripts.OnLeave(primary)
 Motion:Step(1)
-check("then rests", Same(primary.background.color, "accent"), true)
+check("then rests", Same(Face(primary), "bronzeTop"), true)
 
 local plainButton = Widgets.CreateButton(Region(), "Settings", function() end)
-check("a plain button has a gold label", Same(plainButton.label.textColor, "gilt"), true)
-check("in a metal edge", Same(plainButton.borderTextures[1].color, "metal"), true)
-check("and no glow at rest", plainButton.haloTextures[1].shown, false)
+check("a plain button is a dark plate", Same(Face(plainButton), "plateTop"), true)
+check("with gold words", Same(plainButton.label.textColor, "accent"), true)
+check("in a border edge", Same(plainButton.borderTextures[1].color, "border"), true)
 plainButton.scripts.OnEnter(plainButton)
 Motion:Step(1)
-check("its edge lights under the mouse", Same(plainButton.borderTextures[1].color, "accentHi"), true)
-check("and it glows", plainButton.haloTextures[1].shown, true)
+check("its edge lights under the mouse", Same(plainButton.borderTextures[1].color, "accent"), true)
+check("and its words brighten", Same(plainButton.label.textColor, "accentHi"), true)
+local restTop = Face(plainButton)[1]
+plainButton.scripts.OnMouseDown(plainButton)
+check("held, its face drops a step darker", Face(plainButton)[1] < restTop, true)
+plainButton.scripts.OnMouseUp(plainButton)
+check("and comes back on release", Face(plainButton)[1], restTop)
 plainButton.scripts.OnLeave(plainButton)
 Motion:Step(1)
 
@@ -302,11 +332,11 @@ local kinds = {
 for _, kind in ipairs(kinds) do
     local b = Widgets.CreateButton(Region(), "Scan", function() end, kind[2])
     check(kind[1] .. " is readable at rest",
-        Contrast(b.label.textColor, b.background.color) >= kind[3], true)
+        Contrast(b.label.textColor, Face(b)) >= kind[3], true)
     b.scripts.OnEnter(b)
     Motion:Step(1)
     check(kind[1] .. " is readable under the mouse",
-        Contrast(b.label.textColor, b.background.color) >= kind[3], true)
+        Contrast(b.label.textColor, Face(b)) >= kind[3], true)
     b.scripts.OnLeave(b)
     Motion:Step(1)
 end
@@ -316,11 +346,11 @@ check("a stepper's - is dim at the bottom of its range", Same(stepper.minus.labe
 stepper.minus.scripts.OnEnter(stepper.minus)
 Motion:Step(1)
 check("and stays dim under the mouse", Same(stepper.minus.label.textColor, "dim"), true)
-check("while its + is gold", Same(stepper.plus.label.textColor, "gilt"), true)
+check("while its + is gold", Same(stepper.plus.label.textColor, "accent"), true)
 stepper:SetValue(10)
 check("at the top the + dims instead", Same(stepper.plus.label.textColor, "dim"), true)
 check("and the - comes back, lit under the mouse",
-    not Same(stepper.minus.label.textColor, "dim") and not Same(stepper.minus.label.textColor, "gilt"), true)
+    not Same(stepper.minus.label.textColor, "dim") and not Same(stepper.minus.label.textColor, "accent"), true)
 
 local box = Widgets.CreateCheckbox(Region(), "Show the arrows", function() end, false)
 local square = box.children[1]
@@ -372,7 +402,7 @@ check("and the close gem", rawget(gear, "closeButton") ~= nil, true)
 
 -- Its tabs are pages inside it: one rim, never a second.
 for _, entry in ipairs({ { "My Gear", addon.MyGear.page }, { "Find Upgrades", addon.FindUpgrades.page },
-        { "Settings", addon.SettingsUI.frame } }) do
+        }) do
     check(entry[1] .. " wears no rim of its own", entry[2] ~= nil and Titan(entry[2]), nil)
 end
 
@@ -399,7 +429,9 @@ for _, button in ipairs(made) do
     rawset(button.background, "SetColorTexture", function(self, r, g, b) self._color = { r, g, b } end)
     for _, p in ipairs({ 0, 1 }) do
         button.Light(p)
-        local face, ink = rawget(button.background, "_color"), rawget(button.label, "_color")
+        -- A Bronze Plate face is a gradient: the top, its lighter end.
+        local face = rawget(button.background, "plateTop") or rawget(button.background, "_color")
+        local ink = rawget(button.label, "_color")
         if face and ink and rawget(button, "dimmed") ~= true and Contrast(ink, face) < 3.5 then
             unreadable[#unreadable + 1] = ("%s (%s)"):format(button.label:GetText(), p == 0 and "at rest" or "lit")
         end

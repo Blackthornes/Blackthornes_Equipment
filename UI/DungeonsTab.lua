@@ -4,8 +4,12 @@
 -- two tabs that each made the player pick the dungeon again. Here it is
 -- picked once.
 --
---   The left   every dungeon and raid: its levels, how many of its drops
---              are upgrades, and how many of its quests are done. A
+--   The bar    Dungeons or Raids (the owner, 2026-12-02: raids are much
+--              harder, so they never share a list), saved account wide as
+--              `dungeonsShowRaids` (true for Raids; never rename it). On
+--              Raids a line under the bar says they need a big group.
+--   The left   every dungeon, or every raid: its levels, how many of its
+--              drops are upgrades, and how many of its quests are done. A
 --              heading sorts. One above the character's level reads Later.
 --   The right  the dungeon picked: each boss with its drops, the drop
 --              chance and the gain, then QUESTS INSIDE with where each
@@ -15,7 +19,8 @@
 -- and Logic/DungeonQuests.lua for the quests. Upgrades Only is this page's
 -- for the session; Hide Finished Quests writes the old tab's saved
 -- `dungeonQuestsHideDone`, and the dungeon picked is the old tab's
--- `dungeonLootPick`. No new saved key.
+-- `dungeonLootPick`. Switching lists picks again when the one picked is
+-- on the other list.
 --
 -- The work it does: the count beside each dungeon comes from the finder's
 -- last whole scan (nothing is judged for it), and only the dungeon picked
@@ -58,6 +63,7 @@ local SLOT_WIDTH = 120
 local GAP = 8
 local FIND_WIDTH = 150
 local BAR_ROW = 28
+local NOTE_ROW = 22
 
 local BOSS_ICON = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
 local DONE_ICON = [[Interface\RaidFrame\ReadyCheck-Ready]]
@@ -190,16 +196,30 @@ function Dungeons:Read(found)
         dungeon.later = Dungeons.IsLater(dungeon, level)
         dungeon.upgrades = counts[dungeon.key] or 0
     end
-    -- Classic's by their levels, raids after, Forever's own last, as the
-    -- old tabs had them; the quest-only ones were added out of order.
+    -- By their levels, then their names; one with no levels known after
+    -- the rest. Every dungeon is the game's own: none is set apart for
+    -- where it came from (the owner, 2026-12-02).
     table.sort(list, function(a, b)
-        if (a.forever or false) ~= (b.forever or false) then return not a.forever end
-        if (a.raid or false) ~= (b.raid or false) then return not a.raid end
-        if (a.low or 0) ~= (b.low or 0) then return (a.low or 0) < (b.low or 0) end
+        local x, y = tonumber(a.low) or 999, tonumber(b.low) or 999
+        if x ~= y then return x < y end
         return a.name < b.name
     end)
     for order, dungeon in ipairs(list) do dungeon.order = order end
     return list, level
+end
+
+--- Is the Raids list showing? Dungeons until the player picks Raids.
+function Dungeons.ShowsRaids()
+    return type(ns.db) == "table" and ns.db.dungeonsShowRaids == true
+end
+
+--- Only the dungeons, or only the raids, of a list read.
+function Dungeons.OfView(list, raids)
+    local kept = {}
+    for _, dungeon in ipairs(list or {}) do
+        if (dungeon.raid == true) == (raids == true) then kept[#kept + 1] = dungeon end
+    end
+    return kept
 end
 
 --- The list in the order a heading asks for. No key: the order read.
@@ -318,7 +338,7 @@ function Dungeons:Lines(dungeon)
     end
 
     if #dungeon.quests > 0 or dungeon.all > 0 then
-        lines[#lines + 1] = { kind = "boss", text = L["QUESTS INSIDE"] }
+        lines[#lines + 1] = { kind = "section", text = L["Quests Inside"] }
         if #dungeon.quests == 0 then
             lines[#lines + 1] = { kind = "note", text = L["Every quest here is done."] }
         end
@@ -331,6 +351,7 @@ function Dungeons:Lines(dungeon)
                 parts[#parts + 1] = L.Format("Starts in %s.", Finder.ShownZone(quest.zone))
             end
             local reward = (quest.reward or 0) > 0 and quest.reward or nil
+            local gain, gainColor
             if reward then
                 local name = DL.NameOf(reward)
                 if name ~= "" then
@@ -342,31 +363,34 @@ function Dungeons:Lines(dungeon)
                     end
                     -- Where it is, when you have it already; else its
                     -- gain, when the client holds the item.
+                    -- The GAIN column: where it is, when you have it
+                    -- already; else its gain, when the client holds it.
                     if owned[reward] then
-                        name = ("%s |c%s%s|r"):format(name, ns.COLORS.muted,
-                            owned[reward] == "bank" and L["in your bank"] or L["in your bags"])
+                        gain = owned[reward] == "bank" and L["in your bank"] or L["in your bags"]
+                        gainColor = "dim"
                     elseif judged and Finder:IsCached(reward) then
                         local _, okJudge, result = Finder:JudgeOnce(judged, reward)
                         if okJudge and ns.Compare.WearableUpgrade(result) then
                             local percent = Finder.Shown(result)
-                            name = ("%s |c%s%s|r"):format(name, ns.COLORS.upgrade,
-                                percent and ("%+d%%"):format(percent) or L["empty slot"])
+                            gain = percent and ("%+d%%"):format(percent) or L["empty slot"]
+                            gainColor = "good"
                         elseif ns.OffSpec and ns.OffSpec:On() then
                             local _, okOff, offResult = ns.OffSpec:JudgeOnce(reward)
                             if okOff and ns.Compare.WearableUpgrade(offResult) then
                                 local percent = Finder.Shown(offResult)
-                                name = ("%s |c%s%s|r"):format(name, ns.COLORS.offspec,
-                                    percent and ("%+d%%"):format(percent) or L["empty slot"])
+                                gain = percent and ("%+d%%"):format(percent) or L["empty slot"]
+                                gainColor = "offSpec"
                             end
                         end
                     end
-                    parts[#parts + 1] = L.Format("Reward: %s", name)
+                    parts[#parts + 1] = L.Format("Reward: %s.", name)
                 elseif Finder then
                     Finder:Request(reward)
                 end
             end
             lines[#lines + 1] = { kind = "quest", quest = quest, status = quest.status,
                 name = DQ:TitleOf(quest), sub = table.concat(parts, " "), reward = reward,
+                gain = gain, gainColor = gainColor,
                 way = quest.status ~= "done" and DQ.Place(quest) ~= nil }
         end
     end
@@ -398,7 +422,7 @@ function Dungeons.Match(lines, find)
     local out, matched, total = {}, 0, 0
     local heading, headingShown, bossHit
     for _, line in ipairs(lines) do
-        if line.kind == "boss" then
+        if line.kind == "boss" or line.kind == "section" then
             heading, headingShown = line, false
             bossHit = type(line.text) == "string" and line.text:lower():find(find, 1, true) ~= nil
         elseif line.kind == "drop" or line.kind == "quest" then
@@ -417,25 +441,24 @@ function Dungeons.Match(lines, find)
     return out, matched, total
 end
 
---- The foot's left line: "Scarlet Monastery: 7 upgrades for you, 3 quests
---- left."
+--- The foot's line: "7 upgrades. 3 quests left."
 function Dungeons.FootText(dungeon, upgrades)
     if not dungeon then return "" end
     local ups
     if dungeon.later then
-        ups = L["its gear is for later"]
+        ups = L["Its gear is for later."]
     elseif upgrades == 0 then
-        ups = L["no upgrades for you"]
+        ups = L["No upgrades."]
     elseif upgrades == 1 then
-        ups = L["1 upgrade for you"]
+        ups = L["1 upgrade."]
     else
-        ups = L.Format("%d upgrades for you", upgrades)
+        ups = L.Format("%d upgrades.", upgrades)
     end
     local left = (dungeon.all or 0) - (dungeon.done or 0)
-    if (dungeon.all or 0) == 0 then return L.Format("%s: %s.", dungeon.name, ups) end
-    local quests = left == 0 and L["every quest done"] or left == 1 and L["1 quest left"]
-        or L.Format("%d quests left", left)
-    return L.Format("%s: %s, %s.", dungeon.name, ups, quests)
+    if (dungeon.all or 0) == 0 then return ups end
+    local quests = left == 0 and L["Every quest done."] or left == 1 and L["1 quest left."]
+        or L.Format("%d quests left.", left)
+    return ups .. " " .. quests
 end
 
 --------------------------------------------------------------------------------
@@ -479,6 +502,17 @@ end
 
 function Dungeons:BuildBar(page)
     local FinderUI = ns.FinderUI
+    local view = Widgets.CreatePickBar(page, {
+        min = 0, max = 1, value = Dungeons.ShowsRaids() and 1 or 0,
+        format = function(value) return value == 1 and L["Raids"] or L["Dungeons"] end,
+        onChange = function(value) Dungeons:ShowRaids(value == 1) end,
+    })
+    self.viewBar = view
+    local note = Theme.CreateLabel(page, "small", "muted")
+    note:SetWordWrap(true)
+    note:SetText(Dungeons.RaidNote())
+    self.raidNote = note
+
     local judge = Theme.CreateLabel(page, "small", "muted")
     judge:SetText(L["Main Spec:"])
     local spec = FinderUI.MainSpecChoice(page, 150)
@@ -521,6 +555,7 @@ function Dungeons:BuildBar(page)
     -- Each piece of the bar, with the labels that lead it, laid out by
     -- PlaceBar so nothing sits on top of another in any language.
     self.barGroups = {
+        { item = view },
         { lead = judge, text = L["Main Spec:"], item = spec },
         { lead = offLabel, text = L["Off Spec:"], item = off },
         { lead = findLabel, text = L["Find:"], item = box },
@@ -568,6 +603,19 @@ function Dungeons:PlaceBar()
         x = left + width + 16
     end
     local below = 44 + row * BAR_ROW
+    -- On Raids, a line under the bar says what sets them apart.
+    local note = self.raidNote
+    if note then
+        note:ClearAllPoints()
+        if Dungeons.ShowsRaids() then
+            note:SetPoint("TOPLEFT", page, "TOPLEFT", PAD, -(below - 6))
+            note:SetWidth(room)
+            note:Show()
+            below = below + NOTE_ROW
+        else
+            note:Hide()
+        end
+    end
     self.rule:ClearAllPoints()
     self.rule:SetPoint("TOPLEFT", PAD, -below)
     self.rule:SetPoint("TOPRIGHT", -PAD, -below)
@@ -636,7 +684,8 @@ function Dungeons:BuildLeft(body, width)
     self.leftColumns = { quests = questsRight, upgrades = upgradesRight, levels = levelsRight,
         name = width - levelsRight - LEVELS_WIDTH - GAP - 12 }
     local _, heads = Heads(left, {
-        { key = "name", text = L["DUNGEON OR RAID"], left = 12, width = self.leftColumns.name },
+        { key = "name", text = Dungeons.ShowsRaids() and L["RAID"] or L["DUNGEON"], left = 12,
+            width = self.leftColumns.name },
         { key = "levels", text = L["LEVELS"], right = levelsRight, width = LEVELS_WIDTH },
         { key = "upgrades", text = L["UPGRADES"], right = upgradesRight, width = UPGRADES_WIDTH, justify = "RIGHT" },
         { key = "quests", text = L["QUESTS"], right = questsRight, width = QUESTS_WIDTH, justify = "RIGHT" },
@@ -704,15 +753,20 @@ function Dungeons:BuildRight(body, left)
         ns.DungeonLoot:Follow(dungeon)
     end, { width = math.max(80, Theme.TextWidth("small", L["Show the Way"]) + 24), height = 22 })
     way:SetPoint("RIGHT", -10, 0)
-    Tip(way, L["Show the Way"], L["Points the arrow at the dungeon's door and marks it on your map."])
+    way:HookScript("OnEnter", function(self)
+        local dungeon = Dungeons:Picked()
+        local zone = dungeon and dungeon.door and ns.Finder.ShownZone(dungeon.door)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L["Show the Way"], Theme.Unpack("accent"))
+        GameTooltip:AddLine(zone and zone ~= "" and L.Format("Points the arrow at the door in %s.", zone)
+            or L["Points the arrow at the dungeon's door and marks it on your map."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    way:HookScript("OnLeave", function() GameTooltip:Hide() end)
     self.wayButton = way
     local name = Theme.CreateLabel(top, "large", "accentHi")
-    name:SetPoint("TOPLEFT", 12, -6)
+    name:SetPoint("LEFT", 12, 0)
     self.dungeonName = name
-    local where = Theme.CreateLabel(top, "small", "muted")
-    where:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
-    where:SetWidth(width - 160)
-    self.dungeonWhere = where
 
     local gainRight = 10
     local dropsRight = gainRight + GAIN_WIDTH + GAP
@@ -783,8 +837,11 @@ function Dungeons:BuildRight(body, left)
             if not line then return end
             if line.kind == "drop" then
                 Widgets.ItemTooltip(self, line.itemID, line.link, "ANCHOR_RIGHT")
-            elseif line.kind == "quest" and line.reward then
-                Widgets.ItemTooltip(self, line.reward, ("item:%d"):format(line.reward), "ANCHOR_RIGHT")
+            elseif line.kind == "quest" then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(line.name or "", Theme.Unpack("accent"))
+                if line.sub and line.sub ~= "" then GameTooltip:AddLine(line.sub, 1, 1, 1, true) end
+                GameTooltip:Show()
             end
         end)
         row:SetScript("OnLeave", function(self)
@@ -815,15 +872,7 @@ function Dungeons:Build(area)
     self.body, self.bodyTop = body, top
     -- A narrower window or longer words: the bar wraps, and the lists
     -- move down under it.
-    page:SetScript("OnSizeChanged", function()
-        local now = Dungeons:PlaceBar()
-        if now == Dungeons.bodyTop then return end
-        Dungeons.bodyTop = now
-        body:ClearAllPoints()
-        body:SetPoint("TOPLEFT", PAD, -now)
-        body:SetPoint("BOTTOMRIGHT", -PAD, 12)
-        if page:IsShown() then Dungeons:Draw() end
-    end)
+    page:SetScript("OnSizeChanged", function() Dungeons:Relayout() end)
     local left = math.floor((WIDTH - PAD * 2) * LEFT_SHARE)
     self:BuildLeft(body, left)
     self:BuildRight(body, left)
@@ -831,11 +880,27 @@ function Dungeons:Build(area)
     local foot = Theme.CreateLabel(body, "small", "muted")
     foot:SetPoint("BOTTOMLEFT", 2, 3)
     self.foot = foot
-    local hint = Theme.CreateLabel(body, "small", "muted", "RIGHT")
-    hint:SetPoint("BOTTOMRIGHT", -2, 3)
-    hint:SetText(L["Click a drop to track it or make it your quest."])
-    self.hint = hint
     return page
+end
+
+--- Lay the bar out again and move the lists under it, when the window's
+--- size or the list shown changed. Says whether they moved.
+function Dungeons:Relayout()
+    local page, body = self.page, self.body
+    if not (page and body) then return false end
+    local now = self:PlaceBar()
+    if now == self.bodyTop then return false end
+    self.bodyTop = now
+    body:ClearAllPoints()
+    body:SetPoint("TOPLEFT", PAD, -now)
+    body:SetPoint("BOTTOMRIGHT", -PAD, 12)
+    if page:IsShown() then self:Draw() end
+    return true
+end
+
+--- The line on Raids.
+function Dungeons.RaidNote()
+    return L["Raids need a big group."]
 end
 
 --------------------------------------------------------------------------------
@@ -859,6 +924,7 @@ end
 function Dungeons:PaintHeads()
     local key, flip = self.sortKey, self.sortFlip == true
     for _, head in ipairs(self.leftHeads) do
+        if head.key == "name" then head.label:SetText(Dungeons.ShowsRaids() and L["RAID"] or L["DUNGEON"]) end
         local sorted = head.key == key
         head.label:SetTextColor(Theme.Unpack(sorted and "text" or "heading"))
         head.arrow:SetShown(sorted)
@@ -922,7 +988,7 @@ end
 function Dungeons:PaintLine(row, line, index)
     local columns = self.rightColumns
     row.line = line
-    row.headed = line.kind == "boss"
+    row.headed = line.kind == "boss" or line.kind == "section"
     row.plain = line.kind ~= "drop" and line.kind ~= "quest"
     row.picked = false
     row.restKey = index % 2 == 0 and "glassAlt" or "glass"
@@ -937,6 +1003,15 @@ function Dungeons:PaintLine(row, line, index)
     row.way:SetShown(quest and line.way == true)
     row.name:ClearAllPoints()
     row.icon:SetAlpha(1)
+    if line.kind == "section" then
+        -- "Quests Inside": a section name, Title Case one size up.
+        row.name:SetPoint("TOPLEFT", 12, -5)
+        row.name:SetWidth(self.rightWidth - 24)
+        row.name:SetFont(Theme.FONT, Theme.sizes.small, "")
+        row.name:SetTextColor(Theme.Unpack("accent"))
+        row.name:SetText(line.text)
+        return math.max(HEAD, 5 + TextHeight(row.name, "small", self.rightWidth - 24) + 5)
+    end
     if line.kind == "boss" then
         row.name:SetPoint("TOPLEFT", 12, -5)
         row.name:SetWidth(self.rightWidth - 24)
@@ -972,27 +1047,28 @@ function Dungeons:PaintLine(row, line, index)
         return math.max(ROW, 6 + math.max(TextHeight(row.name, "normal", columns.name),
             TextHeight(row.gain, "normal", GAIN_WIDTH), TextHeight(row.slot, "small", SLOT_WIDTH)) + 6)
     end
-    -- A quest: its name, then where it starts and what it gives.
+    -- A quest: one line, its name and the reward's gain in the GAIN
+    -- column. Its level, where it starts and its reward are on the hover.
     local done = line.status == "done"
-    local room = self.rightWidth - (ICON + 18) - 16 - (line.way and self.wayWidth + 8 or GAIN_WIDTH)
+    local room = self.rightWidth - (ICON + 18) - 16 - (line.way and self.wayWidth + 8 or 0) - GAIN_WIDTH
     row.name:SetWidth(room)
     row.name:SetTextColor(Theme.Unpack(done and "muted" or "text"))
     row.name:SetText(line.name)
-    if not line.way then
+    row.gain:ClearAllPoints()
+    if line.way then
+        row.gain:SetPoint("TOPRIGHT", row.way, "TOPLEFT", -8, -2)
+    else
         row.gain:SetPoint("TOPRIGHT", -columns.gain, -6)
+    end
+    if done or not line.gain then
         row.gain:SetText(done and L["Done"] or line.status == "log" and L["In Log"] or "")
         row.gain:SetTextColor(Theme.Unpack(done and "muted" or "accentHi"))
+    else
+        row.gain:SetText(line.gain)
+        row.gain:SetTextColor(Theme.Unpack(line.gainColor or "good"))
     end
-    local nameHeight = TextHeight(row.name, "normal", room)
-    local height = 6 + nameHeight + 6
-    if not done and line.sub ~= "" then
-        row.sub:ClearAllPoints()
-        row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
-        row.sub:SetWidth(room)
-        row.sub:SetText(line.sub)
-        height = height + 2 + TextHeight(row.sub, "small", room)
-    end
-    return math.max(ROW, height)
+    row.sub:SetText("")
+    return math.max(ROW, 6 + TextHeight(row.name, "normal", room) + 6)
 end
 
 --- Draw the right side. With `keep` (the wheel) the lines read last are
@@ -1012,11 +1088,6 @@ function Dungeons:PaintLines(keep)
         dungeon.upgrades = upgrades
     end
     self.dungeonName:SetText(dungeon and dungeon.name or "")
-    local where = ""
-    if dungeon and dungeon.door then
-        where = L.Format("Door in %s.", ns.Finder.ShownZone(dungeon.door))
-    end
-    self.dungeonWhere:SetText(where)
     local door = dungeon and ns.DungeonLoot.Door(dungeon)
     self.wayButton:SetShown(door ~= nil)
 
@@ -1048,9 +1119,6 @@ function Dungeons:PaintLines(keep)
     self.linesShown = shown
     local foot = Dungeons.FootText(dungeon, dungeon and dungeon.upgrades or 0)
     if matched then foot = foot .. " " .. L.Format("%d of %d shown", matched, total) .. "." end
-    if #lines > shown and shown > 0 then
-        foot = foot .. " " .. L.Format("%d to %d of %d. Scroll for more.", offset + 1, offset + shown, #lines)
-    end
     self.foot:SetText(foot)
 end
 
@@ -1066,28 +1134,44 @@ end
 --- Read the dungeons with a scan's counts and draw them.
 function Dungeons:Present(found)
     local ok, list, level = pcall(self.Read, self, found)
-    self.dungeons, self.level = ok and list or {}, ok and level or 0
+    self.allDungeons, self.level = ok and list or {}, ok and level or 0
     if not ok and ns.Debug then ns.Debug("dungeons:", tostring(list)) end
-    if not self:Picked() and self.dungeons[1] then
-        -- The first one at or past the character's level, else the first.
-        local pick
-        for _, dungeon in ipairs(self.dungeons) do
-            if (dungeon.high or 0) >= self.level and not dungeon.raid and not dungeon.forever then
-                pick = dungeon
-                break
-            end
-        end
-        pick = pick or self.dungeons[1]
-        if ns.db then ns.db.dungeonLootPick = pick.key end
-    end
+    self:FillView()
     self.read = true
     self:SyncSpec()
     self:Draw()
 end
 
+--- The list on show, from what was read: the dungeons or the raids. When
+--- the one picked is on the other list, the first one at or past the
+--- character's level is picked, else the first.
+function Dungeons:FillView()
+    self.dungeons = Dungeons.OfView(self.allDungeons, Dungeons.ShowsRaids())
+    if self:Picked() or not self.dungeons[1] then return end
+    local pick
+    for _, dungeon in ipairs(self.dungeons) do
+        if (dungeon.high or 0) >= (self.level or 0) then
+            pick = dungeon
+            break
+        end
+    end
+    pick = pick or self.dungeons[1]
+    if ns.db then ns.db.dungeonLootPick = pick.key end
+end
+
 --------------------------------------------------------------------------------
 -- Clicks
 --------------------------------------------------------------------------------
+
+--- Dungeons or Raids. Kept for next time.
+function Dungeons:ShowRaids(on)
+    on = on == true
+    if type(ns.db) == "table" then ns.db.dungeonsShowRaids = on or nil end
+    if self.viewBar and self.viewBar.SetValue then self.viewBar:SetValue(on and 1 or 0, true) end
+    self.dungeonOffset, self.offset = 0, 0
+    self:FillView()
+    if not self:Relayout() then self:Draw() end
+end
 
 function Dungeons:Pick(key)
     if ns.db then ns.db.dungeonLootPick = key end

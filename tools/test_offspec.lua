@@ -217,10 +217,14 @@ Find:SetShow("both")
 
 -- 10. The tooltip: a line for each spec.
 local tipLines = ns.Tooltip.SpecLines("item:11", false, Compare:Judge("item:11"))
-suite.check("the tooltip says Main Spec: no upgrade and the Off Spec's gain",
-    tipLines and tipLines[1].label == "Main Spec:" and tipLines[1].answer == "no upgrade"
-    and tipLines[2].label == "Off Spec:" and tipLines[2].answer:find("^%+%d+%%$") ~= nil,
+suite.check("the tooltip says how the Main Spec weighs it and the Off Spec's gain",
+    tipLines and tipLines[1].label == "Retribution:" and tipLines[1].answer:find("%+") == nil
+    and tipLines[2].label == "Protection:" and tipLines[2].answer:find("^%+%d+%%$") ~= nil,
     tipLines and tipLines[2].answer)
+suite.check("each line names its spec, Main first, like the one line does",
+    tipLines and tipLines[1][1]:find("^Retribution: ") ~= nil and tipLines[2][1]:find("^Protection: ") ~= nil
+    and select(1, ns.Tooltip.VerdictPair(Compare:Judge("item:11"))) == "Retribution:",
+    tipLines and tipLines[1][1])
 suite.check("no spec lines when neither gains", ns.Tooltip.SpecLines("item:10", false, Compare:Judge("item:10")) == nil)
 
 -- 11. The tank set in the bags gets no arrow (it is the set) and no sell
@@ -238,9 +242,17 @@ suite.check("the sell rule leaves an Off Spec piece alone", ns.BagIcons:Sells(0,
 local advice = ns.Butler:Advise("item:4", 0, 2)
 suite.check("Butler is not told to sell an Off Spec piece", advice ~= nil and advice.sell == false,
     advice and tostring(advice.sell))
+-- Butler is told it is kept, so it says Keep, not Look at it (a Discord
+-- report on 2.5.0: Off Spec boots taken as a quest reward went under Look
+-- at it), and offers it to no alt.
+suite.check("Butler is told the Off Spec piece is kept", advice ~= nil and advice.offSpec == true,
+    advice and tostring(advice.offSpec))
+suite.check("an Off Spec piece is offered to no alt", advice ~= nil and advice.alt == nil)
 ns.charDB.offSpec = nil
 OffSpec:Forget()
 suite.check("with None the same shield sells as before", ns.BagIcons:Sells(0, 2, "item:4", mainOnShield) == true)
+advice = ns.Butler:Advise("item:4", 0, 2)
+suite.check("with None it is no Off Spec piece", advice ~= nil and advice.offSpec == nil)
 ns.charDB.offSpec = "prot"
 OffSpec:Forget()
 _G.C_Container.GetContainerItemInfo, _G.C_TooltipInfo = oldInfo, oldTip
@@ -261,10 +273,11 @@ suite.check("/beq spec auto leaves the Off Spec alone", ns.charDB.offSpec == "ho
 
 -- 12. Settings: the Off Spec row, and the drop-down on Find Upgrades.
 Gear:ShowTab("settings")
-local controls = ns.SettingsUI.controls
-suite.check("Settings has the Off Spec drop-down, set to the pick", controls.offSpec ~= nil
-    and controls.offSpec:GetValue() == ns.SettingsUI:OffSpecIndex())
-controls.offSpec:Pick(1)
+suite.check("the Settings tab opens the one Settings window", ns.SettingsUI:IsShown())
+local offSpec = env.SettingsControl(ns, "equipment", "gear", "Off Spec:")
+suite.check("Settings has the Off Spec drop-down, set to the pick", offSpec ~= nil
+    and offSpec:GetValue() == ns.SettingsUI:OffSpecChoices()[ns.SettingsUI:OffSpecIndex()])
+offSpec.choose("none")
 suite.check("picking None in Settings turns it off", ns.charDB.offSpec == nil)
 local choices = ns.SettingsUI:OffSpecChoices()
 local protIndex

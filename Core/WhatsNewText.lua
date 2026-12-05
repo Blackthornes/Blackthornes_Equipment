@@ -5,21 +5,16 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
-    { version = "2.2.0", lines = {
-        "My Gear shows your backup weapon set in a strip under the figure or the list. It is off unless ticked.",
-        "Backup set pieces wear blue crossed swords in your bags.",
-        "Butler keeps backup pieces and does not suggest selling them.",
+    { version = "2.9.0", lines = {
+        "Settings for all five addons open in one window. To open it: 1. Open Equipment. 2. Click Settings.",
+        "Buttons are dark metal plates with gold words, and the main button is bronze.",
+        "See-through panels get a thin black outline on their words and lighter grey words while the mouse is off them.",
+        "Find Upgrades, Upgrade Quest, Dungeons, Training, the small panel, the Level Up card and Gear Road show fewer extra lines.",
     } },
-    { version = "2.1.1", lines = {
-        "Off hand damage counts at half when a pair of one-handers is weighed against a two-hander.",
-        "Hunters and warriors always keep their best pair of one-handers for the backup set.",
+    { version = "2.8.0", lines = {
+        "Tooltip lines name each spec, Main Spec first. With a Restoration Main Spec and a Feral Combat Off Spec they read \"Restoration: +97%\" and \"Feral Combat: +42%\".",
     } },
-    { version = "2.1.0", lines = {
-        "Backup Weapon Set shows the best one-hander and off hand beside a worn two-hander.",
-        "Show My Character puts your character in My Gear and lets you try an upgrade on.",
-        "A new Gear Road view shows the best gear each level opens from now to 60.",
-        "A Level Up card shows what to wear and train after each level.",
-        "One button switches to your Off Spec's gear and back.",
-        "Find Upgrades shows auction house gear and says why a piece is better.",
+    { version = "2.7.0", lines = {
+        "Gear an alt makes shows a Who Makes It list on the Find Upgrades sheet, with each step from the Tradeskills queue to your bags. Queue It says Queued once Tradeskills holds the craft. It needs the new Tradeskills.",
     } },
 }

@@ -33,6 +33,7 @@ Data\WeaponTrainers.lua
 Data\Sources.lua
 Data\QuestStarts.lua
 Data\QuestNeeds.lua
+Data\QuestSides.lua
 Data\QuestEnds.lua
 Data\ForeverDrops.lua
 Data\ForeverNPCs.lua
@@ -51,6 +52,7 @@ Data\Enchants.lua
 Data\ItemSets.lua
 Data\Travel.lua
 Data\TravelZones.lua
+Data\TravelPaths.lua
 
 Logic\Weights.lua
 Logic\Compare.lua
@@ -99,9 +101,9 @@ UI\About.lua
 UI\WhatsNew.lua
 UI\TooltipShift.lua
 UI\TooltipBlock.lua
-UI\SettingsPages.lua
 UI\SharedMinimap.lua
 UI\SharedWindow.lua
+UI\OneSettings.lua
 UI\Minimap.lua
 UI\MainWindow.lua
 UI\FinderShared.lua
@@ -115,6 +117,7 @@ UI\DungeonsTab.lua
 UI\TrainingTab.lua
 UI\WeightsPage.lua
 UI\CharactersPage.lua
+UI\SettingsOnePages.lua
 UI\Settings.lua
 UI\Tooltip.lua
 UI\BagIcons.lua
@@ -134,6 +137,7 @@ UI\SmallPanel.lua
 UI\QuestArrow.lua
 UI\TravelCard.lua
 UI\TravelMap.lua
+UI\TravelTrail.lua
 
 # Answers for Blackthornes Butler, after the gear judging and bag icons it reads.
 Logic\Butler.lua

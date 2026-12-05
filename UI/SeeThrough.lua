@@ -121,6 +121,7 @@ end
 --- shadow too while the panel is see-through.
 function SeeThrough:Grew(id, frame)
     if self:On(id) then SeeThrough.ShadeAll(frame, true) end
+    if self:On(id) and not State(id).solid then ns.Theme.WordsOverWorld(frame, true) end
 end
 
 --- Every piece of the panel's glass at `shown` (1 is the usual dark glass).
@@ -145,6 +146,9 @@ function SeeThrough:Fade(id, solid)
     local level = self:Level(id)
     local target = (solid or level == 0) and 1 or SeeThrough.LEVELS[level]
     state.solid = solid
+    -- Brighter, outlined words while the world shows through; their own
+    -- look once the glass comes back.
+    if state.frame then ns.Theme.WordsOverWorld(state.frame, target < 1) end
     ns.Motion:Blend(state, "seeThrough", target, SeeThrough.FADE,
         function(value) SeeThrough:SetGlass(id, value) end)
 end
@@ -181,6 +185,7 @@ function SeeThrough:Apply(id)
     else
         state.watch:SetScript("OnUpdate", nil)
         state.solid = nil
+        ns.Theme.WordsOverWorld(state.frame, false)
         ns.Motion:Stop(state, "seeThrough")
         ns.Motion:SetValue(state, "seeThrough", 1)
         self:SetGlass(id, 1)

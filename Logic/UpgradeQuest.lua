@@ -12,7 +12,7 @@
 -- worn the quest is complete, a banner says so, and the next one is picked.
 --
 -- One quest per kind of source, each on a tab of the panel: Vendor, Quest,
--- Dungeons and Raids, Crafted. The player flips between them freely; each
+-- Dungeons, Raids, Crafted. The player flips between them freely; each
 -- tab keeps its own upgrade until it is worn, and the panel shows the one
 -- picked. The first time, the tab with the upgrade most worth the trip is
 -- picked.
@@ -25,7 +25,8 @@
 --                        while "This zone only" was ticked, `followed` when
 --                        the player chose it in Where to get upgrades
 --   upgradeQuestTab      the tab picked ("vendor", "quest", "dungeon",
---                        "craft")
+--                        "raid", "craft"); a raid's quest saved on
+--                        "dungeon" before raids had a tab moves over once
 --   upgradeQuest         a copy of the picked tab's quest, as versions
 --                        before the tabs kept it; read once into the tabs
 --   upgradeQuestSkipped  { [itemID] = true } upgrades the player ignored
@@ -57,12 +58,15 @@ local UpgradeQuest = ns.NewModule("UpgradeQuest")
 -- session: { [itemID] = true }.
 UpgradeQuest.declined = {}
 
--- The tabs, in the panel's order: the finder's source kind each holds (a
--- raid is a dungeon), its name and its colour, as in the upgrade finder.
+-- The tabs, in the panel's order: the finder's source kind each holds, its
+-- name and its colour, as in the upgrade finder. Raids are much harder
+-- than dungeons (the owner, 2026-12-02), so a raid's drop has a tab of its
+-- own and never takes a dungeon's place (UpgradeQuest.TabOf).
 UpgradeQuest.TABS = {
     { key = "vendor", name = L["Vendor"], color = "accent" },
     { key = "quest", name = L["Quest"], color = "quest" },
-    { key = "dungeon", name = L["Dungeons and Raids"], color = "dungeon" },
+    { key = "dungeon", name = L["Dungeons"], color = "dungeon" },
+    { key = "raid", name = L["Raids"], color = "raid" },
     { key = "craft", name = L["Crafted"], color = "craft" },
 }
 local TABS = UpgradeQuest.TABS
@@ -73,7 +77,8 @@ for _, tab in ipairs(TABS) do IS_TAB[tab.key] = tab end
 local NONE = {
     vendor = L["No vendor sells an upgrade right now."],
     quest = L["No quest reward is an upgrade right now."],
-    dungeon = L["No dungeon or raid drop is an upgrade right now."],
+    dungeon = L["No dungeon drop is an upgrade right now."],
+    raid = L["No raid drop is an upgrade right now."],
     craft = L["No crafted upgrade right now."],
 }
 UpgradeQuest.NONE = NONE
@@ -177,10 +182,22 @@ local function Valid(quest)
     return nil
 end
 
---- The tab a source belongs on, or nil.
+--- The tab a source belongs on, or nil. A raid's drop goes on Raids.
 function UpgradeQuest.TabOf(source)
     local kind = type(source) == "table" and source.kind
+    if kind == "dungeon" and source.raid then return "raid" end
     return IS_TAB[kind] and kind or nil
+end
+
+--- A raid's quest kept on the Dungeons tab, from before raids had a tab of
+--- their own, moves to Raids (or is let go when Raids has one already, so
+--- Dungeons picks a dungeon again).
+local function MoveRaidOff(tabs, char)
+    local quest = tabs.dungeon
+    if not (type(quest) == "table" and type(quest.source) == "table" and quest.source.raid) then return end
+    tabs.dungeon = nil
+    if not Valid(tabs.raid) then tabs.raid = quest end
+    if char.upgradeQuestTab == "dungeon" then char.upgradeQuestTab = "raid" end
 end
 
 --- Each tab's quest: { [tab] = quest }. A quest saved before there were
@@ -197,13 +214,13 @@ function UpgradeQuest:Quests()
             if not IS_TAB[char.upgradeQuestTab] then char.upgradeQuestTab = tab end
         end
     end
+    MoveRaidOff(char.upgradeQuestTabs, char)
     return char.upgradeQuestTabs
 end
 
---- The boxes in Where to get upgrades each tab leans on: Dungeons and
---- Raids stays while either of its two is ticked.
+--- The boxes in Where to get upgrades each tab leans on.
 UpgradeQuest.TAB_BOXES = {
-    vendor = { "vendor" }, quest = { "quest" }, dungeon = { "dungeon", "raid" }, craft = { "craft" },
+    vendor = { "vendor" }, quest = { "quest" }, dungeon = { "dungeon" }, raid = { "raid" }, craft = { "craft" },
 }
 
 --- Is this tab shown? A tab whose boxes are all unticked in the gear
@@ -504,7 +521,7 @@ function UpgradeQuest.BestSource(sources, zone, tab, here, filtered)
     local best, bestEase
     for _, source in ipairs(sources or {}) do
         -- The auction house is no quest: it shows on Find Upgrades only.
-        if source.kind ~= "auction" and (not tab or source.kind == tab) and UpgradeQuest.InZone(source, here)
+        if source.kind ~= "auction" and (not tab or UpgradeQuest.TabOf(source) == tab) and UpgradeQuest.InZone(source, here)
             and (not filtered or UpgradeQuest.WindowAllows(source)) then
             local ease = UpgradeQuest.Ease(source, zone)
             if not best or ease > bestEase then best, bestEase = source, ease end
@@ -740,7 +757,7 @@ function UpgradeQuest:FreshScan()
             UpgradeQuest.staleScans = finder:Fresh() and 0 or (UpgradeQuest.staleScans or 0) + 1
             -- Finished at once (no timers): the caller picks it up below.
             if not UpgradeQuest.updating then UpgradeQuest:UpdateSoon(0) end
-        end)
+        end, true)
     end
     found = finder:Fresh()
     if found then return found end
@@ -1301,7 +1318,6 @@ function UpgradeQuest:Steps(quest)
             if chance and chance < 100 and first.kind ~= "vendor" then
                 notes[#notes + 1] = L.Format("A %s%% drop.", tostring(chance))
             end
-            if first.forever then notes[#notes + 1] = L["Seen dropping on Forever."] end
             -- Some items drop only while another quest is in the log
             -- (Tideress and Stonetalon Standstill).
             local hold = type(ns.Sources.HOLD) == "table" and ns.Sources.HOLD[questID] or nil
@@ -1494,7 +1510,6 @@ function UpgradeQuest:Steps(quest)
             zone == source.dungeon, door)
         local note = source.chance
             and L.Format("It's a %s%% drop, so it can take a few runs.", tostring(source.chance)) or nil
-        if source.forever then note = (note and note .. " " or "") .. L["Seen dropping on Forever."] end
         Add(L.Format("Defeat %s and loot %s", source.name or L["the boss"], link), have, nil, note)
     elseif source.kind == "craft" then
         local crafting = ns.Crafting
@@ -1533,6 +1548,9 @@ function UpgradeQuest:Steps(quest)
                 Add(L.Format("Gather the materials: %s", materials), all, nil,
                     cost and (source.partial and L.Format("About over %s to buy.", cost)
                         or L.Format("About %s to buy.", cost)) or nil)
+                -- Materials in the bags say nothing about the skill or the
+                -- recipe before them: those are read from the game.
+                steps[#steps].soft = true
             end
             Add(L.Format("Make %s (%s)", link, profession), have, nil)
         end
@@ -1767,8 +1785,8 @@ function UpgradeQuest:LookForBetter(quest)
         howMuch = best.pick.result and ns.Compare:HowMuch(best.pick.result) or nil,
     }
     if ns.Toast then
-        ns.Toast:Show({ title = L["New upgrade on offer"], link = best.pick.link,
-            text = L["Your new level opened a better upgrade. Switch to it on the quest panel."] })
+        ns.Toast:Show({ title = L["New Upgrade on Offer"], link = best.pick.link,
+            text = L["Switch to it on the quest panel."] })
     end
 end
 
@@ -1802,7 +1820,7 @@ end
 
 --- Look at the quest: finish it when the item is worn, drop it when it is
 --- no longer an upgrade, and pick the next one when there is none.
-function UpgradeQuest:Update()
+function UpgradeQuest:UpdateNow()
     self.updating = true
     self.judgedThisLook = {}
     local ok, err = pcall(self.Check, self)
@@ -1815,6 +1833,11 @@ function UpgradeQuest:Update()
         self.recheck = nil
         self:RetrySoon()
     end
+end
+
+--- One look, with the bags and worn gear read once for all of it (Items.Scoped).
+function UpgradeQuest:Update()
+    return ns.Items.Scoped(self.UpdateNow, self)
 end
 
 --- Keep a finished quest for the Upgrade Quest tab's Done list
@@ -1880,8 +1903,8 @@ function UpgradeQuest:Check()
                 local cheered = ns.UpgradeDone
                     and select(2, pcall(ns.UpgradeDone.Show, ns.UpgradeDone, quest, self:DoneCount())) == true
                 if not cheered and ns.Toast then
-                    ns.Toast:Show({ title = L["Upgrade quest complete"], link = quest.link,
-                        text = L.Format("That's %d upgrade quests done. Picking your next one.", self:DoneCount()) })
+                    ns.Toast:Show({ title = L["Upgrade Quest Complete"], link = quest.link,
+                        text = L["Done:"] .. " " .. self:DoneCount() })
                 end
             end
             if ns.Finder then ns.Finder:MarkStale() end
@@ -1909,8 +1932,8 @@ function UpgradeQuest:Check()
             if shown then
                 ns.Print(L.Format("dropped the upgrade quest for %s, since you're already wearing something as good.", Items.ShowLink(quest.link)))
                 if ns.Toast then
-                    ns.Toast:Show({ title = L["You already beat this one"], link = quest.link,
-                        text = L["You're already wearing something as good. Picking your next upgrade."] })
+                    ns.Toast:Show({ title = L["You Already Beat This One"], link = quest.link,
+                        text = L["You're already wearing something as good."] })
                 end
             end
             if ns.Finder then ns.Finder:MarkStale() end
@@ -1930,7 +1953,7 @@ function UpgradeQuest:Check()
     if quest and quest.itemID ~= before and (firstPick or beforeTab == self:Tab()) then
         self.lastStep = nil
         if ns.Toast then
-            ns.Toast:Show({ title = L["New upgrade quest"], link = quest.link,
+            ns.Toast:Show({ title = L["New Upgrade Quest"], link = quest.link,
                 text = quest.howMuch and L.Format("%s over what you wear now.", quest.howMuch)
                     or L["Follow the steps on the quest panel."] })
         end
@@ -2542,7 +2565,7 @@ end
 local TAB_WORDS = {
     vendor = "vendor", vendors = "vendor",
     quest = "quest", quests = "quest", reward = "quest", rewards = "quest",
-    dungeon = "dungeon", dungeons = "dungeon", raid = "dungeon", raids = "dungeon",
+    dungeon = "dungeon", dungeons = "dungeon", raid = "raid", raids = "raid",
     craft = "craft", crafted = "craft", crafting = "craft",
 }
 
@@ -2765,7 +2788,8 @@ function UpgradeQuest:Chips(quest)
     local want = ns.ForeverItems and ns.ForeverItems[quest.itemID] and ns.ForeverItems[quest.itemID].req
     want = tonumber(want) or (item and tonumber(item[1])) or 0
     if want > 1 then
-        chips[#chips + 1] = { text = L.Format("Needs level %d", want), met = level >= want }
+        chips[#chips + 1] = { text = L.Format("Needs level %d", want), short = L.Format("Level %d", want),
+            met = level >= want }
     end
     if source.kind == "dungeon" and tonumber(source.minLevel) then
         chips[#chips + 1] = { text = L.Format("Dungeon from %d", source.minLevel), met = level >= source.minLevel }
@@ -2776,7 +2800,8 @@ function UpgradeQuest:Chips(quest)
             local chain, unknown = finder:Chain(source.questID)
             left = #chain + (unknown and 1 or 0)
         end
-        chips[#chips + 1] = { text = L.Format("Part of a %d quest chain", source.chain + 1), met = left == 0 }
+        chips[#chips + 1] = { text = L.Format("Part of a %d quest chain", source.chain + 1),
+            short = L.Format("part of a %d quest chain", source.chain + 1), met = left == 0 }
     end
     local craft = ns.Crafts and ns.Crafts.ITEMS[quest.itemID]
     local rep = (item and item.r) or (craft and craft.f)
