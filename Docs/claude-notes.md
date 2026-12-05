@@ -219,6 +219,8 @@ ts.Recipes:GetCharacterName(key)       -- "Bob Wither", for "Bob Wither can make
 ts.Recipes:GetShortCharacterName(key)  -- only when GetCharacterName is missing
 ts.Config:GetCharacterKey()            -- the character playing
 ts.db.characters[key].faction          -- alts of the other faction are left out
+ts.Characters:InReach(key)             -- same realm and side as the one playing (since 2026-12-05;
+                                       -- an alt on another realm can't make gear for this one)
 ts.Prices:GetValue(itemID)             -- material and auction prices, copper
 ts.RecipeBook:GetSkill(recipeID)       -- the skill a recipe needs on Forever, or nil
 ```
