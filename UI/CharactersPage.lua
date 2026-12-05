@@ -26,7 +26,7 @@ Characters.KEY = "characters"
 
 local HEAD = 24
 local ROW_HEIGHT = 28
-local FOOT = 44
+local FOOT = 0
 local PAD = 10
 
 -- How long a row waits on Confirm, in seconds.
@@ -154,7 +154,7 @@ function Characters:Build(pages, key, width)
     self.frame = panel
     self.rows = {}
 
-    local skipTip = L["Good for a crafting alt. It never hears about upgrades or gets your other characters' gear."]
+    local skipTip = L["It never hears about upgrades or gets your other characters' gear."]
     self.heads = {
         name = self:Heading(PAD, L["CHARACTER"], "name"),
         class = self:Heading(math.floor(width * CLASS_AT), L["CLASS"], "class"),
@@ -167,16 +167,6 @@ function Characters:Build(pages, key, width)
     empty:Hide()
     self.empty = empty
 
-    local foot = Theme.CreateLabel(panel, "small", "muted")
-    foot:SetPoint("BOTTOMLEFT", PAD, 0)
-    foot:SetPoint("BOTTOMRIGHT", -PAD, 0)
-    foot:SetWordWrap(true)
-    foot:SetJustifyH("LEFT")
-    foot:SetJustifyV("BOTTOM")
-    foot:SetHeight(FOOT - 8)
-    foot:SetText(L["For a character you deleted. Equipment stops picking gear for it. It shows up again if it logs in."]
-        .. " " .. L["The character you are playing can never be forgotten."])
-    self.foot = foot
 
     pages:Searchable(self.key, panel, table.concat({ L["CHARACTERS"], L["CHARACTER"], L["CLASS"],
         L["SKIP UPGRADES"], L["Forget"], skipTip }, " "))
@@ -231,6 +221,12 @@ function Characters:BuildRow(index)
         Characters:ForgetClicked(row)
     end, { width = confirmWidth, height = 20 })
     row.forget:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+    row.forget:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(L["Equipment forgets it until it logs in again."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    row.forget:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- "Forget this one" beside Confirm while the row waits for it.
     row.ask = Theme.CreateLabel(row, "small", "loss", "RIGHT")

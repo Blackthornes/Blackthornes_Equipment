@@ -33,7 +33,7 @@ local PICKERS = 62          -- the pickers and the line under them
 local HEADS = 22            -- the STAT and WEAPON TYPES headings
 local ROW_HEIGHT = 26
 local COLUMN_GAP = 18
-local FOOT = 74             -- the two lines under the rows
+local FOOT = 0              -- nothing under the rows
 
 local BUTTON = 22           -- the - and + buttons
 local BOX = 58              -- the value between them
@@ -189,10 +189,6 @@ function WeightsPage:StatusText()
         text = L.Format("%s uses your weights: %s.", name, table.concat(parts, ", "))
     end
 
-    local playing, _, playerClass = Weights:CurrentSpec()
-    if playerClass == self.class and playing == self.spec then
-        text = text .. " " .. L["Your gear is judged by this spec."]
-    end
     return text
 end
 
@@ -208,6 +204,17 @@ local function Heads(panel, x, width, text)
     local right = Theme.CreateLabel(panel, "tiny", "heading", "RIGHT")
     right:SetPoint("TOPRIGHT", panel, "TOPLEFT", x + width - 6, -(PICKERS + 4))
     right:SetText(L["WEIGHT"])
+    -- The heading's hover says what a weight is.
+    local hover = CreateFrame("Frame", nil, panel)
+    hover:SetAllPoints(right)
+    hover:EnableMouse(true)
+    hover:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(L["A weight is how much one point of a stat is worth to you."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    right.hover = hover
     return left, right
 end
 
@@ -284,7 +291,7 @@ function WeightsPage:BuildPickers()
     end, { width = specWidth })
     self.specPicker:SetPoint("LEFT", specLabel, "RIGHT", 10, 0)
 
-    self.allStats = Widgets.CreateSwitch(panel, L["Every stat"], function()
+    self.allStats = Widgets.CreateSwitch(panel, L["Every Stat:"], function()
         WeightsPage:Refresh()
     end, false)
     self.allStats:SetPoint("LEFT", self.specPicker, "RIGHT", 22, 0)
@@ -417,23 +424,8 @@ end
 function WeightsPage:BuildFooter()
     local panel = self.frame
 
-    local gold = Theme.CreateLabel(panel, "small", "muted")
-    gold:SetPoint("BOTTOMLEFT", MARK, 40)
-    gold:SetPoint("BOTTOMRIGHT", 0, 40)
-    gold:SetWordWrap(true)
-    gold:SetJustifyH("LEFT")
-    gold:SetText(L["Gold marks what you changed. Every tooltip, arrow and list uses your numbers right away."])
-    self.goldHint = gold
-
-    local hint = Theme.CreateLabel(panel, "tiny", "dim")
-    hint:SetPoint("BOTTOMLEFT", MARK, 0)
-    hint:SetPoint("BOTTOMRIGHT", 0, 0)
-    hint:SetWordWrap(true)
-    hint:SetHeight(36)
-    hint:SetJustifyH("LEFT")
-    hint:SetJustifyV("BOTTOM")
-    hint:SetText(L["A weight is how much one point of a stat is worth to you. 0 means the stat doesn't count. For weapon types, 1 means no change and a higher number makes that kind of weapon score better. Changes count right away for every character of that class."])
-    self.hint = hint
+    -- Nothing under the rows: what a weight is sits on the WEIGHT
+    -- heading's hover, and each box's hover says the rest.
 end
 
 --------------------------------------------------------------------------------
