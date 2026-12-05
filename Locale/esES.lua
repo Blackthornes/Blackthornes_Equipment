@@ -23,7 +23,7 @@ if not (ok and (locale == "esES" or locale == "esMX")) then return end
 -- ======================================================================
 -- Core
 -- ======================================================================
-L["Saved for Claude, /reload to write it."] = "Guardado para Claude, usa /reload para escribirlo."
+L["Saved. /reload to write it."] = "Guardado, usa /reload para escribirlo."
 L["module %s:%s failed"] = "el módulo %s:%s falló"
 L["show this list"] = "muestra esta lista"
 L["unknown command: %s"] = "comando desconocido: %s"

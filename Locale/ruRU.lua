@@ -22,7 +22,7 @@ if not (ok and locale == "ruRU") then return end
 -- ======================================================================
 -- Core
 -- ======================================================================
-L["Saved for Claude, /reload to write it."] = "Сохранено для Claude, набери /reload, чтобы записать."
+L["Saved. /reload to write it."] = "Сохранено, набери /reload, чтобы записать."
 L["module %s:%s failed"] = "модуль %s:%s дал сбой"
 L["show this list"] = "показать этот список"
 L["unknown command: %s"] = "неизвестная команда: %s"

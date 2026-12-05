@@ -156,7 +156,7 @@ def load_assignments(paths, into=None):
 def load_returned_table(path):
     """The table a file hands back from a long string that holds
     `return { ... }`, as a quest database keeps its rows
-    (`QuestieDB.questData = [[return { ... }]]`)."""
+    (`DB.questData = [[return { ... }]]`)."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
     start = text.find("[[return")

@@ -23,7 +23,7 @@ if not (ok and locale == "zhCN") then return end
 -- ======================================================================
 -- Core
 -- ======================================================================
-L["Saved for Claude, /reload to write it."] = "已为 Claude 保存，输入 /reload 写入。"
+L["Saved. /reload to write it."] = "已保存，输入 /reload 写入。"
 L["module %s:%s failed"] = "模块 %s:%s 出错"
 L["show this list"] = "显示这个列表"
 L["unknown command: %s"] = "未知命令：%s"

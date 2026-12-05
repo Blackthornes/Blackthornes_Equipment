@@ -29,7 +29,7 @@ suite.check("and the text kept", saved.lines[2] == "  has  a, b", saved.lines[2]
 suite.check("links keep their name", saved.lines[3]:find("[Linen Cloth] missing", 1, true), saved.lines[3])
 suite.check("chat still shows the check", ChatText():find("heading", 1, true), ChatText())
 suite.check("and says it was kept",
-    ChatText():find("Saved for Claude, /reload to write it.", 1, true), ChatText())
+    ChatText():find("Saved. /reload to write it.", 1, true), ChatText())
 
 env.chat = {}
 ns.Print("after the check")
