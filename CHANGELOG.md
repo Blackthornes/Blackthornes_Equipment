@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.10.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Item loading is fast again. The server is asked for the next batch of items as soon as the last one is in, and items it does not have are not asked about again.
+- **Fix.** A spell skipped from Coming Soon has a row to bring it back.
+- **Fix.** Bring Back clears a rank that was skipped the old way, in one click.
+- **Fix.** The quest arrow puts itself away about 3 seconds after you arrive when TomTom or Polestar shows the way.
+- **Fix.** With Polestar picked and then turned off, TomTom gets the place.
+
 ## 2.10.0
 
 For WoW: Forever (interface 16001). A full restart is needed after updating.

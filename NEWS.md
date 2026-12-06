@@ -23,6 +23,15 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.10.1
+
+Fixes and changes:
+- Item loading is fast again. The server is asked for the next batch of items as soon as the last one is in, and items it does not have are not asked about again.
+- A spell skipped from Coming Soon has a row to bring it back.
+- Bring Back clears a rank that was skipped the old way, in one click.
+- The quest arrow puts itself away about 3 seconds after you arrive when TomTom or Polestar shows the way.
+- With Polestar picked and then turned off, TomTom gets the place.
+
 ## 2.10.0
 
 - A right-click on a spell in the Training tab skips every rank of it, now and later.
