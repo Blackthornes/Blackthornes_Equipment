@@ -4760,3 +4760,19 @@ in all.
   name, `putAway`, `open`); the highest FILE_VERSION's functions run it.
 - Read against Polestar 0.4.3.1. Tested with a fake Polestar in
   `tools/test_polestar.lua` (the same file in all five).
+
+## Fast item asks (2026-12-06)
+
+A player on 2.10.0 saw "Still asking the server about 2740 items." take ten
+minutes to reach 1860. Two causes in `Logic/Finder.lua`: each batch of 40
+waited ANSWER_SETTLE (2 s of quiet) before the next, and an item the server
+answered with success false (it does not have it) was asked again on each
+full scan, three scans in all, and counted as waiting meanwhile.
+
+Now: once every item of a batch has answered, `AskNextSoon` asks the next
+on the next frame (not for the first burst after a real change, which still
+settles and rescans). An answer with success false gives the item up at once
+and keeps it in `itemFacts.missing` (inside the existing save key, per build,
+7 days), so later sessions skip it; `GaveUp` reads it. A nil success is an
+answer, never a "lacks". Test `tools/test_askfast.lua`: 2,740 items with a
+0.3 s server went from 159 s to 23 s, each asked once.
