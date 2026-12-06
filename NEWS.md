@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.10.0
+
+- A right-click on a spell in the Training tab skips every rank of it, now and later.
+- Equipment can hand its arrow to Polestar. To turn it on: 1. Open Equipment. 2. Click Settings. 3. Open All Addons, then Every Arrow. 4. Pick Polestar in Arrow:. The row shows only when Polestar is installed.
+- The quest arrow shows "You're there" for about 3 seconds after you arrive, then moves on to the next step or puts itself away.
+
 ## 2.9.2
 
 - Dungeon quests match the latest game build.

@@ -35,6 +35,7 @@ ns.ForeverVendors = {
     [8358] = { name = "Hewa", zone = "Thunder Bluff", x = 45.4, y = 56, side = "H", items = { [3428] = { 400, 0, 20, false }, [16059] = { 400, 0, 20, false }, [16060] = { 400, 0, 20, false } } },
     [8362] = { name = "Kuruk", zone = "Thunder Bluff", x = 38.6, y = 64.1, side = "H", items = { [2901] = { 9, 1, 4, false }, [7005] = { 9, 1, 4, false } } },
     [12962] = { name = "Wik'Tar", zone = "Ashenvale", x = 11.8, y = 34, side = "H", items = { [6365] = { 901, 5, 10, true } } },
+    [14740] = { name = "Katoom the Angler", zone = "The Hinterlands", x = 80.4, y = 81.4, side = "H", items = { [6365] = { 811, 5, 10, true } } },
     [28989] = { name = "Aemara", zone = "Alterac Mountains", x = 17.1, y = 71.4, side = "A", items = { [2504] = { 29, 1, 2, false }, [2505] = { 60, 1, 4, false }, [2506] = { 285, 3, 8, false }, [2507] = { 1751, 11, 16, false }, [3026] = { 3812, 16, 21, false }, [3027] = { 6349, 20, 25, false } } },
     [242498] = { name = "Reagent Bot", zone = "Wetlands", x = 48.2, y = 56.4, side = "AH", items = { [2901] = { 10, 1, 4, false }, [5956] = { 18, 1, 1, false }, [6256] = { 23, 0, 1, false }, [7005] = { 10, 1, 4, false } } },
     [247227] = { name = "Riley Peltskinner", zone = "Elwynn Forest", x = 46.9, y = 39.9, side = "A", items = { [7005] = { 10, 1, 4, false } } },

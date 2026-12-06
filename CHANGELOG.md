@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.10.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Skip a spell.** A right-click on a spell in the Training tab skips every rank of it, now and later.
+- **Polestar.** Equipment can hand its arrow to Polestar. To turn it on: 1. Open Equipment. 2. Click Settings. 3. Open All Addons, then Every Arrow. 4. Pick Polestar in Arrow:. The row shows only when Polestar is installed.
+- **Arrow.** The quest arrow shows "You're there" for about 3 seconds after you arrive, then moves on to the next step or puts itself away with its map marker.
+
 ## 2.9.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
