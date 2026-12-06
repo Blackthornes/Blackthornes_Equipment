@@ -170,6 +170,19 @@ check("a pick not offered is ignored", ns.db.arrowBy == "ours")
 TomTom:SetOn(true)
 check("the TomTom slash command moves the pick too", ns.db.arrowBy == "tomtom")
 
+-- Polestar picked, then turned off: the old rule again, and TomTom's link
+-- agrees with what Settings shows (found 2026-12-06: Settings said TomTom
+-- while nothing went to TomTom and our pill showed).
+_G.TomTom = { AddWaypoint = function() return {} end, RemoveWaypoint = function() end }
+_G.Polestar = Polestar
+Link:SetBy("polestar")
+ns.db.useTomTom = true
+check("Polestar picked and there: not TomTom", Link.ArrowBy() == "polestar" and not TomTom.IsOn())
+_G.Polestar = nil
+check("Polestar picked but gone: TomTom, and its link is on", Link.ArrowBy() == "tomtom" and TomTom.IsOn())
+ns.db.useTomTom = false
+check("Polestar gone, Use TomTom unticked: ours", Link.ArrowBy() == "ours" and not TomTom.IsOn())
+
 _G.TomTom, _G.Polestar, _G.BlackthornesPolestar = nil, nil, nil
 
 if failures > 0 then error(string.format("%d Polestar check(s) failed", failures)) end

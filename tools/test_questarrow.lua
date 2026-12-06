@@ -222,6 +222,25 @@ do
     ArrowUI:Draw(true)
     suite.check("and does not come back by itself", not Arrow.IsOn() and not ArrowUI.frame:IsShown())
 
+    -- Another arrow shows the way (TomTom, or the tab in Polestar): the
+    -- pill is hidden and only the driver draws, once a second and a hair
+    -- over. The moment there still counts up (found 2026-12-06: each draw
+    -- started it again, so the arrow never put itself away).
+    do
+        Arrow:SetOn(true)
+        local realTake = ns.Polestar.Take
+        ns.Polestar.Take = function() return true end
+        ArrowUI:Draw(true)
+        suite.check("with another arrow showing the way the pill hides",
+            Arrow.IsOn() and not ArrowUI.frame:IsShown())
+        for _ = 1, ArrowUI.ARRIVED_HOLD + 2 do
+            clock = clock + 1.016
+            if Arrow.IsOn() and not ArrowUI.frame:IsShown() then ArrowUI:Refresh() end
+        end
+        suite.check("and it still puts itself away a moment after you arrive", not Arrow.IsOn())
+        ns.Polestar.Take = realTake
+    end
+
     ns.db.questArrow = true
     local keepTargets, keepIndex = Arrow.targets, Arrow.index
     Arrow.targets = { { zone = "Westfall", name = "A", x = 1, y = 1 }, { zone = "Westfall", name = "B", x = 2, y = 2 } }

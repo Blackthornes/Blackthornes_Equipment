@@ -235,3 +235,11 @@ Check: The window belongs to the copy of OneSettings.lua that draws it
 Why: A page that grew while it showed did not grow the scroll when Butler
   drew the window, so its last rows could not be reached (Discord,
   2026-12-05). Tests had only one copy loaded.
+
+## A count that runs across draws of the arrow
+Lines: arrivedSeen|ARRIVED_GAP|ARRIVED_HOLD
+Check: Test it with the pill hidden too (TomTom's arrow or the tab in
+  Polestar showing the way), where the driver draws once a second and a
+  hair over, not only with the pill up.
+Why: The moment at "You're there" started again on every draw, so the
+  arrow never put itself away behind TomTom or Polestar (2026-12-06).

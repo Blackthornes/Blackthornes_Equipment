@@ -4065,7 +4065,9 @@ Put away on arrival (the owner, 2026-12-05: "Arrows in our addon should
 stay for a moment and put themselves away once the location is reached by
 default"). `ArrowUI:PutAwayOnArrival` (UI/QuestArrow.lua) times how long
 the pill has said "You're there" at the same place (`ArrowUI.ARRIVED_HOLD`,
-3 seconds; a gap of over a second between draws starts the count again),
+3 seconds; a gap of over `ArrowUI.ARRIVED_GAP`, 2.5 seconds, between draws starts the
+count again: hidden behind TomTom or Polestar the pill is drawn once a
+second and a hair over, and a 1 second gap never let it count, 2026-12-06),
 then calls `QuestArrow:Arrived(state)`. The places are a walk: with one
 after this, the arrow moves on to it (`NextPlace`). At the last it puts
 itself away with `SetOn(false)`, as the close gem does, map marker too.
