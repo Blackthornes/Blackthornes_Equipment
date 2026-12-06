@@ -253,6 +253,8 @@ end
 --- How long the pill shows "You're there" before it moves on or puts
 --- itself away, seconds (the owner, 2026-12-05: stay a moment, then go).
 ArrowUI.ARRIVED_HOLD = 3
+--- Draws farther apart than this, seconds, start the moment again.
+ArrowUI.ARRIVED_GAP = 2.5
 
 --- True when the arrow, there for ARRIVED_HOLD at the same place, put
 --- itself away (QuestArrow:Arrived). With a place after it, it moves on.
@@ -260,12 +262,14 @@ function ArrowUI:PutAwayOnArrival(state)
     if state.mode ~= "arrived" then return false end
     local key = type(state.target) == "table" and ns.QuestArrow.Key(state.target) or "?"
     local now = Clock()
-    -- A new place, or not drawn for a while (the dial rests to every half
-    -- second at most): the moment starts now.
+    -- A new place, or not drawn for a while: the moment starts now. The
+    -- dial rests to every half second at most, and hidden behind TomTom's
+    -- arrow or Polestar's it is drawn by the driver, once a second and a
+    -- hair over: a gap of 1 second started the count again on every draw.
     local seen = self.arrivedSeen
     self.arrivedSeen = now
     if self.arrivedKey ~= key or not self.arrivedAt or now < self.arrivedAt
-        or not seen or now - seen > 1 then
+        or not seen or now - seen > ArrowUI.ARRIVED_GAP then
         self.arrivedAt, self.arrivedKey = now, key
         return false
     end
