@@ -699,13 +699,13 @@ end
 -- Clicks
 --------------------------------------------------------------------------------
 
---- Skip a spell (a right-click on it), or bring a skipped one back. It
---- leaves the lists and costs here and in Butler; nothing is bought or
---- forgotten. Only for the character playing.
+--- Skip a spell, every rank now and later (a right-click on it), or bring
+--- a skipped one back. It leaves the lists and costs here and in Butler;
+--- nothing is bought or forgotten. Only for the character playing.
 function Train:Skip(line)
     local training = Training()
     if self:Other() or not (training and line.spell and line.spell.id) then return end
-    training:SetSkipped(line.spell.id, not line.skipped)
+    training:SetLineSkipped(line.spell.id, not line.skipped)
     GameTooltip:Hide()
     self:Refresh()
 end
