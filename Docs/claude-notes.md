@@ -1402,6 +1402,21 @@ Equipment's and Butler's saves (`CT.SISTERS`). A skipped spell leaves the
 plan, Train all and the gold goal. Tested in
 `tools/test_classtraining.lua`.
 
+Skips by spell line (a player asked, the owner said yes from a mockup,
+2026-12-06): a skip now covers every rank, now and later. Kept as
+`classTrainingData.skippedLines[guid][first rank's ID] = time` (never
+rename), the first rank found by walking the rank before back and by name
+past a gap in the data (`CT.LinesOf`, `CT:LineOf`). Each addon tells the
+other through `KeepLineSkip` and reads it through `OwnLineSkips`, inside a
+pcall (change both repos together). Old one-rank records in `skipped`
+still count; `SetLineSkipped(id, false)` clears them for that line.
+`CT:ByLine(spells)` and `CT:SkippedLines()` give one entry a spell, by its
+name. Butler: a right-click on the Train row or the "At level N" row opens
+"Skip a Spell" (`UI:ShowSpellMenu`, its own frame), with "Skipped:" and
+Bring Back; the Gold page has "Skipped Spells:" rows under Training in
+Jobs, hidden when none. Equipment: the Training tab's right-click skips the
+whole spell (`SetLineSkipped`).
+
 ## What Farmer calls here
 
 Farmer's XP bar (2026-10-13) reads class training for its level-up cheer,

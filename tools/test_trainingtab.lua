@@ -157,6 +157,15 @@ suite.check("a left click skips nothing", (function()
     return not CT:IsSkipped(3)
 end)())
 Click(Tab.skippedButton)
+-- A right-click skips the whole spell, every rank now and later
+-- (2026-12-06), kept under its first rank, as Butler's Skip a Spell does.
+Click(SpellRow("Serpent Sting (Rank 2)"), "RightButton")
+local lineSkips = select(2, next(CT:Data().skippedLines)) or {}
+suite.check("a right-click skips every rank of the spell", CT:IsSkipped(2) and (lineSkips[1] or 0) > 0
+    and SpellRow("Serpent Sting (Rank 2)") == nil, Lines())
+CT:SetLineSkipped(2, false)
+Tab:Refresh()
+suite.check("and it comes back whole", not CT:IsSkipped(2) and SpellRow("Serpent Sting (Rank 2)") ~= nil)
 
 --------------------------------------------------------------------------------
 -- 4. Another character
