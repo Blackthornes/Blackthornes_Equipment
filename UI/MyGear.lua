@@ -464,7 +464,7 @@ function MyGear:PaintCards(state)
         local words = training.count == 1 and L["1 spell to train."]
             or L.Format("%d spells to train.", training.count)
         SetCard(cards.trainer, L["AT THE TRAINER"], words .. "  " .. training.cost,
-            L["Show the Way"], function()
+            L["Take Me There"], function()
                 if ns.ClassTraining then ns.ClassTraining:ShowTheWay() end
             end)
         shown[#shown + 1] = cards.trainer
@@ -1597,7 +1597,7 @@ function MyGear:FillRow(row, line, width)
             row.button:Show()
             buttonShown = true
         elseif (state == "learn" or state == "skill") and Enchants:CanShowTheWay(pick.recipeID) then
-            row.button:SetText(L["Show the Way"])
+            row.button:SetText(L["Take Me There"])
             row.run = function()
                 if not Enchants:ShowTheWay(pick.recipeID) then
                     ns.Print(L["Couldn't find where to learn it."])
