@@ -57,6 +57,16 @@ def classic(lua):
     return quests, items
 
 
+def opens_at(rec):
+    """Keep the level a quest opens at at or below its own level. A save
+    keeps the level of the character who first saw the quest, so a level 20
+    quest first seen at 49 said 49 and stayed hidden until then (deep audit,
+    2026-12-07)."""
+    if rec.get("min") and rec.get("level") and rec["min"] > rec["level"]:
+        rec["min"] = rec["level"]
+    return rec
+
+
 def clean(raw):
     """One quest record, checked field by field; None when it is unusable."""
     try:
@@ -66,6 +76,7 @@ def clean(raw):
         for key in ("level", "min"):
             if raw[key] is not None:
                 rec[key] = int(raw[key])
+        opens_at(rec)
         if raw["giver"] is not None:
             rec["giver"] = str(raw["giver"])
         if raw["zone"] is not None:
@@ -228,6 +239,10 @@ def dungeon_sides():
             continue
         if isinstance(rec, dict) and rec.get("side") in ("A", "H"):
             found[quest_id] = rec["side"]
+        elif isinstance(rec, dict) and not rec.get("side"):
+            # Checked by hand with no side: both sides take it, whatever
+            # side the save saw take it (deep audit, 2026-12-07).
+            found[quest_id] = "AH"
     return found
 
 
@@ -334,9 +349,9 @@ def main(argv):
     for quest_id, rec in facts().items():
         records[quest_id] = fill(records[quest_id], rec) if quest_id in records else rec
     for quest_id, side in dungeon_sides().items():
-        if quest_id in records and "side" not in records[quest_id]:
+        if quest_id in records and ("side" not in records[quest_id] or side == "AH"):
             records[quest_id]["side"] = side
-    kept = {q: r for q, r in records.items() if new_to_classic(q, r, quests, items)}
+    kept = {q: opens_at(r) for q, r in records.items() if new_to_classic(q, r, quests, items)}
     text = render(kept)
     if to_stdout:
         sys.stdout.write(text)

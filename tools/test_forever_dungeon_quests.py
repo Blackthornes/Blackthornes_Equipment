@@ -143,6 +143,38 @@ expect("a quest with no level takes its lowest", checked[95033]["level"] == 16)
 later = merge(checked[95030], {"dungeon": "3065", "title": "Checked Ahead", "level": 16, "min": 11})
 expect("the game's own reading wins over a fact", later["level"] == 16 and later["giver"] == "Someone")
 
+# A taker's side is only the side of the character who took the quest. A
+# quest checked by hand with no side, or seen offered to both sides, is open
+# to both (deep audit, 2026-12-07: Willix the Importer and Extinguishing the
+# Idol were hidden from the Alliance).
+both_fact = checked[95033]
+expect("a fact with no side is open to both sides", both_fact.get("both") is True and "side" not in both_fact)
+expect("a fact with a side keeps it", checked[95030]["side"] == "A" and not checked[95030].get("both"))
+taken_side = merge(both_fact, {"dungeon": "2999", "title": "Class Only", "side": "H"}, taken=True)
+expect("a taker's side never sticks to a quest open to both", "side" not in taken_side)
+healed = merge({"dungeon": "2999", "title": "Class Only", "side": "H", "min": 16, "level": 16}, both_fact)
+expect("a side shipped before goes once the facts say both", "side" not in healed)
+expect("and the rest of the row stays", healed["min"] == 16 and healed["dungeon"] == "2999")
+expect("a taker's side still fills a quest nothing else knows",
+       merge({"dungeon": "2999", "title": "New"}, {"dungeon": "2999", "title": "New", "side": "H"}, taken=True)["side"] == "H")
+with tempfile.TemporaryDirectory() as tmp:
+    both_save = os.path.join(tmp, "both.lua")
+    with open(both_save, "w", encoding="utf-8") as f:
+        f.write('BlackthornesEquipmentDB = { learnedDungeonQuests = { [95040] = { dungeon = "2999", '
+                'title = "Seen By Both", level = 20, min = 20, side = "H" } }, '
+                'learnedQuests = { [95040] = { title = "Seen By Both", side = "AH", rewards = {} } } }')
+    seen_both = from_save(lua51.LuaRuntime(unpack_returned_tuples=True, register_eval=False), both_save, keys)
+expect("a quest the save saw offered to both sides has no side", seen_both[95040].get("both") is True
+       and "side" not in seen_both[95040])
+shipped_rows = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Data",
+                                 "ForeverDungeonQuests.lua"), encoding="utf-8").read()
+one_sided = []
+for qid in ("1144", "3525", "2904", "2278", "2418", "709"):
+    row = [line for line in shipped_rows.splitlines() if line.strip().startswith("[%s] = {" % qid)]
+    if row and (', "A", ' in row[0] or ', "H", ' in row[0]):
+        one_sided.append(qid)
+expect("shipped quests the facts say both sides take have no side (%s)" % ", ".join(one_sided), not one_sided)
+
 lua = lua51.LuaRuntime(unpack_returned_tuples=True, register_eval=False)
 lua.execute("ns = {}")
 lua.execute(text.replace("local _, ns = ...", ""))
