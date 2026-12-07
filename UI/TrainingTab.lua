@@ -274,7 +274,7 @@ function Train:BuildBar(page)
     who:SetPoint("LEFT", label, "RIGHT", 8, 0)
     self.whoChoice = who
 
-    local way = Button(page, L["Show the Way"], function()
+    local way = Button(page, L["Take Me There"], function()
         local training = Training()
         if training then training:ShowTheWay() end
     end)
@@ -282,7 +282,7 @@ function Train:BuildBar(page)
     self.wayButton = way
     way:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine(L["Show the Way"], Theme.Unpack("accent"))
+        GameTooltip:AddLine(L["Take Me There"], Theme.Unpack("accent"))
         GameTooltip:AddLine(rawget(Train, "trainerLine") or "", 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -409,7 +409,7 @@ function Train:BuildRight(body, left)
     list:SetPoint("BOTTOMRIGHT", -1, 1)
     self.skillList = list
     self.skillRows = {}
-    local wayWidth = math.max(80, Theme.TextWidth("small", L["Show the Way"]) + 24)
+    local wayWidth = math.max(80, Theme.TextWidth("small", L["Take Me There"]) + 24)
     self.wayWidth = wayWidth
     for index = 1, MOST_SKILLS do
         local row = Glass(list, index)
@@ -441,7 +441,7 @@ function Train:BuildRight(body, left)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        row.way = Button(row, L["Show the Way"], function()
+        row.way = Button(row, L["Take Me There"], function()
             local line = rawget(row, "line")
             if line and ns.WeaponSkills then ns.WeaponSkills:ShowMasterOf(line.subclassID) end
         end, 20)

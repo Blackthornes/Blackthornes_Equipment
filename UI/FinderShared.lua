@@ -386,7 +386,7 @@ function FinderUI.EnchantMenu(line)
     end
     local state = line.source and line.source.state
     if (state == "learn" or state == "skill") and Enchants:CanShowTheWay(line.pick.recipeID) then
-        lines[#lines + 1] = { text = L["Show the Way"], run = function()
+        lines[#lines + 1] = { text = L["Take Me There"], run = function()
             if not Enchants:ShowTheWay(line.pick.recipeID) then
                 ns.Print(L["Couldn't find where to learn it."])
             end

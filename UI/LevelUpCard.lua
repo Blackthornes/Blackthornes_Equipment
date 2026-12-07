@@ -353,7 +353,7 @@ function Card:Fill(read)
         local count = read.training.count
         local words = count == 1 and L["1 spell to train."] or L.Format("%d spells to train.", count)
         lines[#lines + 1] = {
-            words .. "  " .. (read.training.cost or ""), nil, L["Show the Way"],
+            words .. "  " .. (read.training.cost or ""), nil, L["Take Me There"],
             function() if ns.ClassTraining then ns.ClassTraining:ShowTheWay() end end,
         }
     end

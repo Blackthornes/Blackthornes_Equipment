@@ -546,7 +546,7 @@ function Tab:BuildQuestView(body)
     ignore:SetPoint("TOPRIGHT", -12, -16)
     Tip(ignore, L["Ignore this upgrade"], L["Skips it on this character and picks the next best one. Bring it back with Ignored in Settings."])
     self.ignoreButton = ignore
-    local arrow = Button(detail, L["Arrow"], function()
+    local arrow = Button(detail, L["Take Me There"], function()
         if ns.QuestArrow then ns.HandleSlash(ns.QuestArrow.IsOn() and "arrow off" or "arrow on") end
     end)
     arrow:SetPoint("RIGHT", ignore, "LEFT", -6, 0)

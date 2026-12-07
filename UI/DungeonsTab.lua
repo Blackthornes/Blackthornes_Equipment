@@ -746,18 +746,18 @@ function Dungeons:BuildRight(body, left)
     top:SetPoint("TOPRIGHT", -1, -1)
     top:SetHeight(44)
     Theme.Fill(top, "panel")
-    local way = Widgets.CreateButton(top, L["Show the Way"], function()
+    local way = Widgets.CreateButton(top, L["Take Me There"], function()
         local dungeon = Dungeons:Picked()
         if not dungeon then return end
         ns.DungeonLoot:ShowTheWay(dungeon)
         ns.DungeonLoot:Follow(dungeon)
-    end, { width = math.max(80, Theme.TextWidth("small", L["Show the Way"]) + 24), height = 22 })
+    end, { width = math.max(80, Theme.TextWidth("small", L["Take Me There"]) + 24), height = 22 })
     way:SetPoint("RIGHT", -10, 0)
     way:HookScript("OnEnter", function(self)
         local dungeon = Dungeons:Picked()
         local zone = dungeon and dungeon.door and ns.Finder.ShownZone(dungeon.door)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(L["Show the Way"], Theme.Unpack("accent"))
+        GameTooltip:AddLine(L["Take Me There"], Theme.Unpack("accent"))
         GameTooltip:AddLine(zone and zone ~= "" and L.Format("Points the arrow at the door in %s.", zone)
             or L["Points the arrow at the dungeon's door and marks it on your map."], 1, 1, 1, true)
         GameTooltip:Show()
@@ -791,7 +791,7 @@ function Dungeons:BuildRight(body, left)
     self.list = list
     self.rows = {}
     local columns = self.rightColumns
-    local wayWidth = math.max(80, Theme.TextWidth("small", L["Show the Way"]) + 24)
+    local wayWidth = math.max(80, Theme.TextWidth("small", L["Take Me There"]) + 24)
     self.wayWidth = wayWidth
     for index = 1, MOST_LINES do
         local row = Glass(list, index)
@@ -822,7 +822,7 @@ function Dungeons:BuildRight(body, left)
         row.gain:SetPoint("TOPRIGHT", -columns.gain, -6)
         row.gain:SetWidth(GAIN_WIDTH)
         row.gain:SetWordWrap(true)
-        row.way = Widgets.CreateButton(row, L["Show the Way"], function()
+        row.way = Widgets.CreateButton(row, L["Take Me There"], function()
             local line = rawget(row, "line")
             local quest = line and line.quest
             if not quest then return end
