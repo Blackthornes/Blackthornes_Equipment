@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.10.2
+
+Fixes and changes:
+- Buttons that start an arrow say Take Me There.
+- With My Level Only on, dungeon quests show from the level they open at.
+
 ## 2.10.1
 
 Fixes and changes:

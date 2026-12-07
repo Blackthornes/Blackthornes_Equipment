@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.10.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Take Me There.** The Upgrade Quest tab's Arrow button, the upgrade quest tracker's Arrow menu item and every Show the Way button (Dungeons, Training, My Gear, the enchant menu and the Level Up card) now say Take Me There.
+- **Fix.** With My Level Only on, dungeon quests show from the level they open at. Nine quests that never showed are back.
+
 ## 2.10.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
