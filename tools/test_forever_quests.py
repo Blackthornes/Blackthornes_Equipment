@@ -172,5 +172,14 @@ shipped_text = open(os.path.join(ROOT, "Data", "ForeverQuests.lua"), encoding="u
 over = [m for m in re.finditer(r"level = (\d+), min = (\d+)", shipped_text) if int(m.group(2)) > int(m.group(1))]
 expect("no shipped quest opens above its own level", not over)
 
+# A dungeon quest checked by hand with no side is open to both sides, whatever
+# side the save saw take it (deep audit, 2026-12-07).
+from forever_quests import dungeon_sides  # noqa: E402
+sides = dungeon_sides()
+expect("Extinguishing the Idol, checked with no side, is both sides", sides.get(3525) == "AH")
+expect("a dungeon quest checked for one side keeps it", sides.get(1013) == "H")
+idol = re.search(r"\[3525\] = \{[^\n]*", shipped_text)
+expect("and the shipped quest says both", idol and 'side = "AH"' in idol.group(0))
+
 print(f"{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)

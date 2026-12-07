@@ -161,6 +161,10 @@ def from_facts(facts, keys, known):
               if isinstance(q, dict)}
     found = rows_from(quests, keys)
     for qid, row in found.items():
+        # Checked by hand and given no side: open to both sides, so a side
+        # from whoever took it never sticks (see merge).
+        if "side" not in row:
+            row["both"] = True
         classes = (facts["quests"].get(str(qid)) or {}).get("classes")
         if isinstance(classes, int) and classes > 0:
             row["classes"] = classes
@@ -177,10 +181,33 @@ def read_save(lua, path):
     return db
 
 
+# The six capitals and six starting zones (Logic/QuestLearn.lua HOME_SIDES):
+# a quest given there is that side's.
+HOME_ZONES = {
+    "Stormwind City", "Ironforge", "Darnassus", "Elwynn Forest", "Dun Morogh", "Teldrassil",
+    "Orgrimmar", "Undercity", "Thunder Bluff", "Durotar", "Mulgore", "Tirisfal Glades",
+}
+
+
 def from_save(lua, path, keys):
     """learnedDungeonQuests in one account save, checked field by field."""
     db = read_save(lua, path)
-    return rows_from(db and db.learnedDungeonQuests, keys)
+    rows = rows_from(db and db.learnedDungeonQuests, keys)
+    # A quest the account saw offered to both sides (Logic/QuestLearn.lua
+    # keeps "AH") is open to both, whatever side took it first.
+    # Not for a quest given in a capital or a starting zone: one side lives
+    # there, as Logic/QuestLearn.lua's HOME_SIDES says.
+    learned = db and db.learnedQuests
+    for qid, row in rows.items():
+        if row.get("zone") in HOME_ZONES:
+            continue
+        try:
+            if learned and learned[qid] and learned[qid]["side"] == "AH":
+                row.pop("side", None)
+                row["both"] = True
+        except (TypeError, KeyError):
+            pass
+    return rows
 
 
 def shared_from_save(lua, path, keys):
@@ -251,10 +278,19 @@ def merge(old, new, taken=False):
     Written over the client's own, it hid quests under My Level Only.
     """
     row = dict(old)
+    # Open to both sides (checked by hand, or seen offered to both): a side
+    # read before goes, and none is added. A taker's side is only the side
+    # of the character who took it (deep audit, 2026-12-07: Willix the
+    # Importer and Extinguishing the Idol were hidden from the Alliance).
+    if new.get("both") or old.get("both"):
+        row.pop("side", None)
+        row["both"] = True
     for key, value in new.items():
         if value in (None, "", 0):
             continue
         if key == "min" and taken:
+            continue
+        if key == "side" and row.get("both"):
             continue
         if key not in row or key in ("level", "min", "title"):
             row[key] = value
