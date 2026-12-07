@@ -57,6 +57,16 @@ def classic(lua):
     return quests, items
 
 
+def opens_at(rec):
+    """Keep the level a quest opens at at or below its own level. A save
+    keeps the level of the character who first saw the quest, so a level 20
+    quest first seen at 49 said 49 and stayed hidden until then (deep audit,
+    2026-12-07)."""
+    if rec.get("min") and rec.get("level") and rec["min"] > rec["level"]:
+        rec["min"] = rec["level"]
+    return rec
+
+
 def clean(raw):
     """One quest record, checked field by field; None when it is unusable."""
     try:
@@ -66,6 +76,7 @@ def clean(raw):
         for key in ("level", "min"):
             if raw[key] is not None:
                 rec[key] = int(raw[key])
+        opens_at(rec)
         if raw["giver"] is not None:
             rec["giver"] = str(raw["giver"])
         if raw["zone"] is not None:
@@ -336,7 +347,7 @@ def main(argv):
     for quest_id, side in dungeon_sides().items():
         if quest_id in records and "side" not in records[quest_id]:
             records[quest_id]["side"] = side
-    kept = {q: r for q, r in records.items() if new_to_classic(q, r, quests, items)}
+    kept = {q: opens_at(r) for q, r in records.items() if new_to_classic(q, r, quests, items)}
     text = render(kept)
     if to_stdout:
         sys.stdout.write(text)

@@ -1,10 +1,12 @@
 """Tests for tools/forever_quests.py. Run: python tools/test_forever_quests.py"""
 
 import os
+import re
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 from lupa import lua51  # noqa: E402
 from forever_quests import from_save, shared_from_save, merge, new_to_classic, render, fill  # noqa: E402
 
@@ -154,6 +156,21 @@ expect("the file leaves the title out and writes the bits",
 lua.execute(text.replace("local _, ns = ...", ""))
 expect("and it loads", lua.eval("ns.ForeverQuests[90070].title") is None
        and lua.eval("ns.ForeverQuests[90080].classes") == 2)
+
+# A save keeps the level of the character who first saw a quest as the level
+# it opens at; a quest never opens above its own level (deep audit,
+# 2026-12-07: a level 20 quest first seen at 49 stayed hidden until 49).
+late = clean({"title": "Seen Late", "level": 20, "min": 49, "giver": None, "zone": None, "x": None,
+              "y": None, "side": "H", "prev": None, "classes": None, "races": None, "money": None,
+              "xp": None, "items": None, "rewards": {1: {1: 2070, 2: 0, 3: 0, 4: False}}})
+expect("a quest seen above its level opens at its own level", late["min"] == 20)
+early = clean({"title": "Seen Early", "level": 20, "min": 15, "giver": None, "zone": None, "x": None,
+               "y": None, "side": "H", "prev": None, "classes": None, "races": None, "money": None,
+               "xp": None, "items": None, "rewards": {1: {1: 2070, 2: 0, 3: 0, 4: False}}})
+expect("one seen below its level keeps that level", early["min"] == 15)
+shipped_text = open(os.path.join(ROOT, "Data", "ForeverQuests.lua"), encoding="utf-8").read()
+over = [m for m in re.finditer(r"level = (\d+), min = (\d+)", shipped_text) if int(m.group(2)) > int(m.group(1))]
+expect("no shipped quest opens above its own level", not over)
 
 print(f"{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)
