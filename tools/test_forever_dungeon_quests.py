@@ -67,7 +67,7 @@ expect("Forever's dungeons are known", "2999" in keys and "3065" in keys and "36
 
 save = """BlackthornesEquipmentDB = {
     learnedDungeonQuests = {
-        [95002] = { dungeon = "2999", title = "Deeper Still", level = 26, side = "H",
+        [95002] = { dungeon = "2999", title = "Deeper Still", level = 26, min = 37, side = "H",
             giver = "Someone", zone = "Tirisfal Glades", x = 61.5, y = 50.2, at = 1 },
         [95009] = { dungeon = "nowhere", title = "Lost" },
         [95010] = { dungeon = "2999", title = 7 },
@@ -84,7 +84,16 @@ finally:
 expect("a learned quest is read", 95002 in learned and learned[95002]["giver"] == "Someone")
 expect("an unknown dungeon is left out", 95009 not in learned)
 
-row = merge(found[95002], learned[95002])
+# The save's lowest level is only the level of the character who took the
+# quest (37 here). It wrote itself over the client's own (21), and the quest
+# went missing under My Level Only until 37 (2026-12-07).
+expect("the save's reading has the taker's level", learned[95002]["min"] == 37)
+row = merge(found[95002], learned[95002], taken=True)
+expect("the taker's level never raises the client's lowest level", row["min"] == 21)
+lower = merge(dict(row, min=30), dict(learned[95002], min=24), taken=True)
+expect("a lower taker's level brings it down", lower["min"] == 24)
+alone = merge({"dungeon": "2999", "title": "Met Only", "level": 30}, {"min": 37, "level": 30}, taken=True)
+expect("with nothing else known it opens by the quest's own level", alone["min"] == 30)
 expect("the save fills in the giver and side", row["giver"] == "Someone" and row["side"] == "H")
 expect("the cache's quest before is kept", row["prev"] == 95001)
 
@@ -97,7 +106,7 @@ shared_save = """BlackthornesEquipmentDB = {
     learnedDungeonQuests = {},
     sharedData = {
         ["a1b2c3d4e5f6"] = { at = 5, quests = {}, vendors = {},
-            dungeons = { [95020] = { dungeon = "2999", title = "Sent Down", level = 24, side = "A" },
+            dungeons = { [95020] = { dungeon = "2999", title = "Sent Down", level = 24, min = 31, side = "A" },
                          [95021] = { dungeon = "nowhere", title = "Lost" } } },
         ["olderolder12"] = { at = 4, quests = {}, vendors = {} },
         ["badbadbadbad"] = "junk",
@@ -114,6 +123,9 @@ finally:
 expect("a sender's dungeon quests are read", any(95020 in sh and sh[95020]["side"] == "A" for sh in shares))
 expect("an unknown dungeon in a share is left out", not any(95021 in sh for sh in shares))
 expect("an older sender with no dungeon quests is fine", len(shares) == 2)
+sent = [sh for sh in shares if 95020 in sh][0][95020]
+expect("a sender's level never raises the client's lowest level",
+       merge({"dungeon": "2999", "title": "Sent Down", "level": 24, "min": 18}, sent, taken=True)["min"] == 18)
 
 facts = {"quests": {
     "95030": {"dungeon": "3065", "title": "Checked Ahead", "min": 10, "level": 15, "side": "A",

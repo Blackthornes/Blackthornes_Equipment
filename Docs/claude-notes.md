@@ -1180,6 +1180,15 @@ unless ticked), `dungeonQuestsMyLevel` (false when unticked),
 has a "dungeon quests" line. Tested in `tools/test_dungeonquests.lua` and
 `tools/test_make_dungeon_quests.py`.
 
+A save's or a sender's lowest level is the level of the character who took
+the quest (`rec.min` in Logic/QuestLearn.lua), so `merge(old, new,
+taken=True)` lets it bring a row's lowest level down, never up, and never
+past the quest's own level. The 2026-12-06 refresh wrote those levels over
+the client's on 56 rows; nine then never showed with My Level Only. They
+were put back from the commit before it (2026-12-07), and
+`tools/test_dungeonquests.lua` checks every shipped quest shows at some
+level.
+
 Names and doors from the game (the owner picked them, 2026-10-22): a
 quest's row and the arrow show the game's own title
 (`DQ:TitleOf`: `C_QuestLog.GetTitleForQuestID`, kept for the session,

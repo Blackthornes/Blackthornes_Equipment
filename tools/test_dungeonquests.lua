@@ -26,6 +26,23 @@ for _, q in pairs(ns.FOREVER_DUNGEON_QUESTS) do
 end
 suite.check("so does every Forever quest", unknown == 0, unknown)
 
+-- A lowest level far above the quest's own level left a quest out of My
+-- Level Only at every level: a data refresh wrote the level of whoever took
+-- the quest over the client's own lowest level (2026-12-07).
+local hidden = {}
+for _, list in ipairs({ ns.DUNGEON_QUESTS, ns.FOREVER_DUNGEON_QUESTS }) do
+    for id, q in pairs(list) do
+        local quest, shows = { min = q[3], level = q[4] }, false
+        for level = 1, 60 do
+            if DQ.AtLevel(quest, level) then shows = true break end
+        end
+        if not shows then hidden[#hidden + 1] = id end
+    end
+end
+table.sort(hidden)
+suite.check("every shipped quest shows at some level with My Level Only", #hidden == 0,
+    table.concat(hidden, " "))
+
 -- A pretend data set and character, so the counts can be checked.
 local realData, realForever = ns.DUNGEON_QUESTS, ns.FOREVER_DUNGEON_QUESTS
 ns.FOREVER_DUNGEON_QUESTS = {}

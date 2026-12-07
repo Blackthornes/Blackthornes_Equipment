@@ -243,3 +243,12 @@ Check: Test it with the pill hidden too (TomTom's arrow or the tab in
   hair over, not only with the pill up.
 Why: The moment at "You're there" started again on every draw, so the
   arrow never put itself away behind TomTom or Polestar (2026-12-06).
+
+## A value learned in play folded into shipped data
+Lines: learnedDungeonQuests|learnedQuests|sharedData|def merge|rec\.min
+Check: Ask what the learned value means before it replaces one read from
+  the client. A learned lowest level is the level of whoever took the
+  quest, so it can lower a shipped one and never raise it. After a refresh,
+  read the diff of the levels, not only the new rows.
+Why: A refresh wrote takers' levels over the client's lowest levels on 56
+  dungeon quests, and nine never showed with My Level Only (2026-12-07).
