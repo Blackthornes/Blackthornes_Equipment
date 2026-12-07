@@ -1470,7 +1470,7 @@ function Panel:MenuLines()
             end }
         end
         local on = ns.QuestArrow and ns.QuestArrow.IsOn()
-        lines[#lines + 1] = { text = L["Arrow"], checked = on, run = function()
+        lines[#lines + 1] = { text = L["Take Me There"], checked = on, run = function()
             ns.HandleSlash(on and "arrow off" or "arrow on")
         end }
         lines[#lines + 1] = { text = L["Ignore"], run = function() ns.HandleSlash("quest ignore") end }

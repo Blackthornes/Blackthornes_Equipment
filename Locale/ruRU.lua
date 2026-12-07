@@ -232,6 +232,7 @@ L["Shift-click to bring back the upgrade quest"] = "Shift-щелчок: верн
 L["Upgrade quest"] = "Задание на улучшение"
 L["Switch"] = "Сменить"
 L["Arrow"] = "Стрелка"
+L["Take Me There"] = "Веди меня"
 L["Ignore"] = "Скрыть"
 L["Ignore this upgrade"] = "Скрыть это улучшение"
 L["Skips it on this character and picks the next best one. Bring it back with Ignored in Settings."] = "Пропускает его на этом персонаже и выбирает следующее лучшее. Верни его через «Скрытые» в настройках."

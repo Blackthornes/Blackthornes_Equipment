@@ -233,6 +233,7 @@ L["Shift-click to bring back the upgrade quest"] = "Maj-clic pour ramener la qu�
 L["Upgrade quest"] = "Quête d'amélioration"
 L["Switch"] = "Changer"
 L["Arrow"] = "Flèche"
+L["Take Me There"] = "Emmène-moi"
 L["Ignore"] = "Ignorer"
 L["Ignore this upgrade"] = "Ignorer cette amélioration"
 L["Skips it on this character and picks the next best one. Bring it back with Ignored in Settings."] = "La passe sur ce personnage et choisit la meilleure suivante. Ramène-la avec Ignorés dans les Réglages."

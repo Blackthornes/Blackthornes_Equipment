@@ -233,6 +233,7 @@ L["Shift-click to bring back the upgrade quest"] = "Umschalt-Klick holt die Verb
 L["Upgrade quest"] = "Verbesserungsquest"
 L["Switch"] = "Wechseln"
 L["Arrow"] = "Pfeil"
+L["Take Me There"] = "Bring mich hin"
 L["Ignore"] = "Ignorieren"
 L["Ignore this upgrade"] = "Diese Verbesserung ignorieren"
 L["Skips it on this character and picks the next best one. Bring it back with Ignored in Settings."] = "Überspringt sie auf diesem Charakter und wählt die nächstbeste. Hol sie mit Ignoriert in den Einstellungen zurück."

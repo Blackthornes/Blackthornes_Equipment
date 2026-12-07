@@ -233,6 +233,7 @@ L["Shift-click to bring back the upgrade quest"] = "按住 Shift 点击让升级
 L["Upgrade quest"] = "升级任务"
 L["Switch"] = "换"
 L["Arrow"] = "箭头"
+L["Take Me There"] = "带我去"
 L["Ignore"] = "忽略"
 L["Ignore this upgrade"] = "忽略这个升级"
 L["Skips it on this character and picks the next best one. Bring it back with Ignored in Settings."] = "在这个角色上跳过它，换成下一个最好的。在设置的“已忽略”里可以找回来。"

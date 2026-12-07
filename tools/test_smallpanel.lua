@@ -292,7 +292,7 @@ suite.check("changing tabs judges nothing", Worked() == 0, Worked())
 do
     local texts = {}
     for _, line in ipairs(Panel:MenuLines()) do texts[line.text] = line end
-    suite.check("the menu has Arrow and Ignore", texts["Arrow"] ~= nil and texts["Ignore"] ~= nil)
+    suite.check("the menu has Take Me There and Ignore", texts["Take Me There"] ~= nil and texts["Ignore"] ~= nil)
     suite.check("and the four options", texts["This Zone Only"] ~= nil and texts["Change on a New Zone"] ~= nil
         and texts["Solo Quests Only"] ~= nil and texts["Open Equipment"] ~= nil)
     for _, gone in ipairs({ "Current Zone Only", "Update on Zone Change", "Current Step Only", "Tracked Only",
