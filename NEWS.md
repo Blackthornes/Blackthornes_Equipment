@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.10.3
+
+Fixes and changes:
+- Quests no longer wait for a level above their own before they show.
+- Quests open to both sides show for both sides.
+- Random roll names like "of the Monkey" show only in English. Other languages show the stats and the Random Roll label.
+
 ## 2.10.2
 
 Fixes and changes:

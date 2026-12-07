@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.10.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Quests no longer wait for a level above their own before they show.
+- **Fix.** Quests open to both sides show for both sides.
+- **Fix.** Random roll names like "of the Monkey" show only in English. Other languages show the stats and the Random Roll label.
+
 ## 2.10.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
