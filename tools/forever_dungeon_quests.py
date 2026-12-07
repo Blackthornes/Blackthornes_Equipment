@@ -241,14 +241,27 @@ def lua_rows(lua, path, name):
     return out
 
 
-def merge(old, new):
-    """A newer reading fills in what the older one lacks; levels follow it."""
+def merge(old, new, taken=False):
+    """A newer reading fills in what the older one lacks; levels follow it.
+
+    With `taken` the reading comes from a save or from what players sent.
+    Its lowest level is only the level of the character who took the quest
+    (Logic/QuestLearn.lua), so the quest opens at or below it: it can bring
+    the lowest level down, never up, and never past the quest's own level.
+    Written over the client's own, it hid quests under My Level Only.
+    """
     row = dict(old)
     for key, value in new.items():
         if value in (None, "", 0):
             continue
+        if key == "min" and taken:
+            continue
         if key not in row or key in ("level", "min", "title"):
             row[key] = value
+    if taken:
+        tops = [v for v in (old.get("min"), new.get("min"), row.get("level")) if v]
+        if tops:
+            row["min"] = min(tops)
     return row
 
 
@@ -292,9 +305,9 @@ def main(argv):
     classic = set(lua_rows(lua, CLASSIC, "DUNGEON_QUESTS"))
     rows = lua_rows(lua, OUTPUT, "FOREVER_DUNGEON_QUESTS")
 
-    def add(found):
+    def add(found, taken=False):
         for qid, row in found.items():
-            rows[qid] = merge(rows[qid], row) if qid in rows else row
+            rows[qid] = merge(rows.get(qid, {}), row, taken) if qid in rows or taken else row
 
     add(from_facts(load_facts(), keys, table_quests(args.tables)))
     if args.cache:
@@ -308,9 +321,9 @@ def main(argv):
     if args.shared:
         for path in args.saves:
             for share in shared_from_save(lua, path, keys):
-                add(share)
+                add(share, taken=True)
     for path in args.saves:
-        add(from_save(lua, path, keys))
+        add(from_save(lua, path, keys), taken=True)
 
     kept = {q: r for q, r in rows.items() if q not in classic}
     text = render(kept)
