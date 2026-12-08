@@ -274,6 +274,19 @@ end
 
 local WEAPON_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true }
 
+--- The set's pieces in a list: the main hand and off hand, or the
+--- two-hander. A set has one kind or the other, and a list made of the
+--- three fields stopped at the missing main hand, so a two-hander was
+--- never kept from the sell coin or Butler.
+local function PiecesOf(set)
+    local list = {}
+    for _, field in ipairs({ "main", "off", "two" }) do
+        if type(set[field]) == "table" then list[#list + 1] = set[field] end
+    end
+    return list
+end
+Backup.PiecesOf = PiecesOf
+
 --- Is this link a piece of the backup set? Kept, never sold, while the
 --- switch is on or while the set beats what is worn (a warrior's spare
 --- shield beside a big axe still sells with the switch off). Someone who
@@ -286,8 +299,8 @@ function Backup:InSet(link)
     if not (ok and set) then return false end
     local always = Backup.On() or set.beats
     local pair = set.mode == "pair" and self.kept and self.kept.dual
-    for _, piece in ipairs({ set.main, set.off, set.two }) do
-        if piece and piece.key == key then
+    for _, piece in ipairs(PiecesOf(set)) do
+        if piece.key == key then
             if always then return true end
             local info = pair and Items:Info(link)
             return info and WEAPON_LOCS[info.equipLoc] and true or false
@@ -299,7 +312,9 @@ end
 --- Are both pieces in the bags, so they can go on?
 function Backup.Carried(set)
     if type(set) ~= "table" then return false end
-    for _, piece in ipairs({ set.main, set.off, set.two }) do
+    local pieces = PiecesOf(set)
+    if #pieces == 0 then return false end
+    for _, piece in ipairs(pieces) do
         if piece.where ~= "bags" or not (ns.Wear and ns.Wear.Find(piece.link)) then return false end
     end
     return true
@@ -479,7 +494,7 @@ end
 local function SetKey(set)
     if not set then return "" end
     local parts = { set.mode, Key(set.worn) or "" }
-    for _, piece in ipairs({ set.main, set.off, set.two }) do parts[#parts + 1] = piece.key end
+    for _, piece in ipairs(PiecesOf(set)) do parts[#parts + 1] = piece.key or "" end
     return table.concat(parts, ";")
 end
 Backup.SetKey = SetKey
