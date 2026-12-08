@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.11.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **New.** Hit Cap on the Gear page of Settings. Same Level keeps today's caps. Raid Bosses caps weapon hit at 8%.
+- **New.** Enhancement shamans with Mental Dexterity get their Intellect counted as attack power. The built-in Enhancement weights now count spell power, Spirit and mana regen a little.
+- **Fix.** Dungeon quests taken by both sides stay open to both sides.
+- **Fix.** On an account with characters on both sides, dungeon quests no longer go missing for one side.
+- **Fix.** A two-handed weapon in a backup set no longer gets the sell coin, and Butler no longer says to sell it.
+
 ## 2.10.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

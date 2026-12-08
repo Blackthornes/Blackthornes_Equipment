@@ -23,6 +23,16 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.11.0
+
+- A new Hit Cap choice in Settings. Pick Raid Bosses to cap weapon hit at 8%.
+- Enhancement shamans with Mental Dexterity get their Intellect counted as attack power.
+
+Fixes and changes:
+- Dungeon quests taken by both sides stay open to both sides.
+- Dungeon quests no longer go missing for one side on an account with both.
+- A two-handed weapon in a backup set no longer gets the sell coin.
+
 ## 2.10.3
 
 Fixes and changes:
