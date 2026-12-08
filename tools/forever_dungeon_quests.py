@@ -282,7 +282,14 @@ def merge(old, new, taken=False):
     # read before goes, and none is added. A taker's side is only the side
     # of the character who took it (deep audit, 2026-12-07: Willix the
     # Importer and Extinguishing the Idol were hidden from the Alliance).
-    if new.get("both") or old.get("both"):
+    # Takers on both sides prove both sides take it (the Sparklematic 5200
+    # was sent by an Alliance player and a Horde one, and the first share's
+    # side stuck). Not in a capital or a starting zone, as in from_save.
+    zone = row.get("zone") or new.get("zone")
+    if (taken and new.get("side") in ("A", "H") and old.get("side") in ("A", "H")
+            and new["side"] != old["side"] and zone not in HOME_ZONES):
+        row["both"] = True
+    if new.get("both") or row.get("both"):
         row.pop("side", None)
         row["both"] = True
     for key, value in new.items():
