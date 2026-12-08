@@ -470,6 +470,7 @@ ns.ForeverQuests = {
     [3062] = { title = "Dark Heart", level = 50, min = 50, giver = "Talo Thornhoof", zone = "Feralas", x = 76.1, y = 43.7, side = "H", rewards = { { 270104, 0, 50, false }, { 270105, 0, 50, false } } },
     [3063] = { title = "Vengeance on the Northspring", level = 50, min = 50, giver = "Talo Thornhoof", zone = "Feralas", x = 76.1, y = 43.7, side = "H", rewards = {}, money = 7817, xp = 3550 },
     [3083] = { title = "Encrypted Tablet", level = 1, min = 1, giver = "Gornek", zone = "Durotar", x = 42.1, y = 68.4, side = "H", rewards = {}, xp = 40 },
+    [3086] = { title = "Glyphic Tablet", level = 1, min = 1, giver = "Gornek", zone = "Durotar", x = 42.1, y = 68.4, side = "H", rewards = {}, xp = 40 },
     [3087] = { title = "Etched Parchment", level = 1, min = 1, giver = "Gornek", zone = "Durotar", x = 42.1, y = 68.4, side = "H", rewards = {}, xp = 40 },
     [3089] = { title = "Rune-Inscribed Parchment", level = 1, min = 1, giver = "Gornek", zone = "Durotar", x = 42.1, y = 68.4, side = "H", rewards = {}, xp = 40 },
     [3090] = { title = "Tainted Parchment", level = 1, min = 1, giver = "Gornek", zone = "Durotar", x = 42.1, y = 68.4, side = "H", rewards = {}, xp = 40 },
