@@ -275,8 +275,10 @@ local SPECS = {
         enhancement = {
             name = "Enhancement",
             weights = {
-                strength = 1.0, agility = 0.7, stamina = 0.5, intellect = 0.3,
+                strength = 1.0, agility = 0.7, stamina = 0.4, intellect = 0.3,
                 attackPower = 0.5, crit = 14, hit = 12, armor = 0.02, meleeDps = 7,
+                -- Shocks and totems use mana and spell power a little.
+                spellPower = 0.2, spirit = 0.05, mp5 = 0.5,
             },
         },
         resto = {
@@ -804,7 +806,7 @@ end
 -- seconds in case the client says nothing.
 local POINTS_KEPT = 5
 local pointsRead = nil
--- Careful Aim's share, kept the same way (see WithTalents).
+-- Careful Aim's or Mental Dexterity's share, kept the same way (see WithTalents).
 local talentRead = nil
 
 local function Now()
@@ -1060,9 +1062,28 @@ end
 -- attack power in the client's own words, so other language clients find it
 -- too. The share comes from the ranks bought, which the client always gives,
 -- not from the text, which may show only the first rank.
+--
+-- Shamans have Mental Dexterity (Enhancement, three ranks): attack power
+-- equal to 33/67/100% of Intellect. It is read the same way.
 --------------------------------------------------------------------------------
 
 Weights.CAREFUL_AIM = { class = "HUNTER", name = "Careful Aim", perRank = 20, maxRanks = 5 }
+Weights.MENTAL_DEXTERITY = { class = "SHAMAN", name = "Mental Dexterity", shares = { 33, 67, 100 }, maxRanks = 3 }
+
+--- The talent that turns Intellect into attack power for a class, or nil.
+function Weights.IntellectTalent(class)
+    if class == Weights.CAREFUL_AIM.class then return Weights.CAREFUL_AIM end
+    if class == Weights.MENTAL_DEXTERITY.class then return Weights.MENTAL_DEXTERITY end
+    return nil
+end
+
+--- The percent of Intellect a talent gives as attack power at `ranks`.
+function Weights.TalentShare(talent, ranks)
+    ranks = math.min(tonumber(ranks) or 0, talent.maxRanks)
+    if ranks <= 0 then return 0 end
+    if talent.shares then return talent.shares[ranks] or 0 end
+    return ranks * talent.perRank
+end
 
 local Lower = function(text)
     local ok, low = pcall(function()
@@ -1086,9 +1107,9 @@ local function NodeSpell(traits, configID, node)
     return definition.spellID, definition.overrideName
 end
 
-local function IsCarefulAim(spellID, overrideName)
+local function IsTalent(talent, spellID, overrideName)
     local Call = ns.Items and ns.Items.Call
-    local want = Lower(Weights.CAREFUL_AIM.name)
+    local want = Lower(talent.name)
     local name = Lower(overrideName)
         or (Call and spellID and Lower(Call({ "C_Spell.GetSpellName", "GetSpellInfo" }, spellID)))
     if name and name == want then return true end
@@ -1103,8 +1124,8 @@ local function IsCarefulAim(spellID, overrideName)
     return ok and found or false
 end
 
---- Ranks bought in Careful Aim, 0 when none or when the talents can't be read.
-function Weights:CarefulAimRanks()
+--- Ranks bought in a talent, 0 when none or when the talents can't be read.
+function Weights:TalentRanks(talent)
     local talents = type(C_ClassTalents) == "table" and C_ClassTalents
     local traits = type(C_Traits) == "table" and C_Traits
     if not (talents and traits and type(talents.GetActiveConfigID) == "function"
@@ -1124,8 +1145,8 @@ function Weights:CarefulAimRanks()
             for _, nodeID in ipairs(nodes) do
                 local okNode, node = pcall(traits.GetNodeInfo, configID, nodeID)
                 local ranks = okNode and type(node) == "table" and tonumber(node.ranksPurchased) or 0
-                if ranks > 0 and IsCarefulAim(NodeSpell(traits, configID, node)) then
-                    return math.min(ranks, self.CAREFUL_AIM.maxRanks)
+                if ranks > 0 and IsTalent(talent, NodeSpell(traits, configID, node)) then
+                    return math.min(ranks, talent.maxRanks)
                 end
             end
         end
@@ -1133,16 +1154,27 @@ function Weights:CarefulAimRanks()
     return 0
 end
 
+--- Ranks bought in Careful Aim.
+function Weights:CarefulAimRanks()
+    return self:TalentRanks(self.CAREFUL_AIM)
+end
+
+--- Ranks bought in Mental Dexterity.
+function Weights:MentalDexterityRanks()
+    return self:TalentRanks(self.MENTAL_DEXTERITY)
+end
+
 --- The share of Intellect that turns into attack power, 0 to 1.
 function Weights:IntellectToAttackPower(class)
-    if class ~= self.CAREFUL_AIM.class then return 0 end
+    local talent = self.IntellectTalent(class)
+    if not talent then return 0 end
     local now = Now()
     local kept = talentRead
-    if now and kept and now >= kept.at and now - kept.at < POINTS_KEPT then
+    if now and kept and kept.class == class and now >= kept.at and now - kept.at < POINTS_KEPT then
         return kept.share
     end
-    local share = self:CarefulAimRanks() * self.CAREFUL_AIM.perRank / 100
-    talentRead = now and { at = now, share = share } or nil
+    local share = self.TalentShare(talent, self:TalentRanks(talent)) / 100
+    talentRead = now and { class = class, at = now, share = share } or nil
     return share
 end
 

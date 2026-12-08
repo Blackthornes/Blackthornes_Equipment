@@ -1660,6 +1660,30 @@ The Weights window still shows the set numbers. `/beq probe` prints a
 "careful aim" line. Not yet seen in game. Tested in
 `tools/test_carefulaim.lua`.
 
+## Hit Cap choice and Mental Dexterity (2026-12-08)
+
+From a Discord request; the owner said build ideas 1 and 2 (weapon speed
+and players' own specs wait for his word). Words approved: "Hit Cap:",
+"Same Level", "Raid Bosses".
+
+- **Hit Cap:** a pick on the Gear page under Off Spec. Same Level (the
+  default) keeps `Compare.HIT_CAP`; Raid Bosses uses
+  `Compare.RAID_HIT_CAP` (8 weapons, spells stay 4 as no boss spell number
+  is known). Kept per character as `charDB.hitCap` ("raid" or nil, never
+  rename; in `CHAR_SETTING_KEYS`). `Compare:HitCap(kind)` gives the number
+  and `HitCapFor` reads it; `SetHitTarget` calls `Weights:Changed()`, which
+  also drops the finder's kept verdicts. Tested in
+  `tools/test_ratingsandcap.lua`.
+- **Mental Dexterity** (Enhancement, three ranks): attack power equal to
+  33/67/100% of Intellect. Read like Careful Aim through
+  `Weights.IntellectTalent(class)`, `TalentRanks(talent)` and
+  `TalentShare` (a `shares` list instead of `perRank`);
+  `MentalDexterityRanks` and a "mental dexterity" probe line. The built-in
+  Enhancement weights gained spell power 0.2, spirit 0.05 and mp5 0.5, and
+  Stamina went from 0.5 to 0.4 (our own numbers). Players' own weights
+  still win, with the talent laid on top. Not yet seen in game. Tested in
+  `tools/test_mentaldexterity.lua`.
+
 ## Players' own stat weights
 
 Kept in `BlackthornesEquipmentDB.customWeights[CLASS][spec][stat]`, account

@@ -396,6 +396,12 @@ function Probe:Run()
             Line("careful aim", ("%d of %d ranks, Intellect +%d%% as attack power"):format(ranks,
                 Weights.CAREFUL_AIM.maxRanks, ranks * Weights.CAREFUL_AIM.perRank))
         end
+        if Weights:PlayerClass() == Weights.MENTAL_DEXTERITY.class then
+            local talent = Weights.MENTAL_DEXTERITY
+            local ranks = Weights:MentalDexterityRanks()
+            Line("mental dexterity", ("%d of %d ranks, Intellect +%d%% as attack power"):format(ranks,
+                talent.maxRanks, Weights.TalentShare(talent, ranks)))
+        end
     end)
 
     if not Has("GetInventoryItemLink") then return end
