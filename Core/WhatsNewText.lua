@@ -5,6 +5,10 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "2.11.0", lines = {
+        "A new Hit Cap choice in Settings. Pick Raid Bosses to cap weapon hit at 8%.",
+        "Enhancement shamans with Mental Dexterity get their Intellect counted as attack power.",
+    } },
     { version = "2.10.0", lines = {
         "A right-click on a spell in the Training tab skips every rank of it, now and later.",
         "Equipment can hand its arrow to Polestar. To turn it on: 1. Open Equipment. 2. Click Settings. 3. Open All Addons, then Every Arrow. 4. Pick Polestar in Arrow:. The row shows only when Polestar is installed.",
@@ -12,11 +16,5 @@ ns.WHATS_NEW = {
     } },
     { version = "2.9.2", lines = {
         "Dungeon quests match the latest game build.",
-    } },
-    { version = "2.9.0", lines = {
-        "Settings for all five addons open in one window. To open it: 1. Open Equipment. 2. Click Settings.",
-        "Buttons are dark metal plates with gold words, and the main button is bronze.",
-        "See-through panels get a thin black outline on their words and lighter grey words while the mouse is off them.",
-        "Find Upgrades, Upgrade Quest, Dungeons, Training, the small panel, the Level Up card and Gear Road show fewer extra lines.",
     } },
 }
