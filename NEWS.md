@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.11.1
+
+Fixes and changes:
+- With Polestar picked under Arrow:, our route lines stay off the minimap.
+
 ## 2.11.0
 
 - A new Hit Cap choice in Settings. Pick Raid Bosses to cap weapon hit at 8%.
