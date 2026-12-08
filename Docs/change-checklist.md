@@ -251,10 +251,23 @@ Check: Ask what the learned value means before it replaces one read from
   quest, so it can lower a shipped one and never raise it, and never sits
   above the quest's own level. A learned side is the side of whoever took
   it, never proof the other side can't: a quest checked by hand with no
-  side, or seen offered to both, stays open to both. After a refresh, read
-  the diff of the levels and sides, not only the new rows.
+  side, or seen offered to both, stays open to both. Takers on both sides
+  prove both, and the game's own lists (Logic/DungeonQuests.lua) follow the
+  same rule as the tools. After a refresh, read the diff of the levels and
+  sides, not only the new rows.
 Why: A refresh wrote takers' levels over the client's lowest levels on 56
   dungeon quests, and nine never showed with My Level Only (2026-12-07).
   The same day 420 quests in Data/ForeverQuests.lua opened above their own
   level, and both-sides quests (Willix the Importer, Extinguishing the
-  Idol) were hidden from the Alliance.
+  Idol) were hidden from the Alliance. On 2026-12-08 the Sparklematic 5200, sent by an
+  Alliance player and a Horde one, kept the first sender's side.
+
+## A list made from fields that may be missing
+Lines: ipairs\(\{
+Check: `ipairs({ a, b, c })` stops at the first nil, so every field after a
+  missing one is skipped. Build the list from the fields that are there, or
+  walk the names.
+Why: A backup two-hander set has no main hand, so `ipairs({ set.main,
+  set.off, set.two })` saw nothing: the two-hander got the sell coin and
+  Butler said sell it, and Put Them On showed with it in the bank
+  (2026-12-08).

@@ -166,6 +166,23 @@ with tempfile.TemporaryDirectory() as tmp:
     seen_both = from_save(lua51.LuaRuntime(unpack_returned_tuples=True, register_eval=False), both_save, keys)
 expect("a quest the save saw offered to both sides has no side", seen_both[95040].get("both") is True
        and "side" not in seen_both[95040])
+# Two takers on different sides prove both sides take it. The Sparklematic
+# 5200 (4601) was sent once by an Alliance player and once by a Horde one;
+# the first share's side stuck and the refold hid it from the Horde.
+sparkle = {"dungeon": "90", "title": "The Sparklematic 5200!", "min": 30, "level": 30}
+for taker in ("A", "H"):
+    sparkle = merge(sparkle, {"dungeon": "90", "title": "The Sparklematic 5200!", "min": 31,
+                              "level": 30, "side": taker}, taken=True)
+expect("a quest taken by both sides has no side", "side" not in sparkle and sparkle.get("both") is True)
+again = merge(sparkle, {"dungeon": "90", "title": "The Sparklematic 5200!", "side": "A"}, taken=True)
+expect("and a later taker never narrows it", "side" not in again)
+home = merge({"dungeon": "3065", "title": "Important Heirlooms", "side": "A", "zone": "Ironforge"},
+             {"dungeon": "3065", "title": "Important Heirlooms", "side": "H"}, taken=True)
+expect("a quest given in a home zone keeps that side", home["side"] == "A" and not home.get("both"))
+home_new = merge({"dungeon": "3065", "title": "Given Here", "side": "A"},
+                 {"dungeon": "3065", "title": "Given Here", "side": "H", "zone": "Ironforge"}, taken=True)
+expect("even when the taker's row names the zone", home_new["side"] == "A")
+
 shipped_rows = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Data",
                                  "ForeverDungeonQuests.lua"), encoding="utf-8").read()
 one_sided = []

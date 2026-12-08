@@ -232,6 +232,13 @@ env.bags[0][4] = "item:7"
 Backup:Forget()
 set = Backup:Set()
 suite.check("a stronger two-hander takes its place and wins", set and set.two.link == "item:7" and set.beats)
+-- A two-hander set has no main hand or off hand: its piece was skipped,
+-- so it was never kept from the sell coin or Butler.
+suite.check("the backup two-hander is kept", Backup:InSet("item:7"))
+suite.check("the set's key names the two-hander",
+    set and Backup.SetKey(set):find(set.two.key, 1, true) ~= nil, set and Backup.SetKey(set))
+suite.check("a two-hander in the bank is not carried",
+    not Backup.Carried({ mode = "two", two = { key = set.two.key, link = "item:7", where = "bank" } }))
 MyGear:PickSlot(16)
 suite.check("the card's bars say your pair", card.wornBar.label:GetText() == "Your pair:")
 
