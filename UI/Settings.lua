@@ -169,7 +169,7 @@ SettingsUI.SETTING_KEYS = {
 
 --- The same, for keys saved for one character.
 SettingsUI.CHAR_SETTING_KEYS = {
-    "bestArmorOnly", "hideUntrainedWeapons", "ignoredWeaponTypes", "spec", "offSpec",
+    "bestArmorOnly", "hideUntrainedWeapons", "hitCap", "ignoredWeaponTypes", "spec", "offSpec",
 }
 
 

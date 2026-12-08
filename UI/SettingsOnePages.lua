@@ -158,6 +158,10 @@ function Page.gear(kit)
     kit:Pick(L["Off Spec:"], L["None turns it off."], offList,
         function() return offChoices[Settings():OffSpecIndex()] or "none" end,
         function(key) Settings():SetOffSpec(key); kit:Sync() end, { maxWidth = 320 })
+    kit:Pick(L["Hit Cap:"], nil, {
+        { text = L["Same Level"], value = "same" }, { text = L["Raid Bosses"], value = "raid" },
+    }, function() return ns.Compare and ns.Compare.HitTarget() or "same" end,
+        function(target) if ns.Compare then ns.Compare:SetHitTarget(target) end end)
     kit:Switch(L["Best Armor Only:"], L["Only your heaviest armor type. Cloaks, rings, necks and trinkets still show."],
         function() return ns.Compare and ns.Compare.BestArmorOnly() or false end,
         function(on) if ns.Compare then ns.Compare:SetBestArmorOnly(on) end end)
