@@ -23,6 +23,14 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.11.3
+
+Fixes and changes:
+- Alliance can see the Mount Hyjal quests again.
+- Enchant hovers on Find Upgrades show in your game's language.
+- Looking at another player's gear in a dungeon no longer shows a Lua error.
+- Trips keep the right spot for where your Hearthstone lands.
+
 ## 2.11.2
 
 Fixes and changes:
