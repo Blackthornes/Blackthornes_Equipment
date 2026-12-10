@@ -84,6 +84,13 @@ AURA_STAT, AURA_RESIST, AURA_SPELL_DAMAGE, AURA_SKILL = 29, 22, 13, 30
 DEFENSE_SKILL = 95
 ARMOR_MASK = 1
 
+# Values the client tables still have wrong because a hotfix changed them
+# after the tables were pulled: enchant ID to the stats it really gives.
+# A later pull that already has the new value writes the same thing.
+HOTFIXES = {
+    925: {"defense": 5},  # Lesser Deflection, +2 to +5 Defense (Dec 9 hotfix)
+}
+
 # Enchant effect types.
 EFFECT_PROC, EFFECT_DAMAGE, EFFECT_SPELL, EFFECT_RESIST, EFFECT_STAT = 1, 2, 3, 4, 5
 
@@ -268,6 +275,11 @@ def build(folder, skills=None):
                 enchant = num(e["EffectMiscValue_0"])
                 if enchant not in effects and enchant in t.enchants:
                     effects[enchant] = t.gives(enchant)
+
+    for enchant, fixed in HOTFIXES.items():
+        if enchant in effects:
+            stats, damage, proc = effects[enchant]
+            effects[enchant] = (dict(stats, **fixed), damage, proc)
 
     for a in t.abilities:
         line, spell = num(a["SkillLine"]), num(a["Spell"])

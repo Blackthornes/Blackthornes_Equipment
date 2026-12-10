@@ -239,7 +239,7 @@ EnchantData.EFFECTS = {
     [913] = { s = { intellect = 8 }, n = "Intellect +8" },
     [923] = { s = { defense = 7 }, n = "Defense +7" },
     [924] = { s = { defense = 3 }, n = "Defense +3" },
-    [925] = { s = { defense = 2 }, n = "Defense +5" },
+    [925] = { s = { defense = 5 }, n = "Defense +5" },
     [926] = { other = 1, n = "+8 Frost Resistance" },
     [927] = { s = { strength = 7 }, n = "Strength +7" },
     [928] = { s = { agility = 3, intellect = 3, spirit = 3, stamina = 3, strength = 3 }, n = "All Stats +3" },
