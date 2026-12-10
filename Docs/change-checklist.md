@@ -245,7 +245,7 @@ Why: The moment at "You're there" started again on every draw, so the
   arrow never put itself away behind TomTom or Polestar (2026-12-06).
 
 ## A value learned in play folded into shipped data
-Lines: learnedDungeonQuests|learnedQuests|sharedData|def merge|rec\.min|OpensAt|"both"|dungeon_sides
+Lines: learnedDungeonQuests|learnedQuests|sharedData|def merge|rec\.min|OpensAt|"both"|dungeon_sides|checked_both|side = "
 Check: Ask what the learned value means before it replaces one read from
   the client. A learned lowest level is the level of whoever took the
   quest, so it can lower a shipped one and never raise it, and never sits
@@ -260,7 +260,9 @@ Why: A refresh wrote takers' levels over the client's lowest levels on 56
   The same day 420 quests in Data/ForeverQuests.lua opened above their own
   level, and both-sides quests (Willix the Importer, Extinguishing the
   Idol) were hidden from the Alliance. On 2026-12-08 the Sparklematic 5200, sent by an
-  Alliance player and a Horde one, kept the first sender's side.
+  Alliance player and a Horde one, kept the first sender's side. On
+  2026-12-10 a refresh let a Horde save narrow ten Mount Hyjal quests the
+  facts' rewards part lists with no side, and the diff's sides went unread.
 
 ## A list made from fields that may be missing
 Lines: ipairs\(\{

@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.11.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Alliance can see the Mount Hyjal quests again, like Twisted Tools and The Dying Ancients.
+- **Fix.** Enchant hovers on Find Upgrades show what the enchant gives in your game's language.
+- **Fix.** Looking at another player's gear in a dungeon no longer shows a Lua error.
+- **Fix.** Trips keep the right spot for where your Hearthstone lands, even after a Hearthstone into the zone you were already in.
+
 ## 2.11.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

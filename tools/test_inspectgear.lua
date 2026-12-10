@@ -166,5 +166,25 @@ ns.db.otherPlayersGear = false
 Inspect:Changed()
 suite.check("unticking takes it down", not frame:IsShown())
 
+-- In a dungeon the game hands out GUIDs that raise when compared (bug pass,
+-- 2026-12-10): the answer from the server must not throw a Lua error, and
+-- their gear is still read.
+local SECRET = { __eq = function() error("attempt to compare a secret value") end }
+local function Secret() return setmetatable({}, SECRET) end
+ns.db.otherPlayersGear = true
+_G.UnitGUID = function(unit) return Secret() end
+local errors = {}
+local oldHandler = _G.geterrorhandler
+_G.geterrorhandler = function() return function(err) errors[#errors + 1] = tostring(err) end end
+inspect:Show()
+inspect:GetScript("OnShow")(inspect)
+Fire("INSPECT_READY", Secret())
+suite.check("an answer in a dungeon throws no Lua error", #errors == 0, errors[1])
+suite.check("and their gear still shows", frame:IsShown())
+_G.geterrorhandler = oldHandler
+inspect:Hide()
+inspect:GetScript("OnHide")(inspect)
+ns.db.otherPlayersGear = false
+
 _G.UnitGUID = oldGUID
 suite.done()
