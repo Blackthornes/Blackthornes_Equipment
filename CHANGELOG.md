@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.11.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Lesser Deflection bracer enchant counts as +5 Defense.
+- **Fix.** With Farmer on, a middle-click on the minimap button brings back Kills & Loot, and the hover says so.
+
 ## 2.11.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

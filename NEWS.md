@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.11.2
+
+Fixes and changes:
+- The Lesser Deflection bracer enchant counts as +5 Defense.
+- With Farmer on, a middle-click on the minimap button brings back Kills & Loot.
+
 ## 2.11.1
 
 Fixes and changes:

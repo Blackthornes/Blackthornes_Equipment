@@ -10,17 +10,17 @@
 local _, ns = ...
 
 ns.ForeverNPCs = {
-    [2393] = { "Christoph Jeffcoat", "Hillsbrad Foothills", 62.3, 19.2 },
+    [2393] = { "Christoph Jeffcoat", "Hillsbrad Foothills", 62.4, 19.3 },
     [2394] = { "Mallen Swain", "Hillsbrad Foothills", 62, 20.9 },
     [2399] = { "Daryl Stack", "Hillsbrad Foothills", 63.7, 20.8 },
-    [2401] = { "Kayren Soothallow", "Hillsbrad Foothills", 62.4, 20 },
+    [2401] = { "Kayren Soothallow", "Hillsbrad Foothills", 62.5, 19.9 },
     [2997] = { "Jyn Stonehoof", "Thunder Bluff", 41.7, 61.9 },
     [2999] = { "Taur Stonehoof", "Thunder Bluff", 40.3, 55.3 },
     [3011] = { "Teg Dawnstrider", "Thunder Bluff", 45.1, 38.3 },
     [3014] = { "Nida Winterhoof", "Thunder Bluff", 49.3, 39.2 },
     [3015] = { "Kuna Thunderhorn", "Thunder Bluff", 46.8, 46 },
     [3029] = { "Sewa Mistrunner", "Thunder Bluff", 56.2, 47.2 },
-    [3367] = { "Felika", "Orgrimmar", 56.7, 58.1 },
+    [3367] = { "Felika", "Orgrimmar", 60.7, 48 },
     [3534] = { "Wallace the Blind", "Silverpine Forest", 43.9, 84.4 },
     [3537] = { "Zixil", "Hillsbrad Foothills", 60.7, 20 },
     [3658] = { "Lizzarik", "The Barrens", 52.4, 30.7 },
