@@ -13,6 +13,10 @@
 --   4. The player's pick of the Blizzard window style wins over glass.
 --   5. The choice is read once: Blackthornes UI loading later in the same
 --      session does not turn a house-drawn session to glass.
+--   6. Buttons are Bronze Plate in glass: solid dark faces, the main one
+--      bronze, never the solid gold the owner turned down (2026-12-10).
+--   7. Windows and panels on their own keep below Blackthornes UI's bar:
+--      the Your Run card sat over it (2026-12-10).
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("glasslook")
@@ -96,19 +100,96 @@ do
     if close then close:GetScript("OnClick")(close) end
     check("the close gem closes", closed)
     check("reaches nowhere past its edges", select(1, ns.Titanforged.Reach(trim)) == 0)
-    local plain, on = env.Stub(), env.Stub()
+    -- 6. Bronze Plate in glass.
+    local plain, on, held = env.Stub(), env.Stub(), env.Stub()
     Theme.PaintPlate(plain, false, 0, false)
     Theme.PaintPlate(on, true, 0, false)
-    check("a plain button is glass", plain.plateTop and plain.plateTop[1] == 1)
-    check("a switch that is on is a gold tint, so its words stay easy to read",
-        on.plateTop and on.plateTop[1] > 0.85 and on.plateAlpha[1] < 0.5)
+    Theme.PaintPlate(held, true, 0, true)
+    check("a plain button is a solid smoked glass face", plain.plateTop and plain.plateTop[1] < 0.3
+        and plain.plateAlpha[1] >= 0.9 and plain.plateAlpha[2] >= 0.9, plain.plateTop and plain.plateTop[1])
+    check("lighter at the top", plain.plateTop and plain.plateTop[1] > plain.plateBottom[1])
+    check("a switch that is on is bronze", on.plateTop and on.plateTop[1] > on.plateTop[3]
+        and on.plateTop[1] < 0.45 and on.plateAlpha[1] >= 0.9, on.plateTop and on.plateTop[1])
+    check("held, a step darker", held.plateTop and held.plateTop[1] < on.plateTop[1])
     local main = ns.Widgets.CreateButton(Window(ns), "Go", function() end, { primary = true })
     local face = main and main.background
-    check("the main button is solid gold", face and face.glassMain == true
-        and face.plateTop[1] > 0.9 and face.plateBottom[3] < 0.5 and face.plateAlpha[1] == 1)
+    check("the main button is bronze, never solid gold", face and rawget(face, "glassMain") == nil
+        and face.plateTop[1] < 0.45 and face.plateTop[1] > face.plateTop[3], face and face.plateTop and face.plateTop[1])
+    if main and main.Light then main.Light(1) end
+    check("under the mouse the bronze lights", face and face.plateTop[1] > on.plateTop[1])
+    local _, _, _, shadow = Theme.Unpack("plateShadow")
+    check("the words keep their black shadow", shadow == 1, shadow)
     local portrait = ns.Titanforged:Dress(Window(ns), { title = "Window", portrait = true })
     check("a window that wore the portrait keeps its corner clear",
         portrait.plate and portrait.plate:IsShown() == false)
+end
+
+-- 7. Below Blackthornes UI's bar.
+do
+    local ns = Load("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    check("glass for the bar checks", Glass.On() == true)
+    UIParent._top = 768
+    local bar = env.Stub({ _shown = true })
+    bar.GetBottom = function() return 768 - 31 end
+    _G.BlackthornesUIBar = bar
+    check("the bar reaches 31 down, with its gap", Glass.BarDrop() == 31 + Glass.BAR_GAP, Glass.BarDrop())
+
+    local function Clamped(frame)
+        frame.SetClampRectInsets = function(self, l, r, t, b) self.clamp = { l, r, t, b } end
+        frame.GetClampRectInsets = function(self)
+            local c = rawget(self, "clamp") or { 0, 0, 0, 0 }
+            return c[1], c[2], c[3], c[4]
+        end
+        return frame
+    end
+    local frame = Clamped(Window(ns))
+    Theme.Fill(frame, "window", 0.94)
+    check("a window on its own keeps below the bar", frame.clamp and frame.clamp[3] == 31 + Glass.BAR_GAP,
+        frame.clamp and frame.clamp[3])
+    frame:SetClampRectInsets(-2, 2, 6, -2)
+    check("the house's own insets still count", frame.clamp[1] == -2 and frame.clamp[3] == 6 + 31 + Glass.BAR_GAP
+        and frame.clamp[4] == -2, frame.clamp[3])
+    bar._shown = false
+    frame:GetScript("OnShow")(frame)
+    check("the bar hidden: only the house's insets", frame.clamp[3] == 6, frame.clamp[3])
+    bar._shown = true
+
+    local inside = Clamped(CreateFrame("Frame", nil, frame))
+    Theme.Fill(inside, "panel")
+    check("a piece inside a window is left alone", rawget(inside, "clamp") == nil)
+
+    -- Farmer's Your Run card itself, which sat over the bar.
+    if ns.RecapUI then
+        local create = _G.CreateFrame
+        _G.CreateFrame = function(kind, name, ...)
+            local made = create(kind, name, ...)
+            if name == "BlackthornesFarmerRecap" then Clamped(made) end
+            return made
+        end
+        local ok, err = pcall(function() ns.RecapUI:Build() end)
+        _G.CreateFrame = create
+        local card = ns.RecapUI.frame
+        check("the Your Run card is built", ok and card ~= nil, err)
+        check("the Your Run card keeps below the bar", card and rawget(card, "clamp")
+            and card.clamp[3] == 31 + Glass.BAR_GAP, card and rawget(card, "clamp") and card.clamp[3])
+    end
+    _G.BlackthornesUIBar = nil
+end
+
+-- Without Blackthornes UI no frame's clamp changes.
+do
+    local ns = Load("missing")
+    UIParent._top = 768
+    local bar = env.Stub({ _shown = true })
+    bar.GetBottom = function() return 768 - 31 end
+    _G.BlackthornesUIBar = bar
+    local frame = Window(ns)
+    local set = 0
+    frame.SetClampRectInsets = function() set = set + 1 end
+    ns.Theme.Fill(frame, "window")
+    check("no glass: a window's clamp is the house's", set == 0 and rawget(frame, "SetClampRectInsets") ~= nil)
+    _G.BlackthornesUIBar = nil
 end
 
 -- 2b. On and loadable, loading after this addon.
