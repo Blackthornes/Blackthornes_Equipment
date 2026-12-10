@@ -1,0 +1,145 @@
+-- The glass look (UI/GlassLook.lua), outside WoW. The same test in all five
+-- Blackthornes addons, apart from the addon's name.
+--
+-- What must hold:
+--   1. Without Blackthornes UI nothing changes: the palette is the house's,
+--      colors keep the alpha a caller asks for, windows wear the house frame
+--      and buttons the house plate.
+--   2. With Blackthornes UI loaded, or on and loadable (it loads after this
+--      addon), the palette turns to glass, colors carry their own alpha,
+--      windows wear the glass frame with a close gem that closes, and
+--      buttons paint as glass.
+--   3. Blackthornes UI turned off, not loadable or missing: no glass.
+--   4. The player's pick of the Blizzard window style wins over glass.
+--   5. The choice is read once: Blackthornes UI loading later in the same
+--      session does not turn a house-drawn session to glass.
+
+local env = dofile(lfs_cwd .. "/tools/testenv.lua")
+local suite = env.NewSuite("glasslook")
+local check = suite.check
+
+local NAMES = { "C_AddOns", "IsAddOnLoaded", "GetAddOnEnableState", "UnitName", "CreateColor" }
+local saved = {}
+for _, name in ipairs(NAMES) do saved[name] = rawget(_G, name) end
+
+--- Load the addon with Blackthornes UI in the state given:
+--- "loaded", "enabled" (on, loads later), "unloadable", "off" or "missing".
+local function Load(state, style)
+    _G.UnitName = function() return "Tester" end
+    _G.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+    _G.IsAddOnLoaded = nil
+    _G.GetAddOnEnableState = nil
+    _G.C_AddOns = {
+        IsAddOnLoaded = function(name) return name == "Blackthornes_UI" and state == "loaded" end,
+        GetAddOnEnableState = function(name)
+            if name ~= "Blackthornes_UI" then return 0 end
+            if state == "loaded" or state == "enabled" or state == "unloadable" then return 2 end
+            return 0
+        end,
+        IsAddOnLoadable = function(name)
+            if name ~= "Blackthornes_UI" then return false end
+            return state ~= "unloadable" and state ~= "missing"
+        end,
+    }
+    local ns = env.Load()
+    if style and ns.db then ns.db.windowStyle = style end
+    return ns
+end
+
+local function Window(ns)
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetSize(400, 300)
+    return frame
+end
+
+-- 1. Without Blackthornes UI.
+do
+    local ns = Load("missing")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    check("the file loads", Glass ~= nil)
+    check("no glass", Glass.On() == false)
+    check("the window color is the house's", Theme.colors.window[4] == nil)
+    local _, _, _, a = Theme.Unpack("glassAlt", 0.5)
+    check("a caller's alpha stays", a == 0.5, a)
+    local _, _, _, full = Theme.Unpack("window")
+    check("no alpha asked is whole", full == 1, full)
+    local trim = ns.Titanforged:Dress(Window(ns), { title = "Window", close = function() end })
+    check("the house frame", type(trim) == "table" and not rawget(trim, "glass"))
+    local face = env.Stub()
+    Theme.PaintPlate(face, false, 0, false)
+    check("buttons wear the house plate", face.plateTop and face.plateTop[1] < 0.5)
+end
+
+-- 2. With Blackthornes UI loaded.
+do
+    local ns = Load("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    check("glass with Blackthornes UI loaded", Glass.On() == true)
+    check("the window is see-through glass", Theme.colors.window[4] == 0.95, Theme.colors.window[4])
+    local rr, rg, rb, a = Theme.Unpack("glassAlt", 1)
+    check("a row's own alpha counts", a > 0 and a < 0.5, a)
+    check("a row painted solid is dark, not white", rr < 0.2 and rg < 0.2 and rb < 0.2, rr)
+    local hr = Theme.Unpack("rowHover")
+    check("a hover painted solid is dark, not white", hr < 0.3, hr)
+    local _, _, _, half = Theme.Unpack("panel", 0.5)
+    check("a caller's alpha is folded in", math.abs(half - 0.45) < 1e-6, half)
+    local r, g, b, t = Theme.Unpack("text")
+    check("values are near white", r > 0.9 and g > 0.9 and b > 0.9 and t == 1)
+    local closed = false
+    local frame = Window(ns)
+    local trim = ns.Titanforged:Dress(frame, { title = "Window", close = function() closed = true end })
+    check("the glass frame", type(trim) == "table" and rawget(trim, "glass") == true)
+    check("the frame keeps its trim", rawget(frame, "titan") == trim)
+    check("a name in the corner", trim.plate and trim.plate.label ~= nil)
+    local close = trim.closeButton
+    check("a close gem", close ~= nil)
+    if close then close:GetScript("OnClick")(close) end
+    check("the close gem closes", closed)
+    check("reaches nowhere past its edges", select(1, ns.Titanforged.Reach(trim)) == 0)
+    local plain, on = env.Stub(), env.Stub()
+    Theme.PaintPlate(plain, false, 0, false)
+    Theme.PaintPlate(on, true, 0, false)
+    check("a plain button is glass", plain.plateTop and plain.plateTop[1] == 1)
+    check("a switch that is on is a gold tint, so its words stay easy to read",
+        on.plateTop and on.plateTop[1] > 0.85 and on.plateAlpha[1] < 0.5)
+    local main = ns.Widgets.CreateButton(Window(ns), "Go", function() end, { primary = true })
+    local face = main and main.background
+    check("the main button is solid gold", face and face.glassMain == true
+        and face.plateTop[1] > 0.9 and face.plateBottom[3] < 0.5 and face.plateAlpha[1] == 1)
+    local portrait = ns.Titanforged:Dress(Window(ns), { title = "Window", portrait = true })
+    check("a window that wore the portrait keeps its corner clear",
+        portrait.plate and portrait.plate:IsShown() == false)
+end
+
+-- 2b. On and loadable, loading after this addon.
+do
+    local ns = Load("enabled")
+    check("glass when Blackthornes UI loads later", ns.GlassLook.On() == true)
+end
+
+-- 3. Off, not loadable, missing.
+for _, state in ipairs({ "off", "unloadable", "missing" }) do
+    local ns = Load(state)
+    check("no glass when Blackthornes UI is " .. state, ns.GlassLook.On() == false)
+end
+
+-- 4. The Blizzard window style wins.
+do
+    local ns = Load("loaded", "blizzard")
+    check("the Blizzard style wins", ns.GlassLook.On() == false)
+    check("its palette is not glass", ns.Theme.colors.window[4] == nil)
+end
+
+-- 5. Read once.
+do
+    local state = "missing"
+    local ns = Load("missing")
+    check("house first", ns.GlassLook.On() == false)
+    _G.C_AddOns.IsAddOnLoaded = function(name) return name == "Blackthornes_UI" end
+    check("still house after it loads", ns.GlassLook.On() == false)
+    check("palette untouched", ns.Theme.colors.window[4] == nil)
+    state = state
+end
+
+for _, name in ipairs(NAMES) do _G[name] = saved[name] end
+suite.done()
