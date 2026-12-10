@@ -175,6 +175,7 @@ ns.FOREVER_DUNGEON_QUESTS = {
     [97291] = { "2999", "Unending Torment", 19, 21, "H", 0, "Master Apothecary Faranell", "Undercity", 49, 69.2, 0, 97290 },
     [97292] = { "2999", "Unending Torment", 19, 21, "H", 0, "Master Apothecary Faranell", "Undercity", 48.5, 69.4, 0, 97291 },
     [97327] = { "2974", "Blackmaw Pouches", 55, 60, "H", 0, "Ekkal", "Azshara", 41.9, 38.9, 0, 0 },
+    [98252] = { "2832", "A Void Path", 18, 23, "", 0, "", "", 0, 0, 0, 98251 },
     [98325] = { "229", "Blood and Thunder", 57, 60, "H", 0, "Warlord Goretooth", "Badlands", 5.9, 47.7, 0, 0 },
     [98423] = { "3065", "The Treaty of Understanding", 9, 16, "A", 0, "Treaty of Understanding", "The Hall of Thanes", 0, 0, 0, 0 },
     [98815] = { "2998", "Highland Hides", 24, 28, "A", 0, "James Halloran", "Wetlands", 8.6, 55.7, 0, 0 },
