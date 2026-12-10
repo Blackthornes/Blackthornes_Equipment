@@ -62,6 +62,9 @@ try:
         "13,6,22,10,0,4,0,600",
         # The recipe item teaches spell 1.
         "14,36,0,0,0,0,0,900",
+        # Lesser Deflection: the table still says +2 Defense on its equip spell.
+        "15,53,0,0,0,925,0,11",
+        "16,6,30,2,0,95,0,700",
     ])
     table(folder, "SpellItemEnchantment", ENCHANT, [
         '24,"Intellect +2",5,0,0,2,0,0,5,0,0',
@@ -72,6 +75,7 @@ try:
         '2504,"Spell Power",3,0,0,0,0,0,500,0,0',
         '1900,"Crusader",1,0,0,0,0,0,20007,0,0',
         '30,"Scope (+1 Damage)",2,0,0,1,0,0,0,0,0',
+        '925,"Defense +5",3,0,0,0,0,0,700,0,0',
     ])
     table(folder, "SpellReagents", "ID,SpellID,Reagent_0,Reagent_1,ReagentCount_0,ReagentCount_1", [
         "1,1,10938,0,1,0",
@@ -149,6 +153,8 @@ expect("a proc alone is not offered", 8 not in recipes)
 scope = recipes.get(9)
 expect("a scope goes on the ranged slot", scope and scope["slots"] == [18] and scope["w"] == 3)
 
+expect("a hotfix lays over the table: Lesser Deflection gives 5 Defense",
+       effects.get(925, ({},))[0] == {"defense": 5})
 expect("other professions are left out", 99 not in recipes)
 expect("the build is named", "(build 1.2.3)" in text)
 expect("names with placeholders are left out", "$k" not in text)
@@ -167,6 +173,11 @@ finally:
     shutil.rmtree(folder)
 expect("Tradeskills' skills are read", skills == {7443: 20, 7745: 100})
 expect("no file reads nothing", read_skills(None) == {} and read_skills("/nowhere/at/all.lua") == {})
+
+shipped = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Data", "Enchants.lua"),
+               encoding="utf-8").read()
+expect("the shipped file has Lesser Deflection at 5 Defense",
+       '[925] = { s = { defense = 5 }' in shipped)
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
