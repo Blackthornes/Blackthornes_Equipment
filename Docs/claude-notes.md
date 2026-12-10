@@ -790,6 +790,12 @@ starting zones). Remember That I Love You (92415, Stormwind City) and its
 second part were offered to a Horde hunter before this (2026-11-20).
 `tools/forever_quests.py` also fills a missing `side` from the facts'
 `quests` part. Tested in `tools/test_questhomeside.lua`.
+A quest the facts' `rewards` part lists with no side that already ships
+with no side stays open to both when a save sees it: a save shows only the
+taker's side (bug pass, 2026-12-10: a Horde save narrowed ten Mount Hyjal
+quests to Horde in a fold-in; `checked_both`, tested in
+`tools/test_forever_quests.py`, which CI now runs). One already shipped for
+one side keeps it.
 Forever's Skyborne (High Order, race ID 95, Alliance; Windshapers, 96,
 Horde) share the race name "Skyborne", which Classic's race bits lack:
 `Finder.Side` reads the side from `UnitFactionGroup`, else the race ID,

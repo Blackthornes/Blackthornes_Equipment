@@ -17,7 +17,10 @@ of the same quest adds to them. The "rewards" part of tools/forever_facts.json
 (quests, the quest before each, givers and spots, kept only when the Forever
 client's game tables have the quest and the item) is folded in last and only
 fills what nothing else says, so a quest seen in game always wins. A quest the Classic data already has, with
-every reward linked, is left out, since there is nothing to add.
+every reward linked, is left out, since there is nothing to add. A save
+shows only the side of the character who took a quest, so a quest the
+"rewards" part lists with no side that already ships open to both stays
+open to both.
 
 Options:
     --stdout   print the file instead of writing it
@@ -246,6 +249,17 @@ def dungeon_sides():
     return found
 
 
+def checked_both(records, checked):
+    """Quests the "rewards" part of tools/forever_facts.json lists with no
+    side that already ship with no side, so open to both. A save shows only
+    the side of the character who took a quest, so it never narrows one of
+    these (bug pass, 2026-12-10: a Horde save narrowed ten Mount Hyjal
+    quests to Horde, and Alliance lost them). One already shipped for one
+    side keeps that side."""
+    return {quest_id for quest_id, rec in checked.items()
+            if "side" not in rec and quest_id in records and "side" not in records[quest_id]}
+
+
 def fill(rec, extra):
     """rec with what only extra says added; rec wins wherever both say."""
     out = dict(rec)
@@ -338,6 +352,8 @@ def main(argv):
     lua = lua51.LuaRuntime(unpack_returned_tuples=True, register_eval=False)
     quests, items = classic(lua)
     records = shipped(lua)
+    checked = facts()
+    both = checked_both(records, checked)
     if with_shared:
         for path in saves:
             for share in shared_from_save(lua, path):
@@ -346,8 +362,10 @@ def main(argv):
     for path in saves:
         for quest_id, rec in from_save(lua, path).items():
             records[quest_id] = merge(records[quest_id], rec) if quest_id in records else rec
-    for quest_id, rec in facts().items():
+    for quest_id, rec in checked.items():
         records[quest_id] = fill(records[quest_id], rec) if quest_id in records else rec
+    for quest_id in both:
+        records[quest_id].pop("side", None)
     for quest_id, side in dungeon_sides().items():
         if quest_id in records and ("side" not in records[quest_id] or side == "AH"):
             records[quest_id]["side"] = side
