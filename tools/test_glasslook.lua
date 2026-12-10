@@ -13,9 +13,12 @@
 --   4. The player's pick of the Blizzard window style wins over glass.
 --   5. The choice is read once: Blackthornes UI loading later in the same
 --      session does not turn a house-drawn session to glass.
---   6. Buttons are Bronze Plate in glass: solid dark faces, the main one
+--   6. See-Through fades the whole glass body and button faces, not only
+--      the rim. The game ignores SetAlpha on a shaded texture (one with
+--      SetGradient), so a fade must paint each piece again.
+--   7. Buttons are Bronze Plate in glass: solid dark faces, the main one
 --      bronze, never the solid gold the owner turned down (2026-12-10).
---   7. Windows and panels on their own keep below Blackthornes UI's bar:
+--   8. Windows and panels on their own keep below Blackthornes UI's bar:
 --      the Your Run card sat over it (2026-12-10).
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
@@ -100,7 +103,7 @@ do
     if close then close:GetScript("OnClick")(close) end
     check("the close gem closes", closed)
     check("reaches nowhere past its edges", select(1, ns.Titanforged.Reach(trim)) == 0)
-    -- 6. Bronze Plate in glass.
+    -- 7. Bronze Plate in glass.
     local plain, on, held = env.Stub(), env.Stub(), env.Stub()
     Theme.PaintPlate(plain, false, 0, false)
     Theme.PaintPlate(on, true, 0, false)
@@ -124,7 +127,7 @@ do
         portrait.plate and portrait.plate:IsShown() == false)
 end
 
--- 7. Below Blackthornes UI's bar.
+-- 8. Below Blackthornes UI's bar.
 do
     local ns = Load("loaded")
     local Glass, Theme = ns.GlassLook, ns.Theme
@@ -220,6 +223,71 @@ do
     check("still house after it loads", ns.GlassLook.On() == false)
     check("palette untouched", ns.Theme.colors.window[4] == nil)
     state = state
+end
+
+-- 6. See-Through fades the whole body, as the game draws it.
+do
+    local ns = Load("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    -- A texture that draws as the game does: its own alpha counts only
+    -- while it has no gradient.
+    local function GameTexture()
+        local tex = env.Stub()
+        function tex:SetColorTexture(_, _, _, a) self._gradient, self._paint = nil, a or 1 end
+        function tex:SetTexture() self._gradient, self._paint = nil, 1 end
+        function tex:SetGradient(_, low, high) self._gradient = math.max(low.a or 1, high.a or 1) end
+        function tex:SetVertexColor(_, _, _, a) self._vertex = a or 1 end
+        function tex:SetAlpha(value) self._alpha = value end
+        function tex:Shows()
+            local shade = rawget(self, "_gradient")
+            local own = shade and 1 or (rawget(self, "_alpha") or 1)
+            return own * (shade or rawget(self, "_paint") or 1) * (rawget(self, "_vertex") or 1)
+        end
+        return tex
+    end
+    local hasArt = Glass.HasArt
+    Glass.HasArt = function() return true end
+    local made = {}
+    local frame = Window(ns)
+    frame.CreateTexture = function()
+        local tex = GameTexture()
+        made[#made + 1] = tex
+        return tex
+    end
+    local back = Theme.Fill(frame, "window", 0.88)
+    Glass.HasArt = hasArt
+    local body = rawget(frame, "glassBody")
+    check("a window on its own wears a glass body", body ~= nil and body.upper ~= nil)
+    local base = {}
+    for i, tex in ipairs(made) do base[i] = tex:Shows() end
+    local function Worst(want)
+        local worst, at = 0, nil
+        for i, tex in ipairs(made) do
+            local off = math.abs(tex:Shows() - base[i] * want)
+            if off > worst then worst, at = off, i end
+        end
+        return worst, at
+    end
+    back:SetAlpha(0.15)
+    local worst, at = Worst(0.15)
+    check("at Most every piece fades, the shaded middle too", worst < 1e-6, at)
+    check("the middle still shows a little", body.upper:Shows() > 0)
+    check("the shadow is part of it", body.shadow ~= nil and #body.shadow > 0)
+    back:SetAlpha(1)
+    check("solid again, whole", (Worst(1)) < 1e-6)
+
+    local face = GameTexture()
+    Theme.PaintPlate(face, false, 0, false)
+    local plain = face:Shows()
+    Theme.PaintPlate(face, false, 1, false)
+    local lit = face:Shows()
+    Theme.PaintPlate(face, false, 0, false)
+    face:SetAlpha(0.2)
+    check("a button face fades", math.abs(face:Shows() - plain * 0.2) < 1e-6, face:Shows())
+    Theme.PaintPlate(face, false, 1, false)
+    check("a face lit under the mouse keeps its fade", math.abs(face:Shows() - lit * 0.2) < 1e-6)
+    face:SetAlpha(1)
+    check("a face comes back whole", math.abs(face:Shows() - lit) < 1e-6)
 end
 
 for _, name in ipairs(NAMES) do _G[name] = saved[name] end
