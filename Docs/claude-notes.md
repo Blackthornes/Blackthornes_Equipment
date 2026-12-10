@@ -3031,6 +3031,10 @@ about a second later, so `Look` reads again up to `TRIES` (6) times,
 player is saved; all goes when the inspect window shuts. "Other Players'
 Gear:" on the Gear page (`otherPlayersGear`, off unless ticked; never
 rename it). Tested in `tools/test_inspectgear.lua`.
+In a dungeon the game hands out GUIDs that raise when compared, so the
+INSPECT_READY GUID and the last one read are compared only inside a pcall
+(`InspectGear.Answers`, `InspectGear.IsOther`; bug pass, 2026-12-10).
+
 ## Find Upgrades (rework step 3, 2026-11-23)
 
 Step 3 of the rework: the Find Upgrades tab and its side sheet. The mockup
