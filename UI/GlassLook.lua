@@ -140,7 +140,10 @@ Glass.SHEEN = S(120)
 Glass.SHADOW_SIGMA = S(30)
 Glass.SHADOW_DROP = S(22)
 Glass.GEM = S(40)
-Glass.GEM_GAP = S(10)
+Glass.GEM_GAP = S(7)
+-- The close gem's middle, in from the right edge: the house frame's gems take
+-- the same room, so a title bar laid out beside them still fits.
+Glass.GEM_X = 12
 Glass.EMBLEM = 26
 Glass.EMBLEM_X = 24
 Glass.NAME_X = 14
@@ -702,7 +705,7 @@ end
 local function CloseGem(trim, onClick)
     local close = CreateFrame("Button", nil, trim)
     Glass.Gem(close, "close")
-    close:SetPoint("CENTER", trim, "TOPRIGHT", -(Glass.NAME_X + 2), Glass.NAME_Y - 5)
+    close:SetPoint("CENTER", trim, "TOPRIGHT", -Glass.GEM_X, Glass.NAME_Y - 5)
     local L = ns.L or setmetatable({}, { __index = function(_, key) return key end })
     close:SetScript("OnEnter", function(self)
         self.PaintGlass(1)
@@ -937,8 +940,10 @@ if ns.Widgets then
         if type(button) ~= "table" or opts.baseColor or opts.danger then return button end
         local rest = opts.primary and C.ink or C.buttonText
         local face = rawget(button, "background")
-        if opts.primary and type(face) == "table" then face.glassMain = true end
         local set = rawget(button, "SetLabelColor")
+        -- Solid gold only where its words can turn dark; elsewhere the main
+        -- button keeps the gold tint and its bright gold words.
+        if opts.primary and type(face) == "table" and type(set) == "function" then face.glassMain = true end
         if type(set) == "function" then
             button.SetLabelColor = function(self, key) return set(self, key or rest) end
             if not opts.labelKey then pcall(button.SetLabelColor, button, nil) end
