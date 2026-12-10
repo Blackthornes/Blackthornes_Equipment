@@ -152,7 +152,14 @@ function Gear:Lay()
         strip:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", tabX, 0)
         local width = Size(frame)
         if width and width > 0 and strip.SetRoom then
-            strip:SetRoom(width - side * 2 - tabX - (own and 12 or 0))
+            -- On its own the window wears its gems at the top right. In the
+            -- glass look (UI/GlassLook.lua) they sit inside the corner, over
+            -- the Settings tab's spot, so the tabs stop short of them.
+            local right = own and side + 12 or side
+            local Glass = ns.GlassLook
+            local gems = own and Glass and Glass.GemRoom and Glass.GemRoom(frame) or 0
+            if gems > right then right = gems end
+            strip:SetRoom(width - side - tabX - right)
         end
     end
     area:ClearAllPoints()
