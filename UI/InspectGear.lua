@@ -373,13 +373,28 @@ function InspectGear.Who()
     return unit, guid, type(name) == "string" and name or ""
 end
 
+--- Is the game's answer about the player shown? Yes when either GUID is
+--- missing or the two can't be compared: a dungeon hands out GUIDs that
+--- raise when touched (bug pass, 2026-12-10).
+function InspectGear.Answers(guid, shown)
+    local ok, same = pcall(function() return guid == nil or shown == nil or guid == shown end)
+    return not ok or same == true
+end
+
+--- Is this someone other than the player read last? No when it can't be
+--- told, so reading again is not started over.
+function InspectGear.IsOther(guid, last)
+    local ok, other = pcall(function() return guid ~= last end)
+    return ok and other == true
+end
+
 --- The inspect window opened, or the server answered: read their gear,
 --- and read again a second later while links are still coming.
 function InspectGear:Look()
     if not self:IsOn() then return self:Close() end
     local unit, guid, name = InspectGear.Who()
     if not unit then return self:Close() end
-    if guid ~= self.guid then self.tries = 0 end
+    if InspectGear.IsOther(guid, self.guid) then self.tries = 0 end
     self.unit, self.guid, self.name = unit, guid, name
     local gear, waiting = InspectGear.ReadGear(unit)
     -- No links yet: wait for them rather than show an empty list.
@@ -433,7 +448,7 @@ function InspectGear:OnEnable()
         if not InspectGear:IsOn() then return end
         local inspect = rawget(_G, "InspectFrame")
         local ok, shown = pcall(function() return inspect and inspect:IsShown() end)
-        if ok and shown and (guid == nil or InspectGear.guid == nil or guid == InspectGear.guid) then
+        if ok and shown and InspectGear.Answers(guid, InspectGear.guid) then
             pcall(InspectGear.Look, InspectGear)
         end
     end)

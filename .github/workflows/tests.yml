@@ -71,6 +71,9 @@ jobs:
       - name: The Forever vendor tool reads a save as data only
         run: python tools/test_forever_vendors.py
 
+      - name: The Forever quest tool never lets one side's save narrow a quest open to both
+        run: python tools/test_forever_quests.py
+
       - name: The door spot tool keeps only spots in the door's zone
         run: python tools/test_make_dungeon_doors.py
 

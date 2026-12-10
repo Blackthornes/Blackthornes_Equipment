@@ -181,5 +181,62 @@ expect("a dungeon quest checked for one side keeps it", sides.get(1013) == "H")
 idol = re.search(r"\[3525\] = \{[^\n]*", shipped_text)
 expect("and the shipped quest says both", idol and 'side = "AH"' in idol.group(0))
 
+# A quest the facts' rewards part lists with no side, already shipped as
+# open to both, stays open to both when a save sees it: a save only shows the
+# side of the character who took it (bug pass, 2026-12-10: a Horde save
+# narrowed ten Mount Hyjal quests to Horde, and Alliance lost them).
+import contextlib  # noqa: E402
+import io  # noqa: E402
+import json  # noqa: E402
+import forever_quests  # noqa: E402
+
+work = tempfile.mkdtemp()
+shipped_path = os.path.join(work, "ForeverQuests.lua")
+facts_path = os.path.join(work, "facts.json")
+save_path = os.path.join(work, "save.lua")
+with open(shipped_path, "w", encoding="utf-8") as f:
+    f.write(render({
+        97001: {"level": 55, "min": 54, "zone": "Mount Hyjal", "x": 50.0, "y": 50.0,
+                "rewards": [(97101, 50, 60, False)]},
+        97002: {"title": "Old Reading", "level": 55, "min": 54, "rewards": [(97102, 50, 60, False)]},
+        97004: {"title": "Seen By Horde", "level": 55, "min": 54, "side": "H",
+                "rewards": [(97104, 50, 60, False)]},
+    }))
+with open(facts_path, "w", encoding="utf-8") as f:
+    json.dump({"rewards": {
+        "97001": {"min": 54, "zone": "Mount Hyjal", "x": 50, "y": 50, "rewards": [[97101, 50, 60, False]]},
+        "97004": {"min": 54, "rewards": [[97104, 50, 60, False]]},
+    }, "quests": {}}, f)
+with open(save_path, "w", encoding="utf-8") as f:
+    f.write("""BlackthornesEquipmentDB = { ["learnedQuests"] = {
+    [97001] = { title = "Open Camp", level = 55, min = 54, side = "H", rewards = { { 97101, 50, 60, false } } },
+    [97002] = { title = "Old Reading", level = 55, min = 54, side = "H", rewards = { { 97102, 50, 60, false } } },
+    [97003] = { title = "Brand New", level = 55, min = 54, side = "H", rewards = { { 97103, 50, 60, false } } },
+} }""")
+old_paths = (forever_quests.OUTPUT, forever_quests.FACTS)
+forever_quests.OUTPUT, forever_quests.FACTS = shipped_path, facts_path
+out = io.StringIO()
+try:
+    with contextlib.redirect_stdout(out):
+        forever_quests.main(["--stdout", save_path])
+finally:
+    forever_quests.OUTPUT, forever_quests.FACTS = old_paths
+
+
+def row(quest_id):
+    m = re.search(r"\[%d\] = \{[^\n]*" % quest_id, out.getvalue())
+    return m.group(0) if m else ""
+
+
+expect("a checked quest shipped open to both stays both after a Horde save",
+       row(97001) and "side =" not in row(97001))
+expect("and still takes the save's title", 'title = "Open Camp"' in row(97001))
+expect("an older reading the facts don't list still takes the save's side", 'side = "H"' in row(97002))
+expect("a quest new to the file takes the side that saw it", 'side = "H"' in row(97003))
+expect("a checked quest already shipped for one side keeps it", 'side = "H"' in row(97004))
+tools_row = re.search(r"\[92533\] = \{[^\n]*", open(os.path.join(ROOT, "Data", "ForeverQuests.lua"),
+                                                     encoding="utf-8").read())
+expect("and the shipped Twisted Tools is open to both", tools_row and "side =" not in tools_row.group(0))
+
 print(f"{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)
