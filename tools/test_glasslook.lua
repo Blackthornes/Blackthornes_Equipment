@@ -20,6 +20,12 @@
 --      bronze, never the solid gold the owner turned down (2026-12-10).
 --   8. Windows and panels on their own keep below Blackthornes UI's bar:
 --      the Your Run card sat over it (2026-12-10).
+--   9. A hanging tab strip's picked tab is as solid as the tabs at rest,
+--      with a gold tint: it was see-through, so the world showed through
+--      Butler's Your Bags tab (2026-12-10).
+--  10. Glass.GemRoom says how far in from the right edge a button beside
+--      the gems starts, clear of all three: the gems sat over Butler's Bags
+--      button and Equipment's Settings tab (2026-12-10).
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("glasslook")
@@ -337,6 +343,68 @@ do
     check("a face lit under the mouse keeps its fade", math.abs(face:Shows() - lit * 0.2) < 1e-6)
     face:SetAlpha(1)
     check("a face comes back whole", math.abs(face:Shows() - lit) < 1e-6)
+end
+
+-- 9. The picked hanging tab is solid glass with a gold tint.
+do
+    local function Strip(ns)
+        local strip = ns.Widgets.CreateTabStrip(Window(ns),
+            { { key = "a", text = "A" }, { key = "b", text = "B" } }, nil, { width = 300, hanging = true })
+        for _, tab in ipairs(strip.tabs) do
+            for _, piece in ipairs({ tab.background, tab.lit }) do
+                piece.SetColorTexture = function(self, r, g, b, a)
+                    self._paint, self._gradient = { r, g, b, a or 1 }, nil
+                end
+                piece.SetGradient = function(self, _, low, high) self._gradient = { low, high } end
+            end
+        end
+        return strip
+    end
+
+    local ns = Load("loaded")
+    local strip = Strip(ns)
+    strip:Select("a")
+    local picked, rest = strip.tabs[1], strip.tabs[2]
+    local alpha, restAlpha = picked.background._paint[4], rest.background._paint[4]
+    check("the picked tab is as solid as the tab at rest", alpha >= restAlpha and alpha >= 0.9, alpha)
+    local shade = rawget(picked.lit, "_gradient")
+    check("with a gold tint over it", picked.lit:IsShown() and shade ~= nil
+        and shade[2].r > 0.85 and shade[2].b < 0.5 and shade[2].a > 0 and shade[2].a < 0.5)
+    strip:Select("b")
+    check("the next tab picked is solid too", strip.tabs[2].background._paint[4] >= 0.9,
+        strip.tabs[2].background._paint[4])
+
+    local house = Load("missing")
+    local plain = Strip(house)
+    plain:Select("a")
+    local hr, hg, hb, ha = house.Theme.Unpack("header")
+    local face = plain.tabs[1].background._paint
+    check("without glass the house paints it as before",
+        face[1] == hr and face[2] == hg and face[3] == hb and face[4] == ha)
+end
+
+-- 10. Room for a button beside the gems.
+do
+    local ns = Load("loaded")
+    local Glass = ns.GlassLook
+    local frame = Window(ns)
+    check("no frame, no room", Glass.GemRoom(nil) == 0 and Glass.GemRoom(frame) == 0)
+    ns.Titanforged:Dress(frame, { title = "Window", close = function() end })
+    local one = Glass.GEM_X + Glass.GEM / 2
+    check("clear of the close gem", math.abs(Glass.GemRoom(frame) - (one + Glass.BESIDE_GAP)) < 1e-6,
+        Glass.GemRoom(frame))
+    frame.blackthornesSwap = CreateFrame("Button", nil, frame)
+    check("clear of the swap gem with no fold gem",
+        Glass.GemRoom(frame) >= one + Glass.GEM_GAP + Glass.GEM + 4, Glass.GemRoom(frame))
+    frame.blackthornesFold = { button = CreateFrame("Button", nil, frame) }
+    local three = one + 2 * (Glass.GEM_GAP + Glass.GEM)
+    check("clear of all three gems", Glass.GemRoom(frame) >= three + 4, Glass.GemRoom(frame))
+    check("in line with them", Glass.GEM_Y == Glass.NAME_Y - 5)
+
+    local house = Load("missing")
+    local plain = Window(house)
+    house.Titanforged:Dress(plain, { title = "Window", close = function() end })
+    check("without glass the gems sit on the rim: no room", house.GlassLook.GemRoom(plain) == 0)
 end
 
 for _, name in ipairs(NAMES) do _G[name] = saved[name] end
