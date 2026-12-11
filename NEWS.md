@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.11.4
+
+Fixes and changes:
+- A small update. Nothing changes in how you play.
+
 ## 2.11.3
 
 Fixes and changes:
