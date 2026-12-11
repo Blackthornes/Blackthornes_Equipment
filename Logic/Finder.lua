@@ -603,6 +603,20 @@ end
 local NO_ITEM = { 0, 0, 0, 0, 0 }
 local NONE = {}
 
+-- Classic raids not open on Forever yet, by Sources.DUNGEONS key. Their
+-- drops give no source, so they are never an upgrade and never hold back
+-- an enchant pick. Open on Forever (2026-12-09): Onyxia's Lair, plus
+-- Barrow Deeps and Hyjal Summit, which have no drops in our data yet.
+-- Take a raid off this list the day it opens.
+Finder.RAIDS_NOT_OPEN = {
+    ["309"] = true, -- Zul'Gurub
+    ["409"] = true, -- Molten Core
+    ["469"] = true, -- Blackwing Lair
+    ["509"] = true, -- Ruins of Ahn'Qiraj
+    ["531"] = true, -- Temple of Ahn'Qiraj
+    ["533"] = true, -- Naxxramas
+}
+
 --- Every place this character can get an item from now, as a list of
 --- tables { kind, ... }, vendors first, then quests, then dungeons.
 function Finder:SourcesFor(itemID, player)
@@ -682,7 +696,7 @@ function Finder:SourcesFor(itemID, player)
     local drops = item.d or NONE
     for i = 1, #drops, 2 do
         local boss = S.BOSSES[drops[i]]
-        local dungeon = boss and S.DUNGEONS[boss[2]]
+        local dungeon = boss and not Finder.RAIDS_NOT_OPEN[boss[2]] and S.DUNGEONS[boss[2]]
         if dungeon and dungeon[2] <= player.level
             and (dungeon[5] == "" or dungeon[5] == player.faction) then
             found[#found + 1] = {
@@ -698,7 +712,7 @@ function Finder:SourcesFor(itemID, player)
     -- drop as confirmed, with Forever's own rate where there is one, or adds
     -- a drop Classic never had.
     for _, drop in ipairs(seen or NONE) do
-        local dungeon = S.DUNGEONS[drop[2]]
+        local dungeon = not Finder.RAIDS_NOT_OPEN[drop[2]] and S.DUNGEONS[drop[2]]
         if dungeon and dungeon[2] <= player.level
             and (dungeon[5] == "" or dungeon[5] == player.faction) then
             local rate = drop[3] > 0 and drop[3] or nil

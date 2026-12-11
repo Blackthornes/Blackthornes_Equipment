@@ -160,15 +160,15 @@ suite.check("and then it is the best chest", Offered(Finder:Scan(), 5):sub(1, 4)
 S.ITEMS[1013], ITEMS["item:1013"], _G.C_Reputation = nil, nil, nil
 
 -- Raids.
-S.DUNGEONS["409"] = { "Molten Core", 60, 60, "Blackrock Mountain", "", true }
-S.BOSSES[102] = { "Ragnaros", "409", 63 }
+S.DUNGEONS["249"] = { "Onyxia's Lair", 60, 60, "Dustwallow Marsh", "", true }
+S.BOSSES[102] = { "Onyxia", "249", 63 }
 S.ITEMS[1014] = { 0, 18, 0, 0, 0, d = { 102, 22.2 } }
 suite.check("a raid is shut below 60", Kinds(1014) == "")
 local sixty = Finder:Player()
 sixty.level = 60
 local raid = Finder:SourcesFor(1014, sixty)[1]
 suite.check("and open at 60", raid and raid.raid == true)
-suite.check("a raid drop reads as one", Finder:Describe(raid) == "Ragnaros in Molten Core, 22.2% drop"
+suite.check("a raid drop reads as one", Finder:Describe(raid) == "Onyxia in Onyxia's Lair, 22.2% drop"
     and Finder.Label(raid) == "Raid", Finder:Describe(raid))
 S.ITEMS[1014] = nil
 
@@ -176,7 +176,7 @@ S.ITEMS[1014] = nil
 S.FOREVER = {
     [1005] = { { "Edwin VanCleef", "36", 35 } },
     [1015] = { { "Captain Greenskin", "36", 0 } },
-    [1016] = { { "Ragnaros", "409", 0 } },
+    [1016] = { { "Onyxia", "249", 0 } },
 }
 ITEMS["item:1015"] = { loc = "INVTYPE_HEAD", class = 4, subclass = 2, stats = Agi(9) }
 local confirmed = Finder:SourcesFor(1005, player)

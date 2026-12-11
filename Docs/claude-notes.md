@@ -4940,3 +4940,17 @@ that merge in each of the five.
   three gems. `tools/test_glasssettings.lua` checks the Settings tab ends
   left of the gems, and where it always did without glass. Butler's
   `tools/test_glassbags.lua` checks its Bags button.
+
+## Raids not open on Forever yet (2026-12-11)
+
+A player was shown bracers from a raid not out on Forever yet, and the
+enchant pick changed for it (`Enchants:UpgradeWaits` sees any upgrade in
+the slot). `Finder.RAIDS_NOT_OPEN` (Logic/Finder.lua) lists the Classic
+raids not open yet, by `Sources.DUNGEONS` key: Zul'Gurub, Molten Core,
+Blackwing Lair, both Ahn'Qiraj and Naxxramas. Their drops give no Finder
+source, from Classic's tables or from drops seen on Forever. Open on
+2026-12-09: Onyxia's Lair, Barrow Deeps and Hyjal Summit (the last two
+have no drops in our data yet). Take a raid off the list the day it opens.
+The Dungeons tab's Raids list still shows every raid's loot to browse.
+An upgrade quest saved before the fix is kept. Tested in
+`tools/test_raidsnotopen.lua`.
