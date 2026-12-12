@@ -1627,6 +1627,13 @@ and bonus values are kept per weights table until a skill or level moves.
 No new words for players. Tested in `tools/test_itemsets.lua` and
 `tools/test_make_item_sets.py`.
 
+The worn list is kept once for each set of stand-ins (2026-12-12): the
+real gear, the Off Spec's outfit (`Items.wornAs`) and the Main Spec's
+pieces while the Off Spec's gear is on (`Items.mainStandIns()`). Kept as
+one list, the spec judged first after a gear change filled it, and the
+other spec's set bonuses were counted from the wrong gear. Tested in
+`tools/test_itemsetsoffspec.lua`.
+
 ## White gear for casters
 
 The owner's report (2026-11-05): a warlock was never offered plain white
@@ -3753,6 +3760,12 @@ Figure, List and Road; `myGearView` (never rename) now also takes "road".
   so a "PLATE OPENS" stop shows only once that gear counts.
 - Tested in `tools/test_gearroad.lua`. Not seen in game: the look, card
   heights, wide-scan time on a real data set.
+- **The goal is gear before raids** (2026-12-12): the goal card says "Best
+  gear before raids", so its steps leave out every raid source
+  (`GearRoad.RaidSource`: a raid's drop, or a quest that needs a raid),
+  whatever the From boxes say. A piece with another source keeps that one;
+  a slot only a raid betters counts as done. The stops before the goal are
+  as before. Tested in `tools/test_gearroadraids.lua`.
 
 ## First Time Setup (2026-11-26)
 
@@ -4966,3 +4979,22 @@ have no drops in our data yet). Take a raid off the list the day it opens.
 The Dungeons tab's Raids list still shows every raid's loot to browse.
 An upgrade quest saved before the fix is kept. Tested in
 `tools/test_raidsnotopen.lua`.
+
+Quests and crafts too (2026-12-12). The first fix shut boss drops only, so
+quest rewards that need one of these raids and gear crafted from their
+drops still showed as upgrades. Now:
+- `Finder.QuestInClosedRaid(questID)`: a quest named in
+  `Finder.RAID_QUESTS` (Zul'Gurub's class quests and its heads quest,
+  which are on no dungeon quest list), a quest on a closed raid's dungeon
+  quest list (`ns.DUNGEON_QUESTS`, `ns.FOREVER_DUNGEON_QUESTS`), or a quest
+  that comes after one of those. Such a quest gives no Finder source.
+- `Finder.CraftInClosedRaid(itemID)`: a craft with a material in
+  `Finder.RAID_MATERIALS` (the material's item, to the raid it drops in)
+  whose raid is closed gives no craft source.
+- The Raids list (`DL:Rows`, `Dungeons:Lines`) still lists a closed raid's
+  loot and quests, but marks and counts no upgrade there.
+Both lists follow `RAIDS_NOT_OPEN`: when a raid comes off it, its quests
+and crafts come back by themselves. Left alone, because our data does not
+say they need a raid: the "Armaments of War" quests and a few one-off
+quests, and enchants whose formulas dropped in these raids. Tested in
+`tools/test_raidsnotopenquests.lua` and `tools/test_raidsnotopenlist.lua`.

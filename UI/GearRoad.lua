@@ -165,6 +165,28 @@ local function Passing(pick, pass)
     return copy
 end
 
+--- Is a place to get gear a raid's: a raid boss's drop, or a quest that
+--- needs a raid (itself or one before it)?
+function Road.RaidSource(source)
+    if type(source) ~= "table" then return false end
+    if source.kind == "dungeon" then return source.raid == true end
+    if source.kind == "quest" then return source.group == "raid" or source.chainGroup == "raid" end
+    return false
+end
+
+--- The From boxes' filter with raids left out as well: what the goal reads,
+--- since it is the best gear before raids (bug pass, 2026-12-12: a raid's
+--- drop was the goal).
+local function BeforeRaids(pass)
+    return function(pick)
+        local kept = {}
+        for _, source in ipairs(pass and pass(pick) or pick.sources or {}) do
+            if not Road.RaidSource(source) then kept[#kept + 1] = source end
+        end
+        return kept
+    end
+end
+
 --- Each slot's road: the pieces, lowest level first, that beat every
 --- piece before them. { { pick, slot, name, level }, ... } per slot.
 function Road.Steps(found, level, pass, skipped)
@@ -274,7 +296,14 @@ function Road.Read(found, player, pass, skipped)
                 end
             end
             if into then Add(into, step) end
-            if goal then Add(goal, step) end
+        end
+    end
+    -- The goal reads its own roads, with raids left out: the best piece
+    -- from anywhere else, even one a raid's piece had beaten off the road.
+    local goalSteps = goal and Road.Steps(found, level, BeforeRaids(pass), skipped) or steps
+    if goal then
+        for _, road in pairs(goalSteps) do
+            for _, step in ipairs(road) do Add(goal, step) end
         end
     end
 
@@ -299,7 +328,7 @@ function Road.Read(found, player, pass, skipped)
     local total, done = 0, 0
     for _, entry in ipairs(Slots()) do
         total = total + 1
-        if #(steps[entry[1]] or {}) == 0 then done = done + 1 end
+        if #(goalSteps[entry[1]] or {}) == 0 then done = done + 1 end
     end
     if goal then
         Finish(goal)

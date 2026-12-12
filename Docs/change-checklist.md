@@ -302,6 +302,31 @@ Why: The glass look added the bar's room to every clamp inset set, but
   the insets and sets them back, so each visit to Butler moved the one
   window's highest spot one bar further down (2026-12-10).
 
+## A place or source shut off
+Lines: RAIDS_NOT_OPEN|RAID_QUESTS|RAID_MATERIALS
+Check: Gear from a place that is shut reaches the player four ways: its
+  drops, the quests that need it, the quests after those, and gear crafted
+  from what drops there. Shut all four, and every list that marks or
+  counts upgrades on its own (the Raids list).
+Why: Raids not open yet lost their drops as upgrades, but their quest
+  rewards and crafted gear still showed and held the enchant pick back
+  (2026-12-12).
+
+## A kept list of what is worn
+Lines: Items\.wornAs|mainStandIns|OffSpec:(Run|Enter)
+Check: Anything kept from worn gear between judgments is kept apart for
+  the real gear, the Off Spec's outfit and the Main Spec's stand-ins.
+Why: Set bonuses kept one worn list, filled by whichever spec was judged
+  first, so the other spec's bonuses came from the wrong gear
+  (2026-12-12).
+
+## Words that promise what a list holds
+Lines: before raids|L\["Best gear
+Check: A card or head that says what its list holds ("before raids") is
+  backed by the code that fills it, not by a box the player may tick.
+Why: Gear Road's goal said "Best gear before raids" and listed raid drops
+  (2026-12-12).
+
 ## Something of Blackthornes UI's read as a frame shows
 Lines: rawget\(_G, Glass\.BAR\)|BlackthornesUIBar
 Check: Blackthornes UI loads after the five, so its bar is not built when
