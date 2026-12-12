@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.11.6
+
+Fixes and changes:
+- Gear from raids that aren't open yet no longer shows as an upgrade or changes your enchant picks.
+
 ## 2.11.5
 
 Fixes and changes:
