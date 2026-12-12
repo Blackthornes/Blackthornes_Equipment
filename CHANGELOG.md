@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.11.8
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The Class, Spec and Every Stat pickers on the Stat Weights page wrap to a new line instead of running over the reset button or off the page.
+
 ## 2.11.7
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
