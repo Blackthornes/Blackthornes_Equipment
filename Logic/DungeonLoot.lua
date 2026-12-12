@@ -166,6 +166,9 @@ function DL:Rows(key, armor, stat, upgradesOnly)
     -- A drop owned already is no upgrade to go and get: its row says
     -- where it is instead (Finder:Owned).
     local owned = Finder and Finder.Owned and Finder:Owned() or {}
+    -- A raid not open yet (Finder.RAIDS_NOT_OPEN) still lists its loot to
+    -- browse, but nothing in it is an upgrade to go and get.
+    local closed = Finder and Finder.RAIDS_NOT_OPEN and Finder.RAIDS_NOT_OPEN[key] or false
     local rows, waiting, upgrades, asked = {}, 0, 0, 0
     local dropped = {}
     for _, drop in pairs(items) do
@@ -190,12 +193,13 @@ function DL:Rows(key, armor, stat, upgradesOnly)
                     result = ok and judgedResult or nil
                 end
                 local where = owned[itemID]
-                local upgrade = not where and result ~= nil and Compare.WearableUpgrade(result) == true
+                local upgrade = not closed and not where and result ~= nil
+                    and Compare.WearableUpgrade(result) == true
                 if upgrade then upgrades = upgrades + 1 end
                 -- An upgrade only for the Off Spec (Logic/OffSpec.lua): shown
                 -- in blue, after the Main Spec's.
                 local offUpgrade, offGain = false, nil
-                if not upgrade and not where and ns.OffSpec and ns.OffSpec:On() then
+                if not closed and not upgrade and not where and ns.OffSpec and ns.OffSpec:On() then
                     local _, okOff, offResult = ns.OffSpec:JudgeOnce(itemID)
                     if okOff and Compare.WearableUpgrade(offResult) then
                         offUpgrade, offGain = true, Finder.Shown(offResult)

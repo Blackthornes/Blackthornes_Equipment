@@ -344,6 +344,9 @@ function Dungeons:Lines(dungeon)
         end
         local judged = Finder and Finder:Judged()
         local owned = Finder and Finder.Owned and Finder:Owned() or {}
+        -- A raid not open yet: its quests' rewards show no gain, like its
+        -- drops (DL:Rows).
+        local closed = Finder and Finder.RAIDS_NOT_OPEN and Finder.RAIDS_NOT_OPEN[dungeon.key] or false
         for _, quest in ipairs(dungeon.quests) do
             local parts = {}
             if (quest.level or 0) > 0 then parts[#parts + 1] = L.Format("Level %d.", quest.level) end
@@ -368,7 +371,7 @@ function Dungeons:Lines(dungeon)
                     if owned[reward] then
                         gain = owned[reward] == "bank" and L["in your bank"] or L["in your bags"]
                         gainColor = "dim"
-                    elseif judged and Finder:IsCached(reward) then
+                    elseif not closed and judged and Finder:IsCached(reward) then
                         local _, okJudge, result = Finder:JudgeOnce(judged, reward)
                         if okJudge and ns.Compare.WearableUpgrade(result) then
                             local percent = Finder.Shown(result)

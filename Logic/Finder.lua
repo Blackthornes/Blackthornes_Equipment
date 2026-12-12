@@ -617,6 +617,70 @@ Finder.RAIDS_NOT_OPEN = {
     ["533"] = true, -- Naxxramas
 }
 
+-- A raid not open yet shuts more than its bosses' drops (bug pass,
+-- 2026-12-12: a level 60 priest was still shown the Zul'Gurub set bracers
+-- from their quest, and bracers made from Molten Core's cores). Its quests
+-- give no source either: the ones on its quest list (Data/DungeonQuests.lua),
+-- the ones named here, which that list lacks, and every quest that comes
+-- after one of them. By quest ID, the raid's Sources.DUNGEONS key.
+Finder.RAID_QUESTS = {
+    [8201] = "309", -- A Collection of Heads
+}
+-- Paragons of Power: the Zul'Gurub set pieces, for the raid's tokens.
+for questID = 8053, 8079 do Finder.RAID_QUESTS[questID] = "309" end
+
+-- Materials found only inside a raid, by item ID, the raid's key. Gear made
+-- from one gives no craft source while that raid is shut. Seen on the
+-- auction house it is still offered from there.
+Finder.RAID_MATERIALS = {
+    [17010] = "409", -- Fiery Core
+    [17011] = "409", -- Lava Core
+    [17012] = "409", -- Core Leather
+    [17203] = "409", -- Sulfuron Ingot
+    [19726] = "309", -- Bloodvine
+    [19767] = "309", -- Primal Bat Leather
+    [19768] = "309", -- Primal Tiger Leather
+    [19774] = "309", -- Souldarite
+    [20498] = "509", -- Silithid Chitin
+    [20500] = "509", -- Light Silithid Carapace
+    [20501] = "509", -- Heavy Silithid Carapace
+    [22682] = "533", -- Frozen Rune
+}
+
+local function ClosedQuest(questID, seen, depth)
+    if not questID or seen[questID] or depth > CHAIN_MOST then return false end
+    seen[questID] = true
+    local shut = Finder.RAIDS_NOT_OPEN
+    if shut[Finder.RAID_QUESTS[questID] or false] then return true end
+    local classic, forever = ns.DUNGEON_QUESTS, ns.FOREVER_DUNGEON_QUESTS
+    local row = type(classic) == "table" and classic[questID]
+    if type(row) == "table" and shut[row[1]] then return true end
+    row = type(forever) == "table" and forever[questID]
+    if type(row) == "table" and shut[row[1]] then return true end
+    local befores = Finder.QuestsFirst(questID, Finder.QuestRow(questID))
+    for index = 1, befores and #befores or 0 do
+        if ClosedQuest(befores[index], seen, depth + 1) then return true end
+    end
+    return false
+end
+
+--- Does a quest need a raid not open yet: one of that raid's quests, or
+--- one that comes after such a quest?
+function Finder.QuestInClosedRaid(questID)
+    return ClosedQuest(questID, {}, 0)
+end
+
+--- Is an item made from a material found only in a raid not open yet?
+function Finder.CraftInClosedRaid(itemID)
+    local craft = ns.Crafts and ns.Crafts.ITEMS and ns.Crafts.ITEMS[itemID]
+    local materials = type(craft) == "table" and craft.m
+    if type(materials) ~= "table" then return false end
+    for index = 1, #materials, 2 do
+        if Finder.RAIDS_NOT_OPEN[Finder.RAID_MATERIALS[materials[index]] or false] then return true end
+    end
+    return false
+end
+
 --- Every place this character can get an item from now, as a list of
 --- tables { kind, ... }, vendors first, then quests, then dungeons.
 function Finder:SourcesFor(itemID, player)
@@ -628,6 +692,8 @@ function Finder:SourcesFor(itemID, player)
     -- Gear players make: whoever on the account can make it, or where to
     -- learn it (Logic/Crafting.lua).
     local craft = ns.Crafting and ns.Crafting:SourceFor(itemID, player, Band)
+    -- Never from a material found only in a raid not open yet.
+    if craft and Finder.CraftInClosedRaid(itemID) then craft = nil end
     -- On the auction house at Tradeskills' last scan (Logic/AuctionGear.lua).
     local auction = ns.AuctionGear and ns.AuctionGear:Source(itemID)
     if not S.ITEMS[itemID] and not seen then
@@ -665,6 +731,7 @@ function Finder:SourcesFor(itemID, player)
     for _, questID in ipairs(item.q or NONE) do
         local quest = S.QUESTS[questID]
         local open = quest and quest[2] <= player.level and self:QuestOpenTo(questID, player)
+            and not Finder.QuestInClosedRaid(questID)
         if open and self:QuestDone(questID) then
             open, doneQuest = false, true
         end

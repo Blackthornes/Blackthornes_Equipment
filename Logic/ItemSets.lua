@@ -28,7 +28,13 @@ local HEALTH_PER_STAMINA, MANA_PER_INTELLECT = 10, 15
 local FIRST_SLOT, LAST_SLOT = 1, 19
 
 local setOf      -- [item ID] = set ID, laid out once
-local worn       -- [slot] = item ID, read again after a gear change
+-- [what stands in for the worn gear, or false] = { [slot] = item ID }, read
+-- again after a gear change. Judged for the Off Spec, Items:Equipped answers
+-- with its outfit (Items.wornAs), and with the Off Spec's gear on, with the
+-- Main Spec's pieces (Items.mainStandIns): each has a list of its own, so
+-- one spec's set bonuses are never counted over the other's gear (bug
+-- pass, 2026-12-12).
+local worn = setmetatable({}, { __mode = "k" })
 local values = setmetatable({}, { __mode = "k" })   -- [weights][set][count] = score
 
 local function Data()
@@ -103,13 +109,16 @@ end
 
 --- What the character wears, { [slot] = item ID }.
 function ItemSets:Worn()
-    if worn then return worn end
-    worn = {}
+    local as = Items.wornAs or (Items.mainStandIns and Items.mainStandIns()) or false
+    local list = worn[as]
+    if list then return list end
+    list = {}
     for slot = FIRST_SLOT, LAST_SLOT do
         local id = IDOf(Items:Equipped(slot))
-        if id then worn[slot] = id end
+        if id then list[slot] = id end
     end
-    return worn
+    worn[as] = list
+    return list
 end
 
 -- How many different pieces of each set a worn table holds.
@@ -167,12 +176,12 @@ end
 
 --- Forget the worn gear, read again on the next ask.
 function ItemSets:GearChanged()
-    worn = nil
+    worn = setmetatable({}, { __mode = "k" })
 end
 
 --- Forget kept bonus values: a profession's skill moved.
 function ItemSets:Forget()
-    worn = nil
+    worn = setmetatable({}, { __mode = "k" })
     values = setmetatable({}, { __mode = "k" })
 end
 
