@@ -30,6 +30,7 @@ local Weights = ns.Weights
 WeightsPage.KEY = "weights"
 
 local PICKERS = 62          -- the pickers and the line under them
+local PICKER_LINE = 28      -- each more line of pickers when they wrap
 local HEADS = 22            -- the STAT and WEAPON TYPES headings
 local ROW_HEIGHT = 26
 local COLUMN_GAP = 18
@@ -197,12 +198,12 @@ end
 --------------------------------------------------------------------------------
 
 --- A column heading with WEIGHT at its right end.
-local function Heads(panel, x, width, text)
+local function Heads(panel, x, width, text, pickers)
     local left = Theme.CreateLabel(panel, "tiny", "heading")
-    left:SetPoint("TOPLEFT", x + MARK, -(PICKERS + 4))
+    left:SetPoint("TOPLEFT", x + MARK, -(pickers + 4))
     left:SetText(text)
     local right = Theme.CreateLabel(panel, "tiny", "heading", "RIGHT")
-    right:SetPoint("TOPRIGHT", panel, "TOPLEFT", x + width - 6, -(PICKERS + 4))
+    right:SetPoint("TOPRIGHT", panel, "TOPLEFT", x + width - 6, -(pickers + 4))
     right:SetText(L["WEIGHT"])
     -- The heading's hover says what a weight is.
     local hover = CreateFrame("Frame", nil, panel)
@@ -235,9 +236,9 @@ function WeightsPage:Build(pages, key, width)
     self.rows = {}
 
     self:BuildPickers()
-    self.statHeading = Heads(panel, 0, self.columnWidth, L["STAT"])
+    self.statHeading = Heads(panel, 0, self.columnWidth, L["STAT"], self.pickers)
     self.typeHeading, self.typeWeight = Heads(panel, self.columnWidth + COLUMN_GAP, self.columnWidth,
-        L["WEAPON TYPES"])
+        L["WEAPON TYPES"], self.pickers)
     for index, entry in ipairs(Weights.STAT_ORDER) do
         self.rows[index] = self:BuildRow(entry)
     end
@@ -260,7 +261,6 @@ function WeightsPage:BuildPickers()
     local panel = self.frame
 
     local classLabel = Theme.CreateLabel(panel, "small", "text")
-    classLabel:SetPoint("TOPLEFT", MARK, -5)
     classLabel:SetText(L["Class:"])
 
     -- Drop-downs (a player asked, 2026-10-22): a pick is one click, not a
@@ -273,10 +273,8 @@ function WeightsPage:BuildPickers()
     self.classPicker = Widgets.CreateDropdown(panel, classOptions, function(class)
         page:PickClass(class)
     end, { width = classWidth })
-    self.classPicker:SetPoint("TOPLEFT", MARK + Theme.TextWidth("small", L["Class:"]) + 10, -2)
 
     local specLabel = Theme.CreateLabel(panel, "small", "text")
-    specLabel:SetPoint("LEFT", self.classPicker, "RIGHT", 22, 0)
     specLabel:SetText(L["Spec:"])
 
     -- Wide enough for the longest spec name of any class.
@@ -290,12 +288,10 @@ function WeightsPage:BuildPickers()
     self.specPicker = Widgets.CreateDropdown(panel, {}, function(spec)
         page:PickSpec(spec)
     end, { width = specWidth })
-    self.specPicker:SetPoint("LEFT", specLabel, "RIGHT", 10, 0)
 
     self.allStats = Widgets.CreateSwitch(panel, L["Every Stat:"], function()
         page:Refresh()
     end, false)
-    self.allStats:SetPoint("LEFT", self.specPicker, "RIGHT", 22, 0)
 
     -- Shown only while something differs from the built-in weights.
     local resetText = L["Use the Built-in Weights"]
@@ -304,9 +300,51 @@ function WeightsPage:BuildPickers()
     end, { width = math.max(160, Theme.TextWidth("small", resetText) + 24), height = 22 })
     self.reset:SetPoint("TOPRIGHT", 0, -2)
 
+    -- Class, Spec and Every Stat go left to right and wrap to a new line
+    -- when the next one would not fit (Discord, 2026-12-12: in German they
+    -- ran under the reset button and off the page). The first line keeps
+    -- room for the reset button, shown or not, so nothing jumps.
+    local function Pair(label, picker, pickerWidth)
+        local labelWidth = math.ceil(Theme.TextWidth("small", label:GetText()))
+        return {
+            width = labelWidth + 10 + pickerWidth,
+            place = function(x, y)
+                label:ClearAllPoints()
+                label:SetPoint("TOPLEFT", x, y - 3)
+                picker:ClearAllPoints()
+                picker:SetPoint("TOPLEFT", x + labelWidth + 10, y)
+            end,
+        }
+    end
+    local switch = self.allStats
+    local groups = {
+        Pair(classLabel, self.classPicker, classWidth),
+        Pair(specLabel, self.specPicker, specWidth),
+        {
+            width = math.ceil(tonumber(switch:GetWidth()) or 0),
+            place = function(x, y)
+                switch:ClearAllPoints()
+                switch:SetPoint("LEFT", panel, "TOPLEFT", x, y - 11)
+            end,
+        },
+    }
+    local x, y = MARK, -2
+    local room = self.width - self.reset:GetWidth() - 12
+    for _, group in ipairs(groups) do
+        -- A first line too short for even one picker leaves the reset
+        -- button on it alone.
+        if x + group.width > room and (x > MARK or room < self.width) then
+            x, y = MARK, y - PICKER_LINE
+            room = self.width
+        end
+        group.place(x, y)
+        x = x + group.width + 22
+    end
+    self.pickers = PICKERS - 2 - y
+
     local status = Theme.CreateLabel(panel, "small", "muted")
-    status:SetPoint("TOPLEFT", MARK, -34)
-    status:SetPoint("TOPRIGHT", 0, -34)
+    status:SetPoint("TOPLEFT", MARK, y - 32)
+    status:SetPoint("TOPRIGHT", 0, y - 32)
     status:SetWordWrap(true)
     self.status = status
 end
@@ -584,7 +622,7 @@ function WeightsPage:Refresh()
     local holds = {}
     for _, entry in ipairs(Weights:WeaponTypesFor(self.class)) do holds[entry.key] = true end
 
-    local top = PICKERS + HEADS
+    local top = (self.pickers or PICKERS) + HEADS
     local function Place(list, wanted, x)
         local place = 0
         for _, row in ipairs(list) do

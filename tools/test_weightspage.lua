@@ -166,4 +166,94 @@ suite.check("the spec dropdown lists only this class's specs", #WeightsUI.specPi
 suite.check("both columns fit the page",
     WeightsUI.columnWidth * 2 <= WeightsUI.width, WeightsUI.width)
 
+-- The top line fits the page in every language, and never runs under the
+-- reset button (Discord, 2026-12-12: on a German client the Every Stat
+-- switch sat on top of Use the Built-in Weights). The fake client lays
+-- nothing out, so each piece's spot is worked out from its anchors.
+local function Width(frame)
+    local width = rawget(frame, "_width")
+    if width then return width end
+    if rawget(frame, "_text") then return frame:GetStringWidth() end
+    return 500
+end
+local function Spot(frame, panel)
+    local p = rawget(frame, "_point")
+    if not p then return nil end
+    local point, rel, relPoint, x, y = p[1], p[2], p[3], p[4], p[5]
+    if type(rel) ~= "table" then
+        rel, relPoint, x, y = panel, point, p[2], p[3]
+    end
+    x, y = x or 0, y or 0
+    local width = Width(frame)
+    if rel == panel then
+        if point:find("RIGHT") then return Width(panel) + x - width, y end
+        -- A middle anchor: its line's top is half a line above.
+        if point == "LEFT" then return x, y + 11 end
+        return x, y
+    end
+    local relLeft, relTop = Spot(rel, panel)
+    if not relLeft then return nil end
+    if relPoint:find("RIGHT") and point:find("LEFT") then return relLeft + Width(rel) + x, relTop end
+    return relLeft + x, relTop
+end
+
+-- Sizes kept here only, so other suites see the fake client as before.
+local install = env.InstallClient
+env.InstallClient = function(...)
+    install(...)
+    local create = _G.CreateFrame
+    _G.CreateFrame = function(...)
+        local frame = create(...)
+        rawset(frame, "SetSize", function(self, width, height) self._width, self._height = width, height end)
+        return frame
+    end
+end
+
+for _, locale in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
+    local here = env.Load(locale ~= "enUS" and locale or nil)
+    _G.UnitClass = function() return "Hunter", "HUNTER" end
+    here.HandleSlash("weights")
+    local page = here.OnePages.weights
+    local panel = page.frame
+    page.reset:Show()
+    local resetLeft, resetTop = Spot(page.reset, panel)
+    local widest, lowest = 0, 0
+    for _, piece in ipairs({ page.classPicker, page.specPicker, page.allStats }) do
+        local left, top = Spot(piece, panel)
+        local right = left + Width(piece)
+        widest = math.max(widest, right)
+        lowest = math.min(lowest, top - 22)
+        suite.check(locale .. ": a picker stays on the page", right <= Width(panel),
+            right .. " > " .. Width(panel))
+        if math.abs(top - resetTop) < 10 then
+            suite.check(locale .. ": a picker stays left of the reset button", right + 8 <= resetLeft,
+                right .. " vs " .. resetLeft)
+        end
+    end
+    local _, statusTop = Spot(page.status, panel)
+    suite.check(locale .. ": the status sits under the pickers", statusTop <= lowest - 4,
+        statusTop .. " vs " .. lowest)
+    local _, headTop = Spot(page.statHeading, panel)
+    suite.check(locale .. ": the headings sit under the status", headTop <= statusTop - 24,
+        headTop .. " vs " .. statusTop)
+    -- A name wraps to at most two lines in its row. The fake client counts
+    -- bytes, so Russian and Chinese are left to the game.
+    if locale ~= "ruRU" and locale ~= "zhCN" then
+        for _, list in ipairs({ page.rows, page.typeRows }) do
+            for _, row in ipairs(list) do
+                local text = row.label:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+                suite.check(locale .. ": " .. row.entry.key .. " fits two lines", #text * 6 <= row.label:GetWidth() * 2,
+                    #text * 6 .. " > " .. row.label:GetWidth() * 2)
+            end
+        end
+    end
+    for _, row in ipairs(page.rows) do
+        if row:IsShown() then
+            local _, rowTop = Spot(row, panel)
+            suite.check(locale .. ": rows sit under the headings", -rowTop >= -headTop + 16, rowTop)
+            break
+        end
+    end
+end
+
 suite.done()
