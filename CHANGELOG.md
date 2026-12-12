@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.11.6
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Gear from raids not open on Forever yet no longer shows as an upgrade or changes your enchant picks.
+
 ## 2.11.5
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
