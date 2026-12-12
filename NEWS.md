@@ -23,6 +23,14 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.11.7
+
+Fixes and changes:
+- Quest rewards and crafted gear from raids that aren't open yet no longer show as upgrades.
+- Set bonuses are counted from the right gear for Main Spec and Off Spec.
+- Gear Road's "Best gear before raids" goal no longer lists raid gear.
+- A raid that isn't open yet no longer marks upgrades on the Raids list.
+
 ## 2.11.6
 
 Fixes and changes:

@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.11.7
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Quest rewards and crafted gear from raids that aren't open yet no longer show as upgrades.
+- **Fix.** Set bonuses are counted from the right gear for Main Spec and Off Spec.
+- **Fix.** Gear Road's "Best gear before raids" goal no longer lists raid gear.
+- **Fix.** A raid that isn't open yet no longer marks upgrades on the Raids list.
+
 ## 2.11.6
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
