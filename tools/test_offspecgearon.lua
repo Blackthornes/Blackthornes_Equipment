@@ -1,4 +1,4 @@
--- With the Off Spec's gear on (bug pass, 2026-12-14).
+-- With the Off Spec's gear on, or a fishing pole (bug pass, 2026-12-14).
 --
 -- Items:Equipped answers with the Main Spec's own pieces then
 -- (OffSpec:MainStandIns), so the Main Spec is judged against its own gear.
@@ -7,6 +7,8 @@
 --    and "Tracked Upgrade in Your Bags" came back after switching gear.
 -- 2. BagIcons:Sells: the Main Spec's set in the bags was judged "equipped"
 --    and got the sell coin, and Butler was told to sell it.
+-- 3. The same for a weapon put away for a fishing pole, which stands in for
+--    the pole the same way.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("offspecgearon")
@@ -112,5 +114,27 @@ local judged = ns.Compare:JudgeCarried("item:10")
 suite.check("a spare copy of the worn chest is judged as the one worn", judged and judged.verdict == "equipped",
     tostring(judged and judged.verdict))
 suite.check("and still gets the coin", ns.BagIcons:Sells(0, 1, "item:10", judged) == true)
+
+--------------------------------------------------------------------------------
+-- 3. The same for the weapon put away for a fishing pole
+--------------------------------------------------------------------------------
+
+local POLE = {
+    ["item:6256"] = { loc = "INVTYPE_2HWEAPON", class = 2, subclass = 20, stats = {} },
+    ["item:50"] = { loc = "INVTYPE_2HWEAPON", class = 2, subclass = 1, stats = { ITEM_MOD_STRENGTH_SHORT = 30 } },
+}
+ns = env.Load()
+_G.UnitClass = function() return "Warrior", "WARRIOR", 1 end
+_G.IsPlayerSpell = function() return true end
+env.InstallItems(POLE, { [16] = "item:50" }, { [0] = {} }, 40)
+for _, module in ipairs(ns.moduleOrder) do if module.OnEnable then pcall(module.OnEnable, module) end end
+suite.check("the sword in hand is remembered", ns.Items:Equipped(16) == "item:50")
+env.worn[16], env.bags[0][1] = "item:6256", "item:50"
+Bound()
+ns.BagIcons.enchanter = false
+judged = ns.Compare:JudgeCarried("item:50")
+suite.check("with the pole on, the sword is judged as the one worn", judged and judged.verdict == "equipped",
+    tostring(judged and judged.verdict))
+suite.check("and gets no sell coin", ns.BagIcons:Sells(0, 1, "item:50", judged) == false)
 
 suite.done()
