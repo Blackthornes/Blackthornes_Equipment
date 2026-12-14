@@ -5045,3 +5045,25 @@ open to both stays so, every path), tools/test_wornreads.lua (every
 Not proven, left: `Items:WornSignature` and `UpgradeChat:Worn` read the
 stand-ins; `Alts` `Against` has no off-hand cut; `SwitchGear:State()`
 swapBack count.
+
+## Quest rewards missing at a hand-in (2026-12-14)
+
+A player (and the owner) saw the hand-in window show the reward a quest
+gives outright but none of the rewards to choose from; Complete then failed
+("You don't meet the requirements for that quest") and talking to the giver
+again showed them all. It began with Equipment installed. The game loads a
+reward it has not seen (Forever's own items most of all) from the server
+as the window opens, on the same line as every other item read. A full
+read of an item the client lacks (`GetItemInfo`, `GetItemStats`) asks the
+server for it, and a finder scan reads thousands through `Items:Info`
+(`Wearable`), around the guard `Finder:Request` already had for the quest
+window. So the scan's asks queued ahead of the rewards.
+
+Now `Items.Hold(link)` (`Data/Items.lua`) says to wait while a quest or
+gossip window is open (`Items.Talking`) and the client says it lacks the
+item (`C_Item.IsItemDataCachedByID` false). `Items:Info` then reads the kind
+only (no level) and `Items:Stats` returns nil, the same as for an item not
+loaded. `Finder.QuestWindowOpen` is `Items.Talking`, so gossip windows hold
+`Finder:Request` too. A client without the cache call reads as before.
+Not proven in game: that the client leaves out choices it has not loaded
+in time. Test `tools/test_talkhold.lua`.
