@@ -28,6 +28,20 @@ local function Collect(addon, page)
 end
 for _, page in ipairs(ns.OneSettings.hub.entries["equipment"].pages) do Collect("equipment", page.key) end
 Collect("all", "tooltips")
+-- All Addons' Arrows page, with TomTom and Polestar both there, so its
+-- "Arrow:" pick is drawn too (bug pass, 2026-12-14: Set Default put the
+-- Every Arrow rows back but kept `arrowBy`, so the arrow stayed ours).
+local keptTomTom, keptInstalled = rawget(_G, "TomTom"), ns.Polestar and ns.Polestar.Installed
+_G.TomTom = { AddWaypoint = function() return {} end, RemoveWaypoint = function() end }
+if ns.Polestar then ns.Polestar.Installed = function() return true end end
+Collect("all", "arrows")
+_G.TomTom = keptTomTom
+if ns.Polestar then ns.Polestar.Installed = keptInstalled end
+local arrowPick
+for name in pairs(controls) do
+    if name:find("Arrow:", 1, true) then arrowPick = true end
+end
+suite.check("the Arrows page's Arrow: pick is poked", arrowPick == true)
 
 --------------------------------------------------------------------------------
 -- Poke every control and see which saved keys it writes.

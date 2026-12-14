@@ -438,7 +438,8 @@ function Tooltip.VerdictPair(result)
         local how = result.empty and L["fills an empty slot"] or percent or L["better stats"]
         if result.level then return label, L.Format("Upgrade at level %d, %s", result.level, how) end
         if result.train or result.skill then
-            return label, L.Format("Upgrade once you train %s, %s", result.train or result.skill, how)
+            return label, L.Format("Upgrade once you train %s, %s",
+                result.train or Compare.SkillShown(result.skill), how)
         end
         return label, L.Format("Upgrade, %s", how)
     elseif verdict == "downgrade" then
@@ -582,6 +583,7 @@ end
 function Tooltip.TrainerAnswer(link)
     local name, cities, from = WeaponSkills:TrainerFor(link)
     if not name or type(cities) ~= "table" or #cities == 0 then return nil end
+    name = WeaponSkills.Shown(name)
     local list = cities[1]
     if #cities > 1 then
         list = L.Format("%s or %s", table.concat(cities, ", ", 1, #cities - 1), cities[#cities])

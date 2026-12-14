@@ -439,6 +439,14 @@ function BagIcons:Sells(bag, slot, link, result)
     -- A piece of the backup weapon set (Logic/BackupWeapons.lua) is kept too.
     local Backup = ns.BackupWeapons
     if Backup and Backup:InSet(link) then return false end
+    -- A piece judged as worn that is not on: the Main Spec's own piece while
+    -- the Off Spec's gear is on (Items:Equipped), or the weapon put away for
+    -- a fishing pole. It is gear to wear again, not a spare copy (bug pass,
+    -- 2026-12-14: the Main Spec's set got the coin and Butler said Sell).
+    if result.verdict == "equipped" then
+        local worn = Items.PlainLink(Items:WornNow(result.slot))
+        if worn ~= Items.PlainLink(link) then return false end
+    end
     -- On a character skipped for upgrades, gear one of the others would
     -- wear is kept for them, not sold (a crafting alt making gear for a main).
     -- The slot goes too, so a soulbound copy, which can't be mailed, still sells.
