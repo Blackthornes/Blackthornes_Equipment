@@ -135,8 +135,12 @@ end
 --------------------------------------------------------------------------------
 
 --- Was the quest offered to both sides: shipped so, or seen so by this
---- account (Logic/QuestLearn.lua keeps "AH")?
+--- account (Logic/QuestLearn.lua keeps "AH")? A quest Data/ForeverQuests.lua
+--- ships with no side was checked by hand as both (bug pass, 2026-12-14:
+--- an Alliance taker narrowed The Twin Bears and Tome of Twilight).
 local function OfferedToBoth(questID)
+    local QL = ns.QuestLearn
+    if QL and QL.ShippedToBoth and QL.ShippedToBoth(questID) then return true end
     local learned = type(ns.db) == "table" and ns.db.learnedQuests
     for _, list in pairs({ shipped = ns.ForeverQuests, learned = learned }) do
         local rec = type(list) == "table" and list[questID]
