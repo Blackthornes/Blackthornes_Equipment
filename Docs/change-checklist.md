@@ -372,3 +372,12 @@ Check: Set Default puts back every key a control writes, on the All
   there (tools/test_restoredefaults.lua draws them).
 Why: Set Default put the Every Arrow rows back but kept `arrowBy`, so the
   arrow stayed ours (2026-12-14, found in Pets first).
+
+## Item reads that ask the server
+Lines: GetItemInfo|GetItemStats|RequestLoadItemDataByID
+Check: A read that can ask the server about an item the client lacks goes
+  through `Items:Info`, `Items:Stats` or `Finder:Request`, which wait while
+  a quest or gossip window is open (`Items.Hold`). A new direct call on
+  many items checks `Items.Hold` itself. tools/test_talkhold.lua.
+Why: A scan's thousands of asks queued ahead of the rewards the quest
+  window was loading, and it showed reward choices missing (2026-12-14).
