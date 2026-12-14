@@ -132,6 +132,18 @@ local function SpellName(spellID)
     return ok and copy or nil
 end
 
+--- A weapon skill's name to show the player: the client's own ("Stäbe")
+--- for the data's English name ("Staves"), which stays the key everywhere
+--- else (bug pass, 2026-12-14: tooltips, chat and banners said
+--- "Two-Handed Swords" on every client). Anything else comes back as is.
+function WeaponSkills.Shown(name)
+    if type(name) ~= "string" then return name end
+    for _, skill in pairs(WeaponTrainers.SKILLS) do
+        if skill.name == name then return SpellName(skill.spell) or name end
+    end
+    return name
+end
+
 function WeaponSkills:ReadKnown()
     local lines = SkillLines()
     local known, any = {}, false
@@ -273,7 +285,8 @@ function WeaponSkills:Ignore(subclassID)
     local list = IgnoredList()
     if not (skill and list) then return false end
     list[subclassID] = true
-    ns.Print(L.Format("ignoring %s until you train them. To bring them back, use Settings or /beq weapons show.", skill.name))
+    ns.Print(L.Format("ignoring %s until you train them. To bring them back, use Settings or /beq weapons show.",
+        WeaponSkills.Shown(skill.name)))
     Changed()
     return true
 end
@@ -486,6 +499,7 @@ end
 function WeaponSkills:Describe(link)
     local name, cities, from = self:TrainerFor(link)
     if not name then return nil end
+    name = WeaponSkills.Shown(name)
     if from then
         return L.Format("Learn %s at level %d from the weapon master in %s", name, from, List(cities)), "warn"
     end

@@ -4998,3 +4998,42 @@ and crafts come back by themselves. Left alone, because our data does not
 say they need a raid: the "Armaments of War" quests and a few one-off
 quests, and enchants whose formulas dropped in these raids. Tested in
 `tools/test_raidsnotopenquests.lua` and `tools/test_raidsnotopenlist.lua`.
+
+## Bug pass panel (2026-12-14)
+
+One pass by two reviewers apart (Opus and Fable). Five bugs, each with a
+test that failed first, plus one from the Pets pass:
+
+- Quest sides: `QuestLearn:Lay` let a taker's side narrow a quest
+  Data/ForeverQuests.lua ships open to both, so a Horde alt seeing Willix
+  the Importer took it from the account's Alliance characters.
+  `QuestLearn.ShippedToBoth` ("AH", or no side SideOf can find: 84 of the 86
+  shipped with no side are checked by hand as both) now stops it, and
+  `OfferedToBoth` in Logic/DungeonQuests.lua asks it too (The Twin Bears,
+  Tome of Twilight). Saves narrowed before heal at the next login.
+- `Tracking:Holding` reads `Items:WornNow`: with the Off Spec's gear on, a
+  hunt put on never finished, and a Main Spec piece in the bags counted as
+  worn.
+- `BagIcons:Sells`: a piece judged "equipped" that is not on (a Main Spec
+  stand-in, a weapon put away for a fishing pole) is kept. Butler gets
+  sell = false and says Look at It for these; keeping them outright in
+  Butler would need a new Butler line and the owner's yes.
+- Weapon skill names: `WeaponSkills.Shown(name)` and `Compare.SkillShown`
+  give the client's own name. `result.skill`, `result.ignoredSkill` and
+  `skill.name` stay English: Training tab rows key on them.
+- School spell damage: `Items.SCHOOL_WORDS` reads the Equip: line in
+  deDE, frFR, esES/esMX, ruRU and zhCN by its words (school word, words
+  every such line has, no healing word, no %, the Equip: word first when
+  the client names it). The wording is the Classic clients'; not seen on a
+  Forever client in another language. Tooltip facts kept on those clients
+  are read again once (the stamp gains ".2"); English keeps its stamp.
+- Set Default: `arrowBy` joined `SETTING_KEYS`; the test draws the All
+  Addons Arrows page with TomTom and Polestar faked.
+
+Guards for kinds that came back: tools/test_sidesstayboth.lua (every quest
+open to both stays so, every path), tools/test_wornreads.lua (every
+`Items:Equipped` reader listed with why), tools/test_anylanguage.lua
+(English patterns on client text, English skill names in player words).
+Not proven, left: `Items:WornSignature` and `UpgradeChat:Worn` read the
+stand-ins; `Alts` `Against` has no off-hand cut; `SwitchGear:State()`
+swapBack count.

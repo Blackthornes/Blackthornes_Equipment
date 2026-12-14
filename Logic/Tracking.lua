@@ -171,8 +171,12 @@ function Tracking:Holding()
             if id then carried[id] = true end
         end
     end
+    -- What is really on, never a Main Spec piece standing in while the Off
+    -- Spec's gear is on (Items:Equipped): a hunt for the Off Spec never
+    -- finished, and one for the Main Spec finished in the bags (bug pass,
+    -- 2026-12-14).
     for slot = 1, 19 do
-        local id = IDOf(Items:Equipped(slot) or "")
+        local id = IDOf(Items:WornNow(slot) or "")
         if id then worn[id] = true end
     end
     return carried, worn

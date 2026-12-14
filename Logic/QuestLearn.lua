@@ -135,6 +135,17 @@ function QuestLearn.SideOf(questID, rec)
     return type(rec.zone) == "string" and QuestLearn.HOME_SIDES[rec.zone] or nil
 end
 
+--- Does Data/ForeverQuests.lua ship this quest open to both sides? "AH", or
+--- no side that SideOf can find (most of those were checked by hand as
+--- both). False for the shipped record itself, which keeps its own word.
+function QuestLearn.ShippedToBoth(questID, rec)
+    local shipped = type(ns.ForeverQuests) == "table" and ns.ForeverQuests[questID]
+    if type(shipped) ~= "table" or shipped == rec then return false end
+    if (tonumber(shipped.races) or 0) > 0 then return false end
+    local side = QuestLearn.SideOf(questID, shipped)
+    return side == nil or side == "AH"
+end
+
 --- The game's own title for a quest, or nil while it has not loaded one.
 function QuestLearn.GameTitle(questID)
     local log = _G.C_QuestLog
@@ -209,6 +220,11 @@ function QuestLearn:Lay(questID, rec)
         if row[4] ~= races then row[4] = races; added = true end
     end
     local side = row.learned and not races and QuestLearn.SideOf(questID, rec)
+    -- A taker's side never narrows a quest shipped open to both: it is only
+    -- the side of whoever took it, so the account's other side lost the
+    -- quest (bug pass, 2026-12-14, the same as Logic/DungeonQuests.lua's
+    -- OfferedToBoth). A save narrowed before heals at the next login.
+    if side and side ~= "AH" and QuestLearn.ShippedToBoth(questID, rec) then side = nil end
     if side then
         local races = SideRaces(side)
         if row[4] ~= races then row[4] = races; added = true end

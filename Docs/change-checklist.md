@@ -334,3 +334,39 @@ Check: Blackthornes UI loads after the five, so its bar is not built when
   the world comes in, and when the bar shows, hides or changes size.
 Why: Panels open at login were built before the bar, so nothing held them
   below it until they were closed and opened again (2026-12-12).
+
+## What is really on
+Lines: Items:Equipped\(|:WornNow\(
+Check: `Items:Equipped` is the gear a spec is judged against (the Main
+  Spec's own pieces while the Off Spec's gear is on). Anything about what
+  is really on (a hunt done, a piece to sell, a worn list) reads
+  `Items:WornNow`. tools/test_wornreads.lua lists every reader; a new one
+  goes there with why.
+Why: A tracked hunt never finished with the Off Spec's gear on, and the
+  Main Spec's set got the sell coin while it sat in the bags (2026-12-14).
+
+## Words read off the client
+Lines: :match\(|:find\(|:gmatch\(|SkillShown|WeaponSkills\.Shown|skill\.name|result\.skill|ignoredSkill
+Check: A tooltip line or other client text is read in all six languages,
+  never with one English sentence. A name the data keeps in English is
+  shown through its helper (`WeaponSkills.Shown`, `Compare.SkillShown`),
+  or only on English clients. tools/test_anylanguage.lua flags both.
+Why: School spell damage counted for nothing on other clients, and weapon
+  skill names showed in English inside German lines (2026-12-14), after
+  roll names (2026-12-07) and enchant names (2026-12-10).
+
+## A taker's side
+Lines: \bside\b.*=|SideRaces|OfferedToBoth|ShippedToBoth
+Check: The side of the character who met a quest never narrows one the
+  shipped data opens to both ("AH", or no side: checked by hand as both).
+  tools/test_sidesstayboth.lua walks every such quest.
+Why: The fifth time: a Horde alt seeing Willix the Importer took it from
+  the account's Alliance characters (2026-12-14).
+
+## Set Default and the All Addons pages
+Files: UI/Settings\.lua|UI/OneSettings\.lua
+Check: Set Default puts back every key a control writes, on the All
+  Addons pages too, with the rows drawn only when TomTom or Polestar is
+  there (tools/test_restoredefaults.lua draws them).
+Why: Set Default put the Every Arrow rows back but kept `arrowBy`, so the
+  arrow stayed ours (2026-12-14, found in Pets first).
