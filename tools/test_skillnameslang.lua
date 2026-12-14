@@ -48,6 +48,14 @@ for _, locale in ipairs({ "deDE", "ruRU" }) do
     env.chat = {}
     ns.WeaponSkills:Ignore(8)
     Says("the Ignore line", env.ChatText())
+    -- Ignored until trained: the tooltip's line names it too.
+    ns.Weights:Changed()
+    local ignored = ns.Compare:JudgeCarried("item:3")
+    suite.check(locale .. ": an ignored type is judged ignored", ignored and ignored.ignoredSkill == "Two-Handed Swords",
+        tostring(ignored and ignored.ignoredSkill))
+    Says("the ignored tooltip line", (ns.Compare:Describe(ignored)))
+    local _, ignoredLine = ns.Tooltip.VerdictPair(ignored)
+    Says("the tooltip's ignored verdict line", ignoredLine)
     ns.WeaponSkills:ShowAll(true)
 
     Says("the weapon master line", (ns.WeaponSkills:Describe("item:3")))

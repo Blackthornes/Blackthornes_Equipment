@@ -431,7 +431,7 @@ function Tooltip.VerdictPair(result)
     end
     local percent = result.percent and ("%+d%%"):format(math.floor(result.percent + 0.5)) or nil
     if verdict == "cantuse" and result.ignoredSkill then
-        return label, L.Format("Ignored until you train %s", result.ignoredSkill)
+        return label, L.Format("Ignored until you train %s", Compare.SkillShown(result.ignoredSkill))
     elseif verdict == "cantuse" then
         return label, L["Can't use this"]
     elseif verdict == "upgrade" then
