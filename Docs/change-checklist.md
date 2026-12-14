@@ -331,7 +331,9 @@ Why: Gear Road's goal said "Best gear before raids" and listed raid drops
 Lines: rawget\(_G, Glass\.BAR\)|BlackthornesUIBar
 Check: Blackthornes UI loads after the five, so its bar is not built when
   a panel open at login is. What is read from the bar is read again once
-  the world comes in, and when the bar shows, hides or changes size.
+  the world comes in, and when the bar shows, hides, changes size or is
+  moved (Unlock Bar: a drag ends in SetPoint and fires no OnSizeChanged).
+  Only a bar along the screen's top keeps windows below it.
 Why: Panels open at login were built before the bar, so nothing held them
   below it until they were closed and opened again (2026-12-12).
 

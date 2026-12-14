@@ -25,7 +25,10 @@
 --      one window's highest spot one bar further down (2026-12-10).
 --      A panel open at login is built before the bar: the bar is read
 --      again once the world comes in, and each time it shows, hides or
---      changes size (2026-12-12).
+--      changes size (2026-12-12). A bar the player unlocked and left
+--      lower down holds nothing under it, and windows follow the bar each
+--      time it is set in a new place: a drag fires no OnSizeChanged
+--      (Blackthornes UI's Unlock Bar, 2026-12-14).
 --   9. A hanging tab strip's picked tab is as solid as the tabs at rest,
 --      with a gold tint: it was see-through, so the world showed through
 --      Butler's Your Bags tab (2026-12-10).
@@ -367,6 +370,58 @@ do
     bar._shown = false
     bar:GetScript("OnHide")(bar)
     check("and lets go with the bar", later.clamp[3] == 0 and panel.clamp[3] == 6, later.clamp[3])
+    _G.BlackthornesUIBar = nil
+end
+
+-- 8d. Blackthornes UI's Unlock Bar (2026-12-14): the player can drag the
+-- bar anywhere. A bar left lower down holds no window under it, and the
+-- windows follow the bar each time it is set in a new place (a drag ends
+-- with SetPoint and fires no OnSizeChanged).
+do
+    local ns = Load("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    UIParent._top = 768
+    local hook = rawget(_G, "hooksecurefunc")
+    -- As the game's: runs after the method, on that one frame.
+    _G.hooksecurefunc = function(object, method, fn)
+        local real = object[method]
+        object[method] = function(...)
+            real(...)
+            fn(...)
+        end
+    end
+    local bar = env.Stub({ _shown = true, _top = 768 })
+    bar.GetBottom = function(self) return self._top - 31 end
+    _G.BlackthornesUIBar = bar
+    local drop = 31 + Glass.BAR_GAP
+    check("a bar along the top counts", Glass.BarDrop() == drop, Glass.BarDrop())
+
+    local panel = Window(ns)
+    panel.SetClampRectInsets = function(self, l, r, t, b) self.clamp = { l, r, t, b } end
+    panel.GetClampRectInsets = function(self)
+        local c = rawget(self, "clamp") or { 0, 0, 0, 0 }
+        return c[1], c[2], c[3], c[4]
+    end
+    Theme.Fill(panel, "window")
+    panel:SetClampRectInsets(0, 0, 6, 0)
+    check("a window is held below the bar", panel.clamp[3] == 6 + drop, panel.clamp[3])
+
+    -- Dragged down the screen and let go.
+    bar._top = 400
+    bar:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 300, -368)
+    check("a bar left lower down doesn't count", Glass.BarDrop() == 0, Glass.BarDrop())
+    check("the window follows: it may go up to the top again", panel.clamp[3] == 6, panel.clamp[3])
+
+    -- Let go a hair under the top, it still counts.
+    bar._top = 767
+    bar:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 300, -1)
+    check("a bar a hair under the top still counts", panel.clamp[3] == 6 + 32 + Glass.BAR_GAP, panel.clamp[3])
+
+    -- Bar Location: Set Default puts it back along the top.
+    bar._top = 768
+    bar:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+    check("back along the top, the window is held below it again", panel.clamp[3] == 6 + drop, panel.clamp[3])
+    _G.hooksecurefunc = hook
     _G.BlackthornesUIBar = nil
 end
 
