@@ -23,6 +23,17 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.11.9
+
+Fixes and changes:
+- A quest open to both sides stays open to all your characters, with its gear.
+- A tracked upgrade leaves the hunt when you put it on, even with your Off Spec gear on.
+- Your Main Spec gear is no longer marked to sell while your Off Spec gear or a fishing pole is on.
+- Weapon skill names show in your game's language.
+- Spell damage for one school, like Frost, counts on every language's game.
+- Set Default puts the "Arrow:" pick back.
+- Faded game windows take no clicks.
+
 ## 2.11.8
 
 Fixes and changes:
