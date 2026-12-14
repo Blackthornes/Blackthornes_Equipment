@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.11.9
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** A quest open to both sides stays open to all your characters, with its gear.
+- **Fix.** A tracked upgrade leaves the hunt when you put it on, even with your Off Spec gear on.
+- **Fix.** Your Main Spec gear is no longer marked to sell while your Off Spec gear or a fishing pole is on.
+- **Fix.** Weapon skill names show in your game's language.
+- **Fix.** Spell damage for one school, like Frost, counts on every language's game.
+- **Fix.** Set Default puts the "Arrow:" pick back.
+- **Fix.** Faded game windows take no clicks.
+
 ## 2.11.8
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
