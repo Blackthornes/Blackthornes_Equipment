@@ -158,7 +158,14 @@ do
         local share = gem.cross:GetWidth() / gem:GetWidth()
         check("drawn two thirds of the gem's width", math.abs(share - 0.66) < 0.01, share)
         local fr, fg, _, fa = gem.disc:GetVertexColor()
-        check("a calm red", math.abs(fr - 168 / 255) < 0.01 and math.abs(fg - 62 / 255) < 0.01 and fa > 0.9, fr)
+        check("a dark red at its rim", math.abs(fr - 142 / 255) < 0.01 and math.abs(fg - 51 / 255) < 0.01
+            and fa > 0.9, fr)
+        local lr, lg = gem.glassLight:GetVertexColor()
+        check("lit a calm red in its body", gem.glassLight:GetTexture():find("gem_light") ~= nil
+            and math.abs(lr - 194 / 255) < 0.01 and math.abs(lg - 88 / 255) < 0.01, lr)
+        check("a light inside its top", gem.glassShine:GetTexture():find("gem_shine") ~= nil)
+        check("a thin dark ring round it", gem.glassOutline:GetTexture():find("disc") ~= nil
+            and select(4, gem.glassOutline:GetVertexColor()) > 0.5)
         check("no edge of its own", select(4, gem.ring:GetVertexColor()) == 0)
         gem.PaintGlass(1)
         local er, eg, eb, ea = gem.ring:GetVertexColor()
@@ -170,6 +177,10 @@ do
         local oldShare = old.cross:GetWidth() / old:GetWidth()
         check("an older Blackthornes UI: its thin X, drawn bigger", type(oldTex) == "string"
             and oldTex:find("cross") ~= nil and math.abs(oldShare - 1.05) < 0.01, oldShare)
+        local flat = Gem(function(name) return name ~= "gem_light" end)
+        local flatRed = flat.disc:GetVertexColor()
+        check("without the light's art, one calm red", math.abs(flatRed - 168 / 255) < 0.01
+            and rawget(flat, "glassLight") == nil and rawget(flat, "glassOutline") == nil, flatRed)
     end
     check("reaches nowhere past its edges", select(1, ns.Titanforged.Reach(trim)) == 0)
     -- 7. Bronze Plate in glass.
@@ -225,6 +236,28 @@ do
     check("on, the knob turns gold", type(art) == "string" and art:find("knob_on") ~= nil, art)
     local point, _, _, x = switch.knob:GetPoint()
     check("centred where the round one was", point == "CENTER" and x == 27, x)
+    -- Blackthornes UI's proportions: groove a third of the height, the gold
+    -- in it a fifth (Tradeskills' test checks the diamond's size).
+    local tall = switch.box:GetHeight()
+    check("the groove a third of the switch's height",
+        math.abs(switch.glassGroove:GetHeight() - tall / 3) < 0.01, switch.glassGroove:GetHeight())
+    check("the gold in it a fifth", math.abs(switch.glassFill:GetHeight() - tall / 5) < 0.01,
+        switch.glassFill:GetHeight())
+    -- A button the game turns off fades its face, edge and gold words
+    -- together, as Blackthornes UI's own; Enable brings them back.
+    local game = ns.Widgets.CreateButton(Window(ns), "Go", function() end)
+    game.IsEnabled = function() return false end
+    game:GetScript("OnDisable")(game)
+    local gameFace = game.background
+    check("the game's Disable fades the face", math.abs(gameFace.plateAlpha[1] - 0.97 * Glass.DIM) < 0.01,
+        gameFace.plateAlpha[1])
+    local words = rawget(game.label, "_color")
+    check("its words stay gold", words and math.abs(words[1] - 230 / 255) < 0.01
+        and math.abs(words[2] - 188 / 255) < 0.01, words and words[1])
+    check("and its edge fades", Glass.EdgeColor(game)[4] < 0.2)
+    game.IsEnabled = function() return true end
+    game:GetScript("OnEnable")(game)
+    check("Enable brings it back", gameFace.plateAlpha[1] > 0.9, gameFace.plateAlpha[1])
     local portrait = ns.Titanforged:Dress(Window(ns), { title = "Window", portrait = true })
     check("a window that wore the portrait keeps its corner clear",
         portrait.plate and portrait.plate:IsShown() == false)
