@@ -1484,6 +1484,10 @@ function Weights:Changed()
     -- The finder's kept picks and the character sheet's slots too.
     if ns.Finder then pcall(ns.Finder.MarkStale, ns.Finder) end
     if ns.UI and ns.UI.RefreshSoon then pcall(ns.UI.RefreshSoon, ns.UI) end
+    -- The upgrade quest picks again under the new weights.
+    if ns.UpgradeQuest and ns.UpgradeQuest.UpdateSoon then
+        pcall(ns.UpgradeQuest.UpdateSoon, ns.UpgradeQuest)
+    end
 
     -- Tradeskills keeps its upgrade arrows per item until gear or talents
     -- change; tell it to ask again. Read only, inside a pcall, and nothing
