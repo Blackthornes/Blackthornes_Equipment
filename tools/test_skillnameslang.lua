@@ -60,6 +60,17 @@ for _, locale in ipairs({ "deDE", "ruRU" }) do
 
     Says("the weapon master line", (ns.WeaponSkills:Describe("item:3")))
     Says("the Learn line", ns.Tooltip.TrainerAnswer("item:3"))
+
+    -- "Show the trainer" from the chat line (bug hunt, 2026-12-15).
+    local label
+    ns.QuestArrow = ns.QuestArrow or {}
+    local aim = ns.QuestArrow.AimAtQuest
+    ns.QuestArrow.AimAtQuest = function(_, _, text) label = text end
+    env.chat = {}
+    ns.WeaponSkills:ShowMaster("item:3")
+    Says("the Show the Trainer chat line", env.ChatText())
+    Says("the arrow's label", label)
+    ns.QuestArrow.AimAtQuest = aim
 end
 
 suite.done()

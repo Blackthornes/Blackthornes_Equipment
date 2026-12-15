@@ -357,7 +357,11 @@ function WeaponSkills:Master(link)
         local ok, a, b, c, d = pcall(ns.NPCSpots.Place, ns.NPCSpots, pick.npc, name, zone, x, y)
         if ok and a then name, zone, x, y = a, b, c, d end
     end
-    return { name = name, zone = zone, x = x, y = y, skill = skillName }
+    -- The client's own word for the skill, as MasterOf gives it: the
+    -- English name showed on other clients (bug hunt, 2026-12-15).
+    local skill = WeaponTrainers.SKILLS[subclassID]
+    return { name = name, zone = zone, x = x, y = y,
+        skill = skill and SpellName(skill.spell) or skillName }
 end
 
 --- Point the quest arrow at the weapon master for an item's skill, and say
