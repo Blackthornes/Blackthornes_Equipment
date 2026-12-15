@@ -572,10 +572,14 @@ function WeightsPage:PickSpec(spec)
 end
 
 --- The class and spec the page starts on: the ones the player's gear is
---- judged by, else the first.
+--- judged by, else the first. When the spec in use changes (a new Main
+--- Spec picked, or new talents), the page moves to it, so a weight changed
+--- there is one that counts; a spec picked on the page stays until then.
 function WeightsPage:Start()
-    if self.class and Weights.SPECS[self.class] then return end
-    local playing, _, playerClass = Weights:CurrentSpec()
+    local playing, _, playerClass = Weights:MainSpec()
+    local inUse = tostring(playerClass) .. ":" .. tostring(playing)
+    if self.class and Weights.SPECS[self.class] and self.inUse == inUse then return end
+    self.inUse = inUse
     if playing and Weights.SPECS[playerClass] then
         self.class, self.spec = playerClass, playing
     else
