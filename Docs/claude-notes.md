@@ -5115,3 +5115,21 @@ run like the real-save rig in `Docs/handoff/equipment-stutter/`.
 ## Stat weights tuned (2026-12-15)
 
 Our own rounded numbers. Raid Bosses spell hit cap is 17. Retribution: spell power and holy damage 0.9, agility 0.7, hit 20, crit 15. Tanks: Protection warrior dodge 6, parry 6, block 2, crit 5, hit 9; Protection paladin dodge 6, parry 6, block 2, spell power 0.8; Bear dodge 6, crit 5. Players' own weights still win. Pinned in `tools/test_statweights.lua` and `tools/test_ratingsandcap.lua`.
+
+## The upgrade quest follows changed weights (2026-12-15)
+
+A player changed their own stat weights and the suggestions stayed the
+same. Two causes, both fixed and tested in `tools/test_questweights.lua`:
+
+- `UpgradeQuest:FollowWeights` (called from `Check` before `PickEmpty`)
+  keeps `weightsKey`, `Weights.generation` plus the Main Spec. When it
+  moves (a weight, the hit cap, Best Armor Only, the spec picked, or new
+  talents that move Auto), each tab whose quest was picked by the upgrade
+  quest itself picks again from a scan under the new weights. A quest
+  followed by hand (`quest.followed`) stays, and nothing is skipped. It
+  waits for the finder's scan (`recheck`) when there is none yet.
+  `Weights:Changed` calls `UpgradeQuest:UpdateSoon`.
+- The Stat Weights page kept the spec it first opened on for the whole
+  session. `WeightsPage:Start` now remembers the spec in use (`inUse`) and
+  moves to the new one when it changes; a spec picked on the page stays
+  until then. Weights for a spec not in use still change nothing, as meant.

@@ -1840,6 +1840,53 @@ function UpgradeQuest:Update()
     return ns.Items.Scoped(self.UpdateNow, self)
 end
 
+--- What the quests were last picked under: the weights (a stat, the hit
+--- cap, Best Armor Only, the Main Spec picked; Weights:Changed) and the
+--- Main Spec, which new talents can move by themselves.
+local function WeightsKey()
+    local Weights = ns.Weights
+    if not Weights then return "" end
+    local ok, spec = pcall(Weights.MainSpec, Weights)
+    return tostring(Weights.generation or 0) .. ":" .. tostring(ok and spec or "")
+end
+
+--- The weights changed since the quests were picked: a tab whose quest the
+--- upgrade quest picked by itself picks again, so it follows the new
+--- weights. A quest followed by hand stays, and nothing is skipped. Waits
+--- for the finder's scan under the new weights when there is none yet.
+function UpgradeQuest:FollowWeights(quests)
+    local key = WeightsKey()
+    if self.weightsKey == nil or self.weightsKey == key then
+        self.weightsKey = key
+        return
+    end
+    local mine = {}
+    for _, tab in ipairs(TABS) do
+        local quest = Valid(quests[tab.key])
+        if quest and not quest.followed then mine[#mine + 1] = tab.key end
+    end
+    if #mine == 0 then
+        self.weightsKey = key
+        return
+    end
+    local found, why = self:FreshScan()
+    if not found then
+        -- Looked at again once the scan is done; with none to be had, the
+        -- quests stay as they are.
+        if why == "waiting" then self.recheck = true else self.weightsKey = key end
+        return
+    end
+    self.weightsKey = key
+    local except = self:LetGoNow()
+    for _, tab in ipairs(mine) do
+        local quest = quests[tab]
+        local best = self:Choose(found, except, tab)
+        if best and best.pick.itemID ~= quest.itemID and self.TabOf(best.source) == tab then
+            self:Start(best.pick, best.source, best.why)
+        end
+    end
+end
+
 --- Keep a finished quest for the Upgrade Quest tab's Done list
 --- (UI/UpgradeQuestTab.lua), the newest DONE_KEPT of them.
 UpgradeQuest.DONE_KEPT = 30
@@ -1947,6 +1994,7 @@ function UpgradeQuest:Check()
         if Valid(quests[tab.key]) then self.states[tab.key] = "active" end
     end
 
+    self:FollowWeights(quests)
     self:PickEmpty()
     local quest = self:Current()
     self.state = quest and "active" or self.states[self:Tab()] or "none"
