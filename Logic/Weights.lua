@@ -141,8 +141,8 @@ local SPECS = {
             shieldTank = true,
             weights = {
                 stamina = 1.0, strength = 0.6, agility = 0.6, armor = 0.1,
-                defense = 1.2, dodge = 12, parry = 10, block = 6, blockValue = 0.4,
-                hit = 6, attackPower = 0.2, meleeDps = 2, rangedDps = 0.2,
+                defense = 1.2, dodge = 6, parry = 6, block = 2, blockValue = 0.4,
+                crit = 5, hit = 9, attackPower = 0.2, meleeDps = 2, rangedDps = 0.2,
             },
         },
     },
@@ -170,17 +170,17 @@ local SPECS = {
             shieldTank = true,
             weights = {
                 stamina = 1.0, strength = 0.5, agility = 0.4, intellect = 0.3,
-                armor = 0.08, defense = 1.0, dodge = 10, parry = 8, block = 6,
-                blockValue = 0.3, spellPower = 0.5, meleeDps = 2,
+                armor = 0.08, defense = 1.0, dodge = 6, parry = 6, block = 2,
+                blockValue = 0.3, spellPower = 0.8, meleeDps = 2,
                 holyDamage = 0.5,
             },
         },
         ret = {
             name = "Retribution",
             weights = {
-                strength = 1.0, agility = 0.3, stamina = 0.5, intellect = 0.3,
-                attackPower = 0.45, crit = 12, hit = 14, spellPower = 0.3,
-                armor = 0.02, meleeDps = 7, holyDamage = 0.3,
+                strength = 1.0, agility = 0.7, stamina = 0.5, intellect = 0.3,
+                attackPower = 0.45, crit = 15, hit = 20, spellPower = 0.9,
+                armor = 0.02, meleeDps = 7, holyDamage = 0.9,
             },
         },
     },
@@ -408,7 +408,7 @@ local SPECS = {
             name = "Bear Tank",
             weights = {
                 stamina = 1.0, armor = 0.12, agility = 0.8, defense = 1.0,
-                dodge = 12, strength = 0.5, hit = 8, crit = 4,
+                dodge = 6, strength = 0.5, hit = 8, crit = 5,
                 attackPower = 0.2, meleeDps = 3,
             },
         },

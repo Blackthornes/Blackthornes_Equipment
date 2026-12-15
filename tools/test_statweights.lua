@@ -17,8 +17,18 @@ suite.check("at 3% hit, 1% more still counts in full",
 local destro = SPECS.WARLOCK.destro.weights
 suite.check("Destruction weighs crit below hit", destro.spellCrit == 8 and destro.spellHit == 12)
 local ret = SPECS.PALADIN.ret.weights
-suite.check("Retribution weighs hit 14", ret.hit == 14)
-suite.check("Retribution puts agility with intellect", ret.agility == 0.3)
+suite.check("Retribution weighs hit 20", ret.hit == 20)
+suite.check("Retribution weighs crit 15, spell power 0.9, holy damage 0.9",
+    ret.crit == 15 and ret.spellPower == 0.9 and ret.holyDamage == 0.9)
+local wprot = SPECS.WARRIOR.prot.weights
+suite.check("Protection warrior: dodge 6, parry 6, block 2, crit 5, hit 9",
+    wprot.dodge == 6 and wprot.parry == 6 and wprot.block == 2 and wprot.crit == 5 and wprot.hit == 9)
+local pprot = SPECS.PALADIN.prot.weights
+suite.check("Protection paladin: dodge 6, parry 6, block 2, spell power 0.8",
+    pprot.dodge == 6 and pprot.parry == 6 and pprot.block == 2 and pprot.spellPower == 0.8)
+local bear = SPECS.DRUID.bear.weights
+suite.check("Bear: dodge 6, crit 5, armor kept", bear.dodge == 6 and bear.crit == 5 and bear.armor == 0.12)
+suite.check("Retribution weighs agility 0.7", ret.agility == 0.7)
 suite.check("Shadow weighs crit 6", SPECS.PRIEST.shadow.weights.spellCrit == 6)
 local enh = SPECS.SHAMAN.enhancement.weights
 suite.check("Enhancement still leans on strength",
@@ -38,7 +48,7 @@ suite.check("spell haste rating counts as haste", math.abs((stats.haste or 0) - 
 
 -- Haste is worth what the spec's crit is; expertise a quarter of weapon hit.
 suite.check("Destruction weighs haste like its crit", destro.haste == 8, destro.haste)
-suite.check("Retribution weighs expertise 3.5", ret.expertise == 3.5, ret.expertise)
+suite.check("Retribution weighs expertise 5", ret.expertise == 5, ret.expertise)
 suite.check("casters weigh no expertise", destro.expertise == nil)
 suite.check("hunters weigh no expertise", SPECS.HUNTER.beast.weights.expertise == nil)
 suite.check("a tank with no crit weight weighs no haste", SPECS.PALADIN.prot.weights.haste == nil)

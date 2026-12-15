@@ -160,12 +160,12 @@ end
 --
 -- Hit Cap: in Settings picks the target. Same Level (the default) uses the
 -- numbers above; Raid Bosses, three levels higher, need 8% for weapons
--- (spells keep 4%, as no other number is known). Kept per character in
+-- and 17% for spells. Kept per character in
 -- BlackthornesEquipmentCharDB.hitCap ("raid", or nil for Same Level).
 --------------------------------------------------------------------------------
 
 Compare.HIT_CAP = { melee = 5, spell = 4 }
-Compare.RAID_HIT_CAP = { melee = 8, spell = 4 }
+Compare.RAID_HIT_CAP = { melee = 8, spell = 17 }
 
 --- "raid" when this character aims at raid bosses, else "same".
 function Compare.HitTarget()
