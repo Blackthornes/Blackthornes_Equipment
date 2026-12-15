@@ -18,6 +18,8 @@
 --      SetGradient), so a fade must paint each piece again.
 --   7. Buttons are Bronze Plate in glass: solid dark faces, the main one
 --      bronze, never the solid gold the owner turned down (2026-12-10).
+--      Square, in a thin gold edge, with a bevel lit from above; switches
+--      a groove with a diamond knob (the new look, 2026-12-15).
 --   8. Windows and panels on their own keep below Blackthornes UI's bar:
 --      the Your Run card sat over it (2026-12-10). The insets a window
 --      reads back are the house's own, so reading them and setting them
@@ -91,6 +93,8 @@ do
     local face = env.Stub()
     Theme.PaintPlate(face, false, 0, false)
     check("buttons wear the house plate", face.plateTop and face.plateTop[1] < 0.5)
+    local houseSwitch = ns.Widgets.CreateSwitch(Window(ns), "Test:", function() end, false)
+    check("the house switch", rawget(houseSwitch, "glassSwitch") == nil)
 end
 
 -- 2. With Blackthornes UI loaded.
@@ -177,16 +181,50 @@ do
         and plain.plateAlpha[1] >= 0.9 and plain.plateAlpha[2] >= 0.9, plain.plateTop and plain.plateTop[1])
     check("lighter at the top", plain.plateTop and plain.plateTop[1] > plain.plateBottom[1])
     check("a switch that is on is bronze", on.plateTop and on.plateTop[1] > on.plateTop[3]
-        and on.plateTop[1] < 0.45 and on.plateAlpha[1] >= 0.9, on.plateTop and on.plateTop[1])
+        and on.plateTop[1] < 0.6 and on.plateAlpha[1] >= 0.9, on.plateTop and on.plateTop[1])
     check("held, a step darker", held.plateTop and held.plateTop[1] < on.plateTop[1])
     local main = ns.Widgets.CreateButton(Window(ns), "Go", function() end, { primary = true })
     local face = main and main.background
     check("the main button is bronze, never solid gold", face and rawget(face, "glassMain") == nil
-        and face.plateTop[1] < 0.45 and face.plateTop[1] > face.plateTop[3], face and face.plateTop and face.plateTop[1])
+        and face.plateTop[1] < 0.6 and face.plateTop[1] > face.plateTop[3], face and face.plateTop and face.plateTop[1])
     if main and main.Light then main.Light(1) end
     check("under the mouse the bronze lights", face and face.plateTop[1] > on.plateTop[1])
     local _, _, _, shadow = Theme.Unpack("plateShadow")
     check("the words keep their black shadow", shadow == 1, shadow)
+
+    -- Square Bronze Plate with a bevel lit from above, in a thin gold edge,
+    -- and switches as a groove with a diamond knob (the new look,
+    -- 2026-12-15). The file is the same in all five; Tradeskills' test
+    -- reads the colors drawn.
+    local Glass = ns.GlassLook
+    local lit, down = env.Stub(), env.Stub()
+    Theme.PaintPlate(lit, false, 1, false)
+    Theme.PaintPlate(down, false, 0, true)
+    check("under the mouse a plain face lightens a step", lit.plateTop[1] > plain.plateTop[1])
+    check("held, a plain face sinks: darker at the top", down.plateTop[1] < down.plateBottom[1])
+    local button = ns.Widgets.CreateButton(Window(ns), "Go", function() end)
+    check("a button has a dark line along its foot", rawget(button, "glassBevel") ~= nil)
+    local edges = rawget(button, "borderTextures")
+    check("its edges take the glass's color", type(edges) == "table" and rawget(edges[1], "glassEdge") == true)
+    local rest = Glass.EdgeColor(button)
+    check("a thin gold edge", math.abs(rest[1] - 230 / 255) < 0.01 and math.abs(rest[4] - 0.38) < 0.01, rest[4])
+    local value = ns.Motion.Value
+    ns.Motion.Value = function() return 1 end
+    local hot = Glass.EdgeColor(button)
+    ns.Motion.Value = value
+    check("brighter under the mouse", hot[4] > 0.7, hot[4])
+    local hasArt = Glass.HasArt
+    Glass.HasArt = function() return true end
+    local switch = ns.Widgets.CreateSwitch(Window(ns), "Test:", function() end, false)
+    Glass.HasArt = hasArt
+    check("a switch is a groove with a diamond knob", rawget(switch, "glassSwitch") == true
+        and rawget(switch, "glassFill") ~= nil)
+    switch.knob.SetTexture = function(self, path) self._art = path end
+    switch:SetChecked(true)
+    local art = rawget(switch.knob, "_art")
+    check("on, the knob turns gold", type(art) == "string" and art:find("knob_on") ~= nil, art)
+    local point, _, _, x = switch.knob:GetPoint()
+    check("centred where the round one was", point == "CENTER" and x == 27, x)
     local portrait = ns.Titanforged:Dress(Window(ns), { title = "Window", portrait = true })
     check("a window that wore the portrait keeps its corner clear",
         portrait.plate and portrait.plate:IsShown() == false)
