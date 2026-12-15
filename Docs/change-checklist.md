@@ -191,7 +191,9 @@ Lines: Sources\.[A-Z]+\[|SourcesFor|NoSources
 Check: Anything that adds or takes away a place to get gear while the
   game runs (a quest or vendor learned, a quest handed in, a filter that
   hides sources) calls `Finder:SourcesMoved()`. The finder remembers gear
-  with nowhere to get it and skips it until that call.
+  with nowhere to get it, and the places found for the rest
+  (`Finder:KeptPlaces`), until that call. A vendor place field read from
+  the save is laid on in `FreshVendor`, not kept.
 Why: Scans worked out sources for about 2,400 items with none on every
   scan; the memo that skips them goes stale without the call (2026-12-01).
 
