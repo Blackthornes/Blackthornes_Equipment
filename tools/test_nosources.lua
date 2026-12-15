@@ -14,6 +14,10 @@
 --      a level, a quest that can be done again, a listing on the auction
 --      house.
 --   4. A sliced scan rests while it walks the item table.
+--   5. The places found for gear are kept between scans too (a scan made
+--      about 13 MB of garbage, most of it working out places again,
+--      2026-12-15), and still follow a vendor's price and spot seen in
+--      game, a quest picked up that a drop needs, and the zone.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("nosources")
@@ -194,6 +198,71 @@ Finder:MarkStale()
 suite.check("on the auction house it is listed", Listed(Scan(), 1108))
 _G.BlackthornesTS = nil
 ns.AuctionGear.list, ns.AuctionGear.ids = nil, nil
+
+--------------------------------------------------------------------------------
+-- 5. Places kept between scans
+--------------------------------------------------------------------------------
+
+Finder.SourcesFor = realSources
+local player = Finder:Player()
+local first = Finder:SourcesFor(1001, player)
+suite.check("a second ask with nothing changed hands back the kept places",
+    Finder:SourcesFor(1001, Finder:Player()) == first)
+
+ns.db.vendorPrices = { [1001] = 555 }
+local priced = Finder:SourcesFor(1001, Finder:Player())[1]
+suite.check("a vendor price seen in game shows at once", priced.price == 555 and priced.priceSeen, priced.price)
+ns.db.vendorPrices = nil
+priced = Finder:SourcesFor(1001, Finder:Player())[1]
+suite.check("and without it the data's price is back", priced.price == 100 and not priced.priceSeen, priced.price)
+
+ns.db.npcSpots = { [1] = { "Corina Steele", "Westfall", 50.5, 40.5 } }
+local spot = Finder:SourcesFor(1001, Finder:Player())[1]
+suite.check("a vendor seen standing elsewhere shows at once", spot.zone == "Westfall" and spot.x == 50.5, spot.zone)
+ns.db.npcSpots = nil
+spot = Finder:SourcesFor(1001, Finder:Player())[1]
+suite.check("and the data's spot is back without it", spot.zone == "Elwynn Forest" and spot.x == 41.5, spot.zone)
+
+Finder:SourcesMoved()
+suite.check("a place opening works them out afresh", Finder:SourcesFor(1001, Finder:Player()) ~= first)
+
+-- A drop that needs a quest in the log (Sources.HOLD): picking it up
+-- takes it off the chain.
+S.QUESTS[16] = { "Held Drop", 15, 18, 0, 0, "Marshal Dughan", 12, 42, 65, "" }
+S.QUESTS[26] = { "Keep Me", 15, 18, 0, 0, "Marshal Dughan", 12, 42, 65, "" }
+S.ITEMS[1109] = { 15, 15, 0, 0, 0, q = { 16 } }
+local oldHold = S.HOLD
+S.HOLD = { [16] = 26 }
+Finder:SourcesMoved()
+local onQuest = {}
+_G.C_QuestLog.IsOnQuest = function(questID) return onQuest[questID] == true end
+local held = Finder:SourcesFor(1109, Finder:Player())[1]
+suite.check("the held quest is on the chain first", held and held.chain == 1, held and held.chain)
+onQuest[26] = true
+Finder:OnQuestLog("QUEST_ACCEPTED", 26)
+held = Finder:SourcesFor(1109, Finder:Player())[1]
+suite.check("picked up, it is off the chain", held and held.chain == 0, held and held.chain)
+onQuest[26] = nil
+Finder:OnQuestLog("QUEST_REMOVED", 26)
+held = Finder:SourcesFor(1109, Finder:Player())[1]
+suite.check("dropped again, it is back on the chain", held and held.chain == 1, held and held.chain)
+S.HOLD, S.ITEMS[1109], S.QUESTS[16], S.QUESTS[26] = oldHold, nil, nil, nil
+_G.C_QuestLog.IsOnQuest = function() return false end
+
+-- The zone the character stands in comes first, and the kept list keeps
+-- its own order.
+S.NPCS[3] = { "Far Vendor", 40, 50, 50, "A" }
+S.ZONES[40] = "Westfall"
+S.ITEMS[1110] = { 15, 15, 0, 0, 100, v = { 3, 0, 1, 0 } }
+Finder:SourcesMoved()
+_G.GetRealZoneText = function() return "Westfall" end
+local here = Finder:SourcesFor(1110, Finder:Player())
+_G.GetRealZoneText = function() return "Elwynn Forest" end
+local home = Finder:SourcesFor(1110, Finder:Player())
+suite.check("the vendor in the zone you stand in comes first",
+    here[1].zone == "Westfall" and home[1].zone == "Elwynn Forest", here[1].zone .. " " .. home[1].zone)
+S.ITEMS[1110], S.NPCS[3] = nil, nil
+Finder:SourcesMoved()
 
 --------------------------------------------------------------------------------
 -- 4. A sliced scan rests while it walks the item table

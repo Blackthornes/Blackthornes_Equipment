@@ -100,6 +100,8 @@ function Finder.LayForeverItems(client, sources, crafts)
             craft[4], craft[5], craft[6], craft[7] = row[1], row[2], row[3], row[4]
         end
     end
+    -- Levels and prices moved: places worked out before are let go.
+    if Finder.SourcesMoved then Finder:SourcesMoved() end
 end
 
 Finder.LayForeverItems(ns.ForeverItems, ns.Sources and ns.Sources.ITEMS, ns.Crafts and ns.Crafts.ITEMS)
@@ -681,32 +683,31 @@ function Finder.CraftInClosedRaid(itemID)
     return false
 end
 
---- Every place this character can get an item from now, as a list of
---- tables { kind, ... }, vendors first, then quests, then dungeons.
-function Finder:SourcesFor(itemID, player)
+-- The vendor, quest and dungeon places found for an item, kept between
+-- scans (Finder:KeptPlaces): working them out again for every item each
+-- scan made most of a scan's garbage, about 13 MB (2026-12-15). They are
+-- dropped with the "nowhere" list (Finder:NoSources) when anything that
+-- could move them changes. Crafts, the auction house and the zone order
+-- move by themselves and are laid on fresh at each ask. An item with a
+-- done quest left out is never kept, as for the "nowhere" list.
+local BLOCKED = {}
+
+--- An item's vendor, quest and dungeon places for this character, worked
+--- out from the data: a list, whether a done quest was left out, and true
+--- when the item is not for this level, class or race at all. Nil for an
+--- item the data has no row for.
+function Finder:PlacesFor(itemID, player)
     local S = ns.Sources
     -- Gear only seen on Forever has no Classic entry; the game says what
     -- level it needs when it is judged.
     local item = S.ITEMS[itemID] or NO_ITEM
     local seen = S.FOREVER and S.FOREVER[itemID]
-    -- Gear players make: whoever on the account can make it, or where to
-    -- learn it (Logic/Crafting.lua).
-    local craft = ns.Crafting and ns.Crafting:SourceFor(itemID, player, Band)
-    -- Never from a material found only in a raid not open yet.
-    if craft and Finder.CraftInClosedRaid(itemID) then craft = nil end
-    -- On the auction house at Tradeskills' last scan (Logic/AuctionGear.lua).
-    local auction = ns.AuctionGear and ns.AuctionGear:Source(itemID)
-    if not S.ITEMS[itemID] and not seen then
-        local only = {}
-        only[#only + 1] = craft
-        only[#only + 1] = auction
-        return only
-    end
+    if not S.ITEMS[itemID] and not seen then return nil end
 
     local found = {}
     if item[1] > player.level or not Allows(item[3], player.classBit)
         or not Allows(item[4], player.raceBit) then
-        return found
+        return found, false, true
     end
     -- A quest left out only for being done: told to the caller (the second
     -- return), since a quest that can be done again would open it again.
@@ -724,6 +725,7 @@ function Finder:SourcesFor(itemID, player)
             found[#found + 1] = {
                 kind = "vendor", name = name, zone = zone, x = x, y = y,
                 price = seenPrice or item[5], priceSeen = seenPrice ~= nil, limited = vendors[i + 1] > 0,
+                npcID = vendors[i], dataPrice = item[5],
             }
         end
     end
@@ -802,30 +804,100 @@ function Finder:SourcesFor(itemID, player)
         end
     end
 
-    found[#found + 1] = craft
-    found[#found + 1] = auction
+    return found, doneQuest, false
+end
+
+--- The places kept for this character as it is now, by item ID:
+--- { list, doneQuest } or BLOCKED. Dropped with Finder:NoSources.
+function Finder:KeptPlaces(player)
+    self:NoSources(player)
+    local kept = self.noSources
+    kept.places = kept.places or {}
+    return kept.places
+end
+
+--- A kept vendor place, brought up to date with what was seen in game
+--- since: where the vendor stands and what it charges
+--- (Logic/NPCSpots.lua). Both are read from the save, no new tables.
+local function FreshVendor(source, itemID)
+    local npc = ns.Sources.NPCS[source.npcID]
+    if not npc then return end
+    local name, zone, x, y = npc[1], ZoneName(npc[2]), npc[3], npc[4]
+    if ns.NPCSpots then name, zone, x, y = ns.NPCSpots:Place(source.npcID, name, zone, x, y) end
+    local seenPrice = ns.NPCSpots and ns.NPCSpots:Price(itemID)
+    source.name, source.zone, source.x, source.y = name, zone, x, y
+    source.price, source.priceSeen = seenPrice or source.dataPrice, seenPrice ~= nil
+end
+
+--- Every place this character can get an item from now, as a list of
+--- tables { kind, ... }, vendors first, then quests, then dungeons, crafts
+--- and the auction house. Read only: the list may be the kept one.
+function Finder:SourcesFor(itemID, player)
+    local places = self:KeptPlaces(player)
+    local entry = places[itemID]
+    if entry == nil then
+        local list, doneQuest, blocked = self:PlacesFor(itemID, player)
+        if blocked then
+            entry = BLOCKED
+        elseif list then
+            entry = { list, doneQuest }
+        else
+            entry = false
+        end
+        -- Not kept when a done quest was left out: a quest that can be
+        -- done again opens it again with no event to say so.
+        if not (list and doneQuest) then places[itemID] = entry end
+    end
+    if entry == BLOCKED then return {}, false end
+
+    -- Gear players make: whoever on the account can make it, or where to
+    -- learn it (Logic/Crafting.lua).
+    local craft = ns.Crafting and ns.Crafting:SourceFor(itemID, player, Band)
+    -- Never from a material found only in a raid not open yet.
+    if craft and Finder.CraftInClosedRaid(itemID) then craft = nil end
+    -- On the auction house at Tradeskills' last scan (Logic/AuctionGear.lua).
+    local auction = ns.AuctionGear and ns.AuctionGear:Source(itemID)
+    if not entry then
+        local only = {}
+        only[#only + 1] = craft
+        only[#only + 1] = auction
+        return only
+    end
+
+    local found, doneQuest = entry[1], entry[2]
+    for _, source in ipairs(found) do
+        if source.kind == "vendor" then FreshVendor(source, itemID) end
+    end
 
     -- Somewhere in the zone the character is standing in comes first: a
     -- vendor down the road beats the same item across the world.
+    local count = #found + (craft and 1 or 0) + (auction and 1 or 0)
+    local inZone = 0
     if player.zone then
-        -- Most gear has nothing in this zone, or nothing out of it: then
-        -- the order stands as it is and no new lists are made.
-        local inZone = 0
         for _, source in ipairs(found) do
             if source.zone == player.zone then inZone = inZone + 1 end
         end
-        if inZone > 0 and inZone < #found then
-            local here, there = {}, {}
-            for _, source in ipairs(found) do
-                local list = source.zone == player.zone and here or there
-                list[#list + 1] = source
-            end
-            for _, source in ipairs(there) do here[#here + 1] = source end
-            found = here
-        end
+        if craft and craft.zone == player.zone then inZone = inZone + 1 end
+        if auction and auction.zone == player.zone then inZone = inZone + 1 end
     end
+    -- Most gear has no craft or sale, and nothing in this zone or nothing
+    -- out of it: then the kept list is handed back as it is.
+    if count == #found and (inZone == 0 or inZone == count) then return found, doneQuest end
 
-    return found, doneQuest
+    local all = {}
+    for _, source in ipairs(found) do all[#all + 1] = source end
+    all[#all + 1] = craft
+    all[#all + 1] = auction
+    if inZone > 0 and inZone < count then
+        local here, there = {}, {}
+        for _, source in ipairs(all) do
+            local list = source.zone == player.zone and here or there
+            list[#list + 1] = source
+        end
+        for _, source in ipairs(there) do here[#here + 1] = source end
+        all = here
+    end
+    return all, doneQuest
 end
 
 --- The item IDs a scan looks at for this character: in level range, lowest
@@ -896,6 +968,20 @@ end
 -- row or on sale is always worked out in full.
 --------------------------------------------------------------------------------
 
+--- A quest picked up or dropped: places move only when a drop needs it
+--- held (Sources.HOLD).
+function Finder:OnQuestLog(_, questID)
+    local ok, id = pcall(function() return tonumber(questID) end)
+    local holds = ns.Sources and ns.Sources.HOLD
+    if not (ok and id and type(holds) == "table") then return end
+    for _, hold in pairs(holds) do
+        if hold == id then
+            self:SourcesMoved()
+            return
+        end
+    end
+end
+
 --- Something that can open a new place to get gear changed.
 function Finder:SourcesMoved()
     self.sourceLooks = (self.sourceLooks or 0) + 1
@@ -908,15 +994,18 @@ function Finder:NoSources(player)
     local kept = self.noSources
     -- One scan asks for every item with the same `player`: the key is made
     -- once for it. The filters and the counter are still looked at.
-    if kept and kept.player == player and kept.looks == (self.sourceLooks or 0) then return kept.none end
+    if kept and kept.player == player and kept.looks == (self.sourceLooks or 0)
+        and kept.raids == Finder.RAIDS_NOT_OPEN then
+        return kept.none
+    end
     local key = table.concat({ tostring(player.level), tostring(player.faction), tostring(player.classBit),
         tostring(player.raceBit), tostring(self:SoloOnly()), tostring(self:QuestLevelsAbove()),
         tostring(self.sourceLooks or 0) }, "|")
     if not kept or kept.key ~= key or kept.items ~= S.ITEMS or kept.quests ~= S.QUESTS
         or kept.npcs ~= S.NPCS or kept.dungeons ~= S.DUNGEONS or kept.bosses ~= S.BOSSES
-        or kept.forever ~= S.FOREVER then
+        or kept.forever ~= S.FOREVER or kept.raids ~= Finder.RAIDS_NOT_OPEN then
         kept = { key = key, items = S.ITEMS, quests = S.QUESTS, npcs = S.NPCS, dungeons = S.DUNGEONS,
-            bosses = S.BOSSES, forever = S.FOREVER, none = {} }
+            bosses = S.BOSSES, forever = S.FOREVER, raids = Finder.RAIDS_NOT_OPEN, none = {} }
         self.noSources = kept
     end
     kept.player, kept.looks = player, self.sourceLooks or 0
@@ -2375,6 +2464,11 @@ function Finder:OnEnable()
         Finder:OnItemAnswer(itemID, success)
     end)
     ns.RegisterEvent(self, "QUEST_TURNED_IN", self.OnQuestTurnedIn)
+    -- A drop that needs a quest in the log (Sources.HOLD) moves when that
+    -- quest is picked up or dropped.
+    for _, event in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED" }) do
+        ns.RegisterEvent(self, event, self.OnQuestLog)
+    end
     ns.RegisterEvent(self, "TRAIT_CONFIG_UPDATED", self.ForgetVerdicts)
     -- Passed on only when a skill is learned or dropped (ns.NothingChanged),
     -- never for a skill point.
