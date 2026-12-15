@@ -23,6 +23,17 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.12.0
+
+- Raid Bosses caps spell hit at 17%. Retribution and tank stat weights are tuned. Weights you set yourself still win.
+
+Fixes and changes:
+- At a quest hand-in, every reward you can choose from shows.
+- A level-up no longer makes Equipment read every item again.
+- Gear scans keep the places they found between scans, and finish sooner.
+- Selling many items at a vendor no longer stutters.
+- Windows with buttons the game guards in a fight wait for the fight to end before they move below Blackthornes UI's bar.
+
 ## 2.11.10
 
 Fixes and changes:

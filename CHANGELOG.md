@@ -4,6 +4,17 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.12.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Stat Weights:** Raid Bosses caps spell hit at 17%. Retribution weighs spell power, holy damage, agility, hit and crit higher. Protection warriors, Protection paladins and Bear tanks weigh crit in place of dodge, parry and block. Weights you set yourself still win.
+- **Fix.** At a quest hand-in, every reward you can choose from shows.
+- **Fix.** A level-up no longer makes Equipment read every item again.
+- **Fix.** Gear scans keep the places they found between scans, and finish sooner.
+- **Fix.** Selling many items at a vendor no longer stutters.
+- **Fix.** Windows with buttons the game guards in a fight wait for the fight to end before they move below Blackthornes UI's bar.
+
 ## 2.11.10
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
