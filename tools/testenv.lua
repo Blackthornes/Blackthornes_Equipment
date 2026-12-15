@@ -287,7 +287,7 @@ function env.InstallItems(items, worn, bags, level)
         GetItemInfo = function(link)
             local item = Known(link)
             if not item then return nil end
-            return "Item", link, 2, 10, item.minLevel or 1, "Armor", "Leather", 1,
+            return "Item", link, item.quality or 2, 10, item.minLevel or 1, "Armor", "Leather", 1,
                 item.loc, "icon", 100, item.class, item.subclass, item.bind
         end,
         GetItemStats = function(link)

@@ -13,7 +13,9 @@
 --      a third as long in each frame, and still finishes.
 --   2. An open page asking for the same scan hurries it to the full share.
 --   3. A link's stats are asked of the game once a session, until the
---      game loads the item again or the character gains a level.
+--      game loads the item again. A level gained reads again only gear
+--      that grows with the level (an heirloom): the rest stays kept
+--      (2026-12-15, a level-up read about 1,000 stats again).
 --   4. What a tooltip said of an item is kept in the save: a new session
 --      reads no tooltip for it.
 --   5. Another build of the game, or a week gone by, starts the facts
@@ -29,7 +31,10 @@ local ITEMS = {
     ["item:800"] = Piece("INVTYPE_HEAD", 5),
     ["item:900"] = Piece("INVTYPE_CHEST", 10),
     ["item:901"] = Piece("INVTYPE_CHEST", 14),
+    ["item:802"] = Piece("INVTYPE_HEAD", 3),
+    ["item:803:0:0:0:0:0:0:0:20:5"] = Piece("INVTYPE_FEET", 4),
 }
+ITEMS["item:802"].quality = 7
 
 local tips, statsAsked = 0, 0
 local secret = false
@@ -174,11 +179,18 @@ statsAsked = 0
 Items:Stats("item:800")
 suite.check("another item's stay kept", statsAsked == 0, statsAsked)
 
+Items:Stats("item:802")
+Items:Stats("item:803:0:0:0:0:0:0:0:20:5")
+local keptBefore = Items.StatsKept()
 ns.eventFrame:GetScript("OnEvent")(ns.eventFrame, "PLAYER_LEVEL_UP", 21)
 RunFrames()
 statsAsked = 0
 Items:Stats("item:800")
-suite.check("a level gained reads them afresh", statsAsked == 1, statsAsked)
+suite.check("a level gained keeps gear that does not grow with it", statsAsked == 0, statsAsked)
+Items:Stats("item:802")
+suite.check("and reads an heirloom's afresh", statsAsked == 1, statsAsked)
+suite.check("a link with the old level in it is let go", Items.StatsKept() == keptBefore - 1, Items.StatsKept() .. " of " .. keptBefore)
+suite.check("Items.Scales tells them apart", Items.Scales("item:802") and not Items.Scales("item:800"))
 
 statsAsked = 0
 suite.check("an item the client does not know keeps nothing",

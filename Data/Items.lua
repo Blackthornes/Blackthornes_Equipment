@@ -181,9 +181,9 @@ function Items:Info(link)
     local _, _, _, equipLoc, _, classID, subclassID =
         Call(INSTANT, link)
 
-    local name, minLevel, fullLoc, fullClass, fullSub
+    local name, quality, minLevel, fullLoc, fullClass, fullSub
     if not Items.Hold(link) then
-        name, _, _, _, minLevel, _, _, _, fullLoc, _, _, fullClass, fullSub =
+        name, _, quality, _, minLevel, _, _, _, fullLoc, _, _, fullClass, fullSub =
             Call(ITEM_INFO, link)
     end
 
@@ -198,6 +198,7 @@ function Items:Info(link)
         classID = tonumber(classID),
         subclassID = tonumber(subclassID),
         minLevel = name and tonumber(minLevel) or nil,
+        quality = name and tonumber(quality) or nil,
     }
     -- Kept only with its name in: until then the level it needs is missing.
     if name then infoOf[link] = info end
@@ -218,8 +219,10 @@ end
 -- client had the whole item. The game makes a new table for every answer
 -- and a scan asked about a thousand links, each scan. A link's stats don't
 -- change while it is loaded, so they are kept until the game says the item
--- loaded again (Items:OnItemInfo) or the character gains a level
--- (Items.ForgetStats). Read only: never change a table Stats hands back.
+-- loaded again (Items:OnItemInfo). A level gained drops only gear whose
+-- stats grow with the level (Items.Scales, Items.ForgetScaling): dropping
+-- them all read about 1,000 stats again at every level-up (2026-12-15).
+-- Read only: never change a table Stats hands back.
 local statsOf = {}
 
 --- The raw stats table for a link (ITEM_MOD_* keys), or nil. Read only.
@@ -250,6 +253,38 @@ end
 function Items.ForgetStats(itemID)
     itemID = tonumber(itemID)
     if itemID then statsOf[itemID] = nil else statsOf = {} end
+end
+
+-- The game's quality for gear that grows with the character's level.
+Items.HEIRLOOM = 7
+
+--- Does this link's gear grow with the character's level? Only an
+--- heirloom does. Nil when the client has not given the item whole yet.
+function Items.Scales(link)
+    link = Items.PlainLink(link)
+    local info = link and (infoOf[link] or Items:Info(link))
+    if not (info and info.quality) then return nil end
+    return info.quality == Items.HEIRLOOM
+end
+
+-- A link with the character's level written in it: the ninth number after
+-- "item:" (Items.SteadyKey). Found without making a table per link.
+local LEVEL_IN_LINK = "item:%d+" .. (":[^:|]*"):rep(7) .. ":%d"
+
+--- At a level gained: forget the stats kept for gear that grows with the
+--- level, and for links with the old level written in them (bag and worn
+--- links, never asked for again). Everything else keeps what it had.
+function Items.ForgetScaling()
+    for id, bucket in pairs(statsOf) do
+        for link in pairs(bucket) do
+            local info = infoOf[link]
+            if not (info and info.quality) or info.quality == Items.HEIRLOOM
+                or link:find(LEVEL_IN_LINK) then
+                bucket[link] = nil
+            end
+        end
+        if not next(bucket) then statsOf[id] = nil end
+    end
 end
 
 --- How many items have stats kept (for the tests).
@@ -1068,5 +1103,5 @@ end
 
 function Items:OnEnable()
     ns.RegisterEvent(self, "GET_ITEM_INFO_RECEIVED", self.OnItemInfo)
-    ns.RegisterEvent(self, "PLAYER_LEVEL_UP", function() Items.ForgetStats() end)
+    ns.RegisterEvent(self, "PLAYER_LEVEL_UP", function() Items.ForgetScaling() end)
 end
