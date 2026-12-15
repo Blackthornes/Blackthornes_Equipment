@@ -630,7 +630,11 @@ function Alts:OnEnable()
         -- come in after the event, and an early read would find it empty.
         Alts.bankShown = true
         C_Timer.After(0.5, function()
-            Alts.bankOpen = Alts.bankShown
+            -- Shut again before this read: the game gives no bank slots
+            -- now, and reading them wiped the bank gear kept on the note
+            -- (bug hunt, 2026-12-15).
+            if not Alts.bankShown then return end
+            Alts.bankOpen = true
             pcall(Alts.ReadBank, Alts)
         end)
     end)
