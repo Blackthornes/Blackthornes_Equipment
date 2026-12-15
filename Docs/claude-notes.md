@@ -4611,11 +4611,10 @@ game for each item's stats again.
 - `/beq perf` keeps 30 rows and counts worker shares over 8 ms as
   "Finder:long slice".
 - Tested in `tools/test_smoothness.lua`.
-- Not done: a level-up still judges everything again and reads every
-  stat again (stats are dropped at a level in case any scale with it); a
-  scan makes 5 to 7 MB of garbage, most of it in `Finder:SourcesFor` and
-  `Compare:Judge`; the first bag open of a session reads a tooltip for
-  each piece of gear in the bags.
+- Not done: a level-up still judges everything again; the first bag
+  open of a session reads a tooltip for each piece of gear in the bags.
+  Stats over a level-up and places between scans: see "Level-up and
+  scan garbage (2026-12-15)".
 - Not seen in game.
 
 ## Cleaner screens (2026-12-04)
@@ -5067,3 +5066,36 @@ loaded. `Finder.QuestWindowOpen` is `Items.Talking`, so gossip windows hold
 `Finder:Request` too. A client without the cache call reads as before.
 Not proven in game: that the client leaves out choices it has not loaded
 in time. Test `tools/test_talkhold.lua`.
+
+## Level-up and scan garbage (2026-12-15)
+
+From the speed and save check of all six addons. The rig is in the
+project files under `Docs/handoff/speed-save-audit-2026-12-15/rigs/eq/`,
+run like the real-save rig in `Docs/handoff/equipment-stutter/`.
+
+- **Stats kept over a level-up.** `Items.ForgetScaling` (PLAYER_LEVEL_UP)
+  drops only heirlooms (`Items.HEIRLOOM`, quality 7, `Items.Scales`),
+  links with the old level written in them, and links whose quality is
+  not known. `Items:Info` keeps `quality`. A second level-up in the rig
+  read 11 stats where it read 1,011. Scores are still forgotten at a level
+  (`Compare:ForgetScores`): what a rating gives moves with it.
+- **Rolled links kept** like plain ones (`RolledLink` in Logic/Finder.lua):
+  about 600 item info reads a scan.
+- **Places kept between scans** (`Finder:KeptPlaces`, `Finder:PlacesFor`):
+  the vendor, quest and dungeon places for each item, kept in the same
+  record as the nowhere list (`Finder:NoSources`), so the same things let
+  them go: the level, side, class, race, quest filters, `SourcesMoved`,
+  a new `Sources` table, `RAIDS_NOT_OPEN`, `LayForeverItems`. A vendor's
+  spot and price seen in game are laid on the kept place at each ask
+  (`FreshVendor`). Crafts, the auction house and the zone order are fresh
+  at each ask. An item with a done quest left out is not kept. Picking up
+  or dropping a quest a drop needs (`Sources.HOLD`) calls `SourcesMoved`
+  (`Finder:OnQuestLog`). `SourcesFor` may hand back the kept list: read
+  only. A gear swap scan in the rig made 1.3 MB of garbage where it made
+  2.9; a level-up still works places out again, since the level moves them.
+- **The vendor list read once a burst** (`NPCSpots:UpdateSoon`):
+  MERCHANT_UPDATE comes for every item sold; the list is read
+  `NPCSpots.UPDATE_WAIT` (0.3 s) after the last one, and not after
+  MERCHANT_CLOSED. MERCHANT_SHOW still reads at once.
+- Tested in `tools/test_smoothness.lua`, `tools/test_nosources.lua` and
+  `tools/test_npcspots.lua`. Not seen in game.
