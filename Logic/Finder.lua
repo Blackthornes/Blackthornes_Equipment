@@ -1093,7 +1093,11 @@ function Finder:Request(itemID)
     self.asked = self.asked or {}
     self.tries = self.tries or {}
     if (self.tries[itemID] or 0) >= ASK_TRIES then return false end
-    if self.QuestWindowOpen() then return false end
+    if self.QuestWindowOpen() then
+        -- Held, not dropped: asked once the window closes (OnTalkDone).
+        self.talkHeld = true
+        return false
+    end
     if self:Awaited(itemID) then return false end
     self.asked[itemID] = true
     -- Waiting on the server for this one. Only its answer counts; the client
@@ -1879,7 +1883,10 @@ function Finder:Build(only, ahead, pause, wide)
                         -- toward this batch and is not asked twice.
                         held = held + 1
                     elseif asked + held < ASK_PER_SCAN then
-                        if self:Request(itemID) then asked = asked + 1 end
+                        -- Not asked now (a quest or gossip window is open):
+                        -- queued, and asked once it closes.
+                        if self:Request(itemID) then asked = asked + 1
+                        else queue[#queue + 1] = itemID end
                     else
                         -- Asked for a batch at a time once these answers
                         -- settle (AskMore), without scanning again.
@@ -2132,6 +2139,17 @@ end
 function Finder:AskMore()
     local queue = self.queue
     local asked, held = 0, 0
+    -- A quest or gossip window is open: nothing is asked, and nothing is
+    -- taken off the queue, or it was lost (bug hunt, 2026-12-15). Asked
+    -- once the window closes (OnTalkDone). What is left still counts as due.
+    if self.QuestWindowOpen() then
+        self.talkHeld = true
+        local left = queue and #queue or 0
+        for itemID in pairs(self.pending or {}) do
+            if not self:GaveUp(itemID) then left = left + 1 end
+        end
+        return left
+    end
     -- A new batch. One still due from the last is left to its wait.
     self.inBatch, self.batchLeft = {}, 0
     -- First what was asked before and never answered: the server drops some
@@ -2174,6 +2192,23 @@ function Finder:AskNextSoon()
         if Finder.followUp or not Finder:KeepsAsking() then return end
         Finder:AskMore()
     end)
+end
+
+--- GOSSIP_CLOSED or QUEST_FINISHED: what was held while the window was
+--- open is asked for now. Looked at a frame later, once the game's own
+--- window has hidden. A scan made while it was open read less than it
+--- could (Items.Hold), so it is out of date.
+function Finder:OnTalkDone()
+    if not self.talkHeld then return end
+    local function Resume()
+        if not Finder.talkHeld or Finder.QuestWindowOpen() then return end
+        Finder.talkHeld = nil
+        Finder.stale = true
+        Finder.changes = (Finder.changes or 0) + 1
+        if Finder:KeepsAsking() then Finder:AskMore() end
+    end
+    local after = _G.C_Timer and _G.C_Timer.After
+    if type(after) == "function" then after(0, Resume) else Resume() end
 end
 
 --- A batch was asked for. Should not one answer come within ANSWER_WAIT
@@ -2464,6 +2499,10 @@ function Finder:OnEnable()
         Finder:OnItemAnswer(itemID, success)
     end)
     ns.RegisterEvent(self, "QUEST_TURNED_IN", self.OnQuestTurnedIn)
+    -- Asks held while a quest or gossip window was open go out once it shuts.
+    for _, event in ipairs({ "GOSSIP_CLOSED", "QUEST_FINISHED" }) do
+        ns.RegisterEvent(self, event, self.OnTalkDone)
+    end
     -- A drop that needs a quest in the log (Sources.HOLD) moves when that
     -- quest is picked up or dropped.
     for _, event in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED" }) do
