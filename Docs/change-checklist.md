@@ -382,4 +382,15 @@ Check: A read that can ask the server about an item the client lacks goes
   a quest or gossip window is open (`Items.Hold`). A new direct call on
   many items checks `Items.Hold` itself. tools/test_talkhold.lua.
 Why: A scan's thousands of asks queued ahead of the rewards the quest
-  window was loading, and it showed reward choices missing (2026-12-14).
+  window was loading, and it showed reward choices missing (2026-12-14). A
+  batch held then was taken off the queue and lost, so asks held while
+  talking go out on GOSSIP_CLOSED or QUEST_FINISHED (`Finder:OnTalkDone`,
+  tools/test_talkresume.lua, 2026-12-15).
+
+## A late read of a window
+Lines: BANKFRAME_OPENED|MAIL_SHOW|MERCHANT_SHOW|C_Timer\.After
+Check: A read put off until after a window opens checks the window is
+  still open before it writes, and never writes empty over saved data on
+  a read that did not finish.
+Why: The bank opened and shut within half a second wiped the bank gear
+  kept on the character's note (2026-12-15, tools/test_offspecbank.lua).

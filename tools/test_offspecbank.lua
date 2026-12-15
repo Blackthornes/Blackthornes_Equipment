@@ -148,4 +148,18 @@ kept = {}
 for _, entry in ipairs(notes["Player-1-00000001"].bank or {}) do kept[entry.link] = true end
 suite.check("with the bank shut, the note keeps what was last seen", kept["item:4"] and kept["item:3"])
 
+-- 8. The bank opened and shut again before its first read (bug hunt,
+-- 2026-12-15): the late read found no bank slots and wiped the note.
+local waiting, after = {}, _G.C_Timer.After
+_G.C_Timer.After = function(_, fn) waiting[#waiting + 1] = fn end
+env.bags = { [0] = {} }
+Fire("BANKFRAME_OPENED")
+Fire("BANKFRAME_CLOSED")
+for _, fn in ipairs(waiting) do fn() end
+_G.C_Timer.After = after
+kept = {}
+for _, entry in ipairs(notes["Player-1-00000001"].bank or {}) do kept[entry.link] = true end
+suite.check("a bank shut within half a second keeps the note", kept["item:4"] and kept["item:3"])
+suite.check("and the shield in it still counts", OffSpec:InOutfit("item:4"))
+
 suite.done()

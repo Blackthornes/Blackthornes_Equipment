@@ -471,6 +471,7 @@ end
 --- The weaker score of what a character wears where this item would go,
 --- by the note's worn gear (Compare:Against for the character playing).
 -- @return against, empty, equipped
+local OFF_WEAPONS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true }
 local function Against(note, link, info, weights)
     local slots = Compare.SLOTS[info.equipLoc]
     local worn = note.worn or {}
@@ -510,13 +511,28 @@ local function Against(note, link, info, weights)
         if not none then empty = false end
         if not weakest or score < weakest then weakest = score end
     end
+    -- A weapon in the off hand deals half its damage (Compare:OffHandCut),
+    -- as Compare:Against weighs it for the character playing. At full
+    -- damage an off-hand axe was named an upgrade for an alt with a
+    -- two-hander, and a downgrade once that alt logged in (bug hunt,
+    -- 2026-12-15).
     if info.equipLoc == "INVTYPE_2HWEAPON" and worn[17] then
         empty = false
-        weakest = weakest + (Score(17))
+        weakest = weakest + (Score(17)) - Compare:OffHandCut(worn[17], weights)
     end
     if slots[1] == 17 and Kind(16) == "INVTYPE_2HWEAPON" then
         empty = false
-        weakest = (Score(16))
+        weakest = (Score(16)) + Compare:OffHandCut(link, weights)
+    elseif OFF_WEAPONS[info.equipLoc] and OFF_WEAPONS[Kind(17) or ""] then
+        -- Weapon for weapon in the off hand: both at half their damage.
+        weakest = nil
+        for _, slot in ipairs(slots) do
+            local score = Score(slot)
+            if slot == 17 then
+                score = score - Compare:OffHandCut(worn[17], weights) + Compare:OffHandCut(link, weights)
+            end
+            if not weakest or score < weakest then weakest = score end
+        end
     end
     return weakest or 0, empty, false, unknown
 end
@@ -630,7 +646,11 @@ function Alts:OnEnable()
         -- come in after the event, and an early read would find it empty.
         Alts.bankShown = true
         C_Timer.After(0.5, function()
-            Alts.bankOpen = Alts.bankShown
+            -- Shut again before this read: the game gives no bank slots
+            -- now, and reading them wiped the bank gear kept on the note
+            -- (bug hunt, 2026-12-15).
+            if not Alts.bankShown then return end
+            Alts.bankOpen = true
             pcall(Alts.ReadBank, Alts)
         end)
     end)
