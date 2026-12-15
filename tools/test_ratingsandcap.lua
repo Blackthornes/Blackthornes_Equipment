@@ -76,13 +76,14 @@ suite.check("1% short of the cap, 1% of its 2% counts",
     math.abs(result.score - (10 * agi + hit)) < 1e-6, result.score)
 
 -- Hit Cap: Raid Bosses. Weapons stop missing at 8% instead of 5%; spells
--- keep 4%. Same Level, the default, keeps the old numbers.
+-- at 17%. Same Level, the default, keeps the old numbers.
 ns = LoadAs("HUNTER", { [5] = "item:1" })
 suite.check("Hit Cap starts at Same Level", ns.Compare.HitTarget() == "same" and ns.Compare:HitCap("melee") == 5)
 ns.Compare:SetHitTarget("raid")
 suite.check("Raid Bosses is kept for this character", ns.charDB.hitCap == "raid")
 suite.check("Raid Bosses caps weapons at 8%", ns.Compare:HitCap("melee") == 8)
-suite.check("and spells stay at 4%", ns.Compare:HitCap("spell") == 4)
+suite.check("and spells at 17%", ns.Compare:HitCap("spell") == 17)
+suite.check("Same Level keeps spells at 4%", ns.Compare.HIT_CAP.spell == 4)
 _G.GetHitModifier = function() return 5 end
 result = ns.Compare:Judge("item:2")
 suite.check("at 5% hit, raid bosses still count the item's 2% hit",

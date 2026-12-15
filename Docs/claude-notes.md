@@ -1681,8 +1681,7 @@ and players' own specs wait for his word). Words approved: "Hit Cap:",
 
 - **Hit Cap:** a pick on the Gear page under Off Spec. Same Level (the
   default) keeps `Compare.HIT_CAP`; Raid Bosses uses
-  `Compare.RAID_HIT_CAP` (8 weapons, spells stay 4 as no boss spell number
-  is known). Kept per character as `charDB.hitCap` ("raid" or nil, never
+  `Compare.RAID_HIT_CAP` (8 weapons, 17 spells since 2026-12-15). Kept per character as `charDB.hitCap` ("raid" or nil, never
   rename; in `CHAR_SETTING_KEYS`). `Compare:HitCap(kind)` gives the number
   and `HitCapFor` reads it; `SetHitTarget` calls `Weights:Changed()`, which
   also drops the finder's kept verdicts. Tested in
@@ -5112,3 +5111,7 @@ run like the real-save rig in `Docs/handoff/equipment-stutter/`.
   MERCHANT_CLOSED. MERCHANT_SHOW still reads at once.
 - Tested in `tools/test_smoothness.lua`, `tools/test_nosources.lua` and
   `tools/test_npcspots.lua`. Not seen in game.
+
+## Stat weights tuned (2026-12-15)
+
+Our own rounded numbers. Raid Bosses spell hit cap is 17. Retribution: spell power and holy damage 0.9, agility 0.7, hit 20, crit 15. Tanks: Protection warrior dodge 6, parry 6, block 2, crit 5, hit 9; Protection paladin dodge 6, parry 6, block 2, spell power 0.8; Bear dodge 6, crit 5. Players' own weights still win. Pinned in `tools/test_statweights.lua` and `tools/test_ratingsandcap.lua`.
