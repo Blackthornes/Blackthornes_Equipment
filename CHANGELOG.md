@@ -4,6 +4,21 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.13.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Blackthornes UI look:** With Blackthornes UI, buttons, switches and gems take its new look.
+- **Fix.** With Polestar picked under Arrow:, Take Me There no longer opens a place already checked off.
+- **Fix.** After you change stat weights, the upgrade quest picks again with the new weights.
+- **Fix.** The Stat Weights page follows the spec you are using.
+- **Fix.** Class training waits for the level the trainer teaches each rank at.
+- **Fix.** Find Upgrades keeps asking about items after a quest or gossip window closes.
+- **Fix.** Opening and closing the bank fast no longer clears the bank gear Equipment knows about.
+- **Fix.** An off-hand weapon is weighed at half damage for your alts too.
+- **Fix.** A one-hander for your off hand is weighed at half damage against the off-hand weapon you wear.
+- **Fix.** Show the Trainer names the weapon skill in your game's language.
+
 ## 2.12.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

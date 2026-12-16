@@ -23,6 +23,21 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.13.0
+
+- With Blackthornes UI, buttons, switches and gems take its new look.
+
+Fixes and changes:
+- With Polestar picked under Arrow:, Take Me There no longer opens a place already checked off.
+- After you change stat weights, the upgrade quest picks again with the new weights.
+- The Stat Weights page follows the spec you are using.
+- Class training waits for the level the trainer teaches each rank at.
+- Find Upgrades keeps asking about items after a quest or gossip window closes.
+- Opening and closing the bank fast no longer clears the bank gear Equipment knows about.
+- An off-hand weapon is weighed at half damage for your alts too.
+- A one-hander for your off hand is weighed at half damage against the off-hand weapon you wear.
+- Show the Trainer names the weapon skill in your game's language.
+
 ## 2.12.0
 
 - Raid Bosses caps spell hit at 17%. Retribution and tank stat weights are tuned. Weights you set yourself still win.
