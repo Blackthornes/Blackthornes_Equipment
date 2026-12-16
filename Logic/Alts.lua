@@ -1,7 +1,6 @@
 -- Blackthornes Equipment -- Logic/Alts.lua
 -- The player's other characters, so gear carried by one can be judged for
--- the rest (the owner asked 2026-10-11: "if an item you find is an upgrade
--- for another of your characters, butler should offer it as a mail").
+-- the rest (the owner asked 2026-10-11).
 --
 -- Each character, when it plays, keeps a note of itself account wide in
 -- BlackthornesEquipmentDB.characterGear[guid] (never rename it):

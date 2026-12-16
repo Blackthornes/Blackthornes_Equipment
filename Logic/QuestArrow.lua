@@ -1,7 +1,6 @@
 -- Blackthornes Equipment -- Logic/QuestArrow.lua
 -- The quest arrow: which way to walk to the next place in the upgrade
--- quest's steps (the owner asked 2026-10-08: "bring our arrow we used in
--- Farmer to Equipment quest as well"). Farmer's goal arrow
+-- quest's steps (the owner asked 2026-10-08). Farmer's goal arrow
 -- (Logic/Arrow.lua there) is where this comes from; the addons ship apart,
 -- so it is a copy, not a call.
 --
