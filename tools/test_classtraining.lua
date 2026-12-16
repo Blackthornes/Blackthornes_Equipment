@@ -115,6 +115,37 @@ rows = CT:Plan().skipped
 suite.check("a spell with two ranks due is one row", #rows == 1 and rows[1].id == 2, #rows)
 CT:SetLineSkipped(2, false)
 
+-- A trainer that asks a higher level than the shipped list (a level 40
+-- druid was told to train Primal Bite Rank 2, which the trainer teaches at
+-- 50, 2026-12-16): the trainer's level wins, is kept, and the spell waits.
+level = 12
+CT:Data().levels = nil
+CT:Data().notTaught = {}
+_G.IsPlayerSpell = function(id) return id == 1 or id == 2 end
+CT:Changed()
+local function ReadyIds()
+    local out = {}
+    for _, spell in ipairs(CT:Plan().ready) do out[#out + 1] = spell.id end
+    return "," .. table.concat(out, ",") .. ","
+end
+suite.check("the shipped level offers rank 3 at 12", ReadyIds():find(",4,", 1, true) ~= nil, ReadyIds())
+_G.IsTradeskillTrainer = function() return false end
+_G.GetNumTrainerServices = function() return 1 end
+_G.GetTrainerServiceInfo = function() return "Frostbolt", "Rank 3", "unavailable" end
+_G.GetTrainerServiceCost = function() return 300 end
+_G.GetTrainerServiceLevelReq = function() return 20 end
+CT.trainerOpen = true
+CT:ReadTrainer()
+suite.check("the trainer's higher level is kept", CT:Data().levels and CT:Data().levels[4] == 20)
+suite.check("the spell is not ready below that level", ReadyIds():find(",4,", 1, true) == nil, ReadyIds())
+level = 20
+CT:Changed()
+suite.check("and is ready at 20", ReadyIds():find(",4,", 1, true) ~= nil, ReadyIds())
+CT:Data().levels = nil
+CT:Data().notTaught = {}
+level = 12
+CT.trainerOpen = false
+
 _G.BlackthornesButler = nil
 _G.UnitGUID = savedGUID
 CT:Data().skipped, CT:Data().skippedLines = {}, {}
