@@ -137,6 +137,7 @@ end
 -- No key is set for the player. It does what /beq on its own does, so
 -- with the one window on it opens or closes this addon's tab.
 _G.BINDING_HEADER_BLACKTHORNESEQUIPMENT = "Blackthornes Equipment"
+_G.BINDING_CATEGORY_BLACKTHORNESEQUIPMENT = _G.BINDING_HEADER_BLACKTHORNESEQUIPMENT
 _G.BINDING_NAME_BLACKTHORNESEQUIPMENT_TOGGLE = L["Open or close the window"]
 
 function UI:Toggle()

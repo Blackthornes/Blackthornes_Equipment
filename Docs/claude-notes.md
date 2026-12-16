@@ -5175,3 +5175,16 @@ same. Two causes, both fixed and tested in `tools/test_questweights.lua`:
   session. `WeightsPage:Start` now remembers the spec in use (`inUse`) and
   moves to the new one when it changes; a spec picked on the page stays
   until then. Weights for a spec not in use still change nothing, as meant.
+
+## Key Bindings sections (2026-12-16)
+
+The game's Key Bindings page (a retail engine) makes one titled section per
+binding `category`, titled with `_G[category]`, and draws a `header="..."`
+line as a blank spacer, never as words. So with every addon on
+`category="ADDONS"`, five rows read "Open or close the window" with no name
+over them (a player's report). Each Blackthornes addon's Bindings.xml now puts
+every key in `category="BINDING_CATEGORY_BLACKTHORNESEQUIPMENT"`, with no `header`, and the
+Lua sets `_G.BINDING_CATEGORY_BLACKTHORNESEQUIPMENT` to the addon's name beside
+`BINDING_HEADER_BLACKTHORNESEQUIPMENT` (kept). A new key takes the same category.
+`tools/test_keysections.lua` builds the page as the client does and checks
+it. The same in all five addons; Blackthornes UI has no keys.
