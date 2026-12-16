@@ -1,7 +1,6 @@
 -- Blackthornes Equipment -- UI/SmallPanel.lua
 -- The small panel (rework step 4, the owner approved the mockup
--- 2026-11-22, asking that it "not take up much space and be easily
--- readable"): the one panel that stays on screen while you play. It takes
+-- 2026-11-22): the one panel that stays on screen while you play. It takes
 -- the place of the old upgrade quest panel and the Upgrade Hunts panel,
 -- which rework step 6 took out; the menu choices, the map pin and the size
 -- words they kept live here now.

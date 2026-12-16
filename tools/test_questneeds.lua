@@ -4,8 +4,7 @@
 -- Tideress for the Befouled Water Globe, and it never dropped. It drops only
 -- while Stonetalon Standstill is in the quest log. And for the Wildhunter
 -- Cloak it sent him to The Hunt Completed, which opens only once all three
--- Ashenvale beasts' quests are handed in. "If a quest has a prerequisite
--- quest that needs to be said first."
+-- Ashenvale beasts' quests are handed in. A quest needed first is named first.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("questneeds")

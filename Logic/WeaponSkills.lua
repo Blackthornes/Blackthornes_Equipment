@@ -9,8 +9,7 @@
 -- weapon skill, so when neither way finds any the client is not answering
 -- and nothing is said: a wrong "go learn this" is worse than none.
 --
--- An untrained weapon is still an upgrade (the owner, 2026-10-02: "it gives
--- you a reason to go learn the skill"), but one that can't be put on yet, so
+-- An untrained weapon is still an upgrade (the owner, 2026-10-02), but one that can't be put on yet, so
 -- the banner offers two things instead of Put it on (2026-10-11): point the
 -- quest arrow at the weapon master who teaches it (ShowMaster), or ignore
 -- that weapon type until it is trained (Ignore). Ignored types are kept per

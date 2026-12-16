@@ -135,8 +135,7 @@ nil for a note with no worn gear, so nothing is called an upgrade (and
 mailed by Butler) for "an empty slot" it only looks empty because of a
 blank record (2026-10-11).
 
-Upgrades you already own (the owner, 2026-10-11, "do the work for the
-player"): the note also keeps `name` (`UnitName`), `spare` (links of gear
+Upgrades you already own (the owner, 2026-10-11): the note also keeps `name` (`UnitName`), `spare` (links of gear
 in bags 0 to 4 that is not soulbound, `Alts.GearIn`, at most
 `Alts.SPARE_MOST`) and, read 0.5 s after `BANKFRAME_OPENED`, `bank` (`{
 link, bound }` each, `Alts:ReadBank`, kept by later notes) with `bankAt`.
@@ -471,7 +470,7 @@ asked about again; while fewer worn stats read than that most
 again. Tested in `tools/test_speed.lua`.
 
 Nothing scans itself again (the owner's report, 2026-11-13: the window
-still refreshed without end; "fix it once and for all"). The rule: a scan
+still refreshed without end). The rule: a scan
 starts only on a real change, and nothing a scan does may start the next
 one. What holds it:
 
@@ -554,8 +553,7 @@ apart from the panel's so ticking it never lets a quest go:
 `FinderUI:Groups` then reads `found.all` through `UpgradeQuest.InZone`, and
 `ZONE_CHANGED_NEW_AREA` refreshes the window.
 Dungeon and raid drops pass `UpgradeQuest.InZone` from any zone (the owner,
-2026-11-22: "dungeons should show no matter where you are if you have it
-enabled as an option"). Before, a drop counted only in its door's zone or
+2026-11-22). Before, a drop counted only in its door's zone or
 inside, so a player rarely saw one. The Dungeons and Raids boxes still
 hide them. Tested in `tools/test_zonequest.lua`.
 The upgrade quest follows the window's filters too (a player's report,
@@ -638,8 +636,7 @@ out any fact item a recipe in the client's tables makes (`table_crafted`:
 SpellEffect effect 24 on a SkillLineAbility spell). Run the import with
 `--tables` so the check holds. Tested in `tools/test_forever_drops.py`.
 
-Forever's own dungeons and raids (the owner asked 2026-10-14, after
-"can equipment learn drops inside a new dungeon?"): Classic's list in
+Forever's own dungeons and raids (the owner asked 2026-10-14): Classic's list in
 `Sources.DUNGEONS` lacks them, so their drops used to be thrown away.
 `FOREVER_DUNGEONS` in `tools/forever_drops.py` names them by the
 instance's map ID from the Forever client's game tables (what
@@ -1002,8 +999,7 @@ A hand-in step whose quest is ready (`QuestReady`) carries `turnIn`, and
 the panel then shows the game's yellow ? (`ActiveQuestIcon`) on that step
 and in its header instead of the ! (the owner asked 2026-10-10), read on
 the same debounced quest log refresh as the steps.
-Closing and bringing it back (the owner asked 2026-10-13: "an easy way
-for someone to close upgrade quest but also bring it back"):
+Closing and bringing it back (the owner asked 2026-10-13):
 `UpgradeQuest:TurnOn`, `:TurnOff` and `:Toggle` are the one way to do
 either, its quests always kept. The panel's close gem says how to bring it
 back (`QuestPanel:ExplainClose`, a hook, so the shared Titanforged file is
@@ -2415,9 +2411,7 @@ form of each. These are the same in every addon's notes; keep them the same.
 
 ### No red gems on a rim's ends
 
-The owner (2026-11-22, on the Farmer unlock placard mockup): "Get rid of
-the red circles on the left and right of the windows. Never use them again
-in any addon." The gold plaque (`UI/Plaque.lua`, the same file in Farmer,
+The owner (2026-11-22, on the Farmer unlock placard mockup): no red circles on a window's left and right ends, in any addon. The gold plaque (`UI/Plaque.lua`, the same file in Farmer,
 Pets, Equipment and Tradeskills) lost its two end gems that day; its
 `button.gems` stays as an empty list. The red close gem (the X) and the
 house frame's corner gems are not end gems and stay. Tested in
@@ -2426,10 +2420,7 @@ the same.
 
 ### No title plate across a window's top
 
-The owner (2026-12-02, on the Zone Board): "I don't like the title bar
-... that diamond shaped title. I'm not even sure that is needed. The kills
-and loot panel doesn't have it and looks better. ... it just makes the
-windows look bigger with no real value", and the same for every window
+The owner (2026-12-02, on the Zone Board): the diamond title plate was not needed; the Kills & Loot panel looks better without one, and the same for every window
 with that bar. He picked "Take it off everywhere". `Titanforged:Dress`
 (`UI/Titanforged.lua`) no longer draws the pointed plate: `title` is now
 plain gold words in the top left corner, as Kills & Loot names itself,
@@ -2512,8 +2503,7 @@ same.
 
 ### The owner's standing rules (all the addons)
 
-- **Every list is dark glass** (the owner, 2026-10-12: "keep this as the
-  standard across all Blackthornes addons", after Farmer's Kills & Loot
+- **Every list is dark glass** (the owner, 2026-10-12, after Farmer's Kills & Loot
   panel was given the look of Tradeskills' queue). Rows or lines take
   `glass` and `glassAlt` in turn, by place, with a 1 px `border` line
   (alpha 0.6) under each; under the mouse `glassHover` and a gold edge,
@@ -2522,7 +2512,7 @@ same.
   list, a panel's lines or cards. A gradient fades through
   `Theme.LightGradient` or is hidden, never with SetAlpha alone (it stayed
   lit on Forever). This rule is in every addon's notes; keep them the same.
-- **"Always check that it's clear to post."** Anything that goes public (a
+- **Check that it's clear to post.** Anything that goes public (a
   release, a CurseForge page, a post) is checked for private or unexpected
   content first, and nothing is published or uploaded without the owner's
   go-ahead. He tags releases himself.
@@ -2548,8 +2538,7 @@ same.
 - **CurseForge descriptions are features only.** Leave out privacy notes and
   any explanation of public emotes or their switches. Those belong in the
   README and CHANGELOG.
-- **Forever is not retail for classes either.** The owner: "keep in mind this is
-  WoW: Forever." Hunters have classic-style talent trees (Beast Mastery,
+- **Forever is not retail for classes either.** The owner: Forever is its own game. Hunters have classic-style talent trees (Beast Mastery,
   Marksmanship, Survival; Survival fights in melee), not a spec picked from a
   menu, so `Logic/Weights.lua` judges by the spec with the most points. Never
   assume a retail API or stat exists: check with `/beq probe` and record what
@@ -3014,7 +3003,7 @@ with the character on, the name, level and rating (large word in an
 past the middle on each side under the slot buttons (`MODEL_REACH`,
 frame level of the figure), and Main Spec and Off Spec sit side by side
 on a row under the foot slots. Unticked, everything goes back.
-Still too small (the owner, same day, "it used to be very clear"): the
+Still too small (the owner): the
 ring is back to a big one, 34 across the radius with the rating word
 inside in the title font and the upgrade count under it, at the top of
 the middle. The name and level sit under the ring, over the empty top of
@@ -3599,8 +3588,7 @@ lists show upgrades for both.
 The owner found two Upgrade Quest gaps in Ashenvale: Tideress drops the
 Befouled Water Globe only while Stonetalon Standstill is in the log, and
 The Hunt Completed (Wildhunter Cloak) opens only once Sharptalon's Claw,
-Ursangous's Paw and Shadumbra's Head are all handed in. His rule: "If a
-quest has a prerequisite quest that needs to be said first."
+Ursangous's Paw and Shadumbra's Head are all handed in. His rule: a quest needed first is named first.
 
 - `Data/QuestNeeds.lua`, written by `tools/quest_needs.py <spawn database>
   <classicQuestDB.lua>` (run after make_sources.py and forever_quests.py,
@@ -4897,8 +4885,7 @@ that merge in each of the five.
   toward the glass body's middle with a raised alpha (`Tint`), so house code
   that paints a key's red, green and blue solid gets a dark grey, never
   solid white.
-- Buttons are Bronze Plate in glass (the owner, 2026-12-10: "I don't like
-  that bright gold button look"; follow the Bronze Plate pattern): a solid
+- Buttons are Bronze Plate in glass (the owner, 2026-12-10; follow the Bronze Plate pattern): a solid
   face, lighter at the top, smoked glass for plain buttons and bronze for
   the main one and for anything painted "on" through `PaintPlate` (a
   switch, a picked chip), lit under the mouse, a step darker held
