@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.13.2
+
+Fixes and changes:
+- The window no longer opens again on Butler after you leave a vendor.
+
 ## 2.13.1
 
 Fixes and changes:
