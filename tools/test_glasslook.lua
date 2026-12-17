@@ -663,21 +663,35 @@ do
     check("a window on its own wears a glass body", body ~= nil and body.upper ~= nil)
     local base = {}
     for i, tex in ipairs(made) do base[i] = tex:Shows() end
+    local see = {}
+    for _, tex in ipairs(body.seeEdges or {}) do see[tex] = true end
     local function Worst(want)
         local worst, at = 0, nil
         for i, tex in ipairs(made) do
-            local off = math.abs(tex:Shows() - base[i] * want)
+            local off = see[tex] and 0 or math.abs(tex:Shows() - base[i] * want)
             if off > worst then worst, at = off, i end
         end
         return worst, at
     end
+    local function EdgeShows()
+        local least, most = 1, 0
+        for _, tex in ipairs(body.seeEdges) do
+            least, most = math.min(least, tex:Shows()), math.max(most, tex:Shows())
+        end
+        return least, most
+    end
+    check("the gold rim and its See-Through edge are there",
+        body.edges and #body.edges > 0 and body.seeEdges and #body.seeEdges >= 4)
+    local _, wholeMost = EdgeShows()
+    check("whole, the See-Through edge is put out", wholeMost == 0)
     back:SetAlpha(0.15)
     local worst, at = Worst(0.15)
     check("at Most every piece fades, the shaded middle too", worst < 1e-6, at)
-    check("the middle still shows a little", body.upper:Shows() > 0)
-    check("the shadow is part of it", body.shadow ~= nil and #body.shadow > 0)
+    local least = EdgeShows()
+    check("faded, a thin gold edge keeps the panel's outline", least > 0.4)
     back:SetAlpha(1)
-    check("solid again, whole", (Worst(1)) < 1e-6)
+    local _, again = EdgeShows()
+    check("solid again, whole", (Worst(1)) < 1e-6 and again == 0)
 
     local face = GameTexture()
     Theme.PaintPlate(face, false, 0, false)
@@ -753,6 +767,90 @@ do
     local plain = Window(house)
     house.Titanforged:Dress(plain, { title = "Window", close = function() end })
     check("without glass the gems sit on the rim: no room", house.GlassLook.GemRoom(plain) == 0)
+end
+
+-- 11. The gold rim with cut corners, and tabs inside the glass
+-- (FILE_VERSION 11 and 12, copied from Tradeskills).
+do
+    local ns = Load("loaded")
+    local Glass, Widgets = ns.GlassLook, ns.Widgets
+    check("the shared file is version 12", Glass.FILE_VERSION == 12)
+    check("the corners are cut", Glass.CUT and Glass.CUT > 0)
+    local paths = {}
+    local window = Window(ns)
+    local make = window.CreateTexture
+    window.CreateTexture = function(...)
+        local tex = make(...)
+        tex.seen = {}
+        local point, clear = tex.SetPoint, tex.ClearAllPoints
+        tex.SetPoint = function(self, a, relative, b, x, y, ...)
+            self.seen[#self.seen + 1] = { point = a, relative = relative, at = b, x = x, y = y }
+            if point then return point(self, a, relative, b, x, y, ...) end
+        end
+        tex.GetNumPoints = function(self) return #self.seen end
+        tex.GetPoint = function(self, index)
+            local seen = self.seen[index or 1]
+            if seen then return seen.point, seen.relative, seen.at, seen.x, seen.y end
+        end
+        tex.ClearAllPoints = function(self, ...)
+            self.seen = {}
+            if clear then return clear(self, ...) end
+        end
+        local set = tex.SetTexture
+        tex.SetTexture = function(self, path, ...)
+            if type(path) == "string" then paths[#paths + 1] = path end
+            if set then return set(self, path, ...) end
+        end
+        return tex
+    end
+    local hasArt = Glass.HasArt
+    Glass.HasArt = function() return true end
+    ns.Titanforged:Dress(window, { title = "Window", close = function() end })
+    Glass.HasArt = hasArt
+    local cutFill, cutEdge = false, false
+    for _, path in ipairs(paths) do
+        if path:find("cut_fill", 1, true) then cutFill = true end
+        if path:find("cut_edge", 1, true) then cutEdge = true end
+    end
+    check("the body draws its cut corners and their gold slants", cutFill and cutEdge)
+    local body = rawget(window, "glassBody")
+    check("the gold rim is there", body ~= nil and body.edges ~= nil and #body.edges > 0)
+
+    local function Feet()
+        local list = {}
+        body:Each(function(tex)
+            for _, seen in ipairs(rawget(tex, "seen") or {}) do
+                if seen.relative == window and type(seen.at) == "string" and seen.at:find("BOTTOM") then
+                    list[#list + 1] = seen.y or 0
+                end
+            end
+        end)
+        return list
+    end
+    local before = Feet()
+    local strip = Widgets.CreateTabStrip(window, {
+        { key = "a", text = "One" }, { key = "b", text = "Two" },
+    }, function() end, { width = 300, hanging = true })
+    strip:SetPoint("TOPLEFT", window, "BOTTOMLEFT", 34, 0)
+    strip:Select("a")
+    Glass.TabsInside(window, strip, 28)
+    local after = Feet()
+    local lowered = #before > 0 and #before == #after
+    for index, y in ipairs(before) do
+        if math.abs((after[index] or 0) - (y - 28)) > 1e-6 then lowered = false end
+    end
+    check("tabs inside: the body reaches 28 further down", lowered)
+    Glass.TabsInside(window, strip, 28)
+    check("asked twice, it reaches down once", Feet()[1] == after[1])
+    check("a cut line parts the contents from the tabs", rawget(window, "glassTabCut") ~= nil)
+
+    local house = Load("missing")
+    local plain = Window(house)
+    house.Titanforged:Dress(plain, { title = "Window", close = function() end })
+    local houseStrip = house.Widgets.CreateTabStrip(plain, { { key = "a", text = "One" } }, function() end,
+        { width = 300, hanging = true })
+    house.GlassLook.TabsInside(plain, houseStrip, 28)
+    check("without glass the tabs stay as they were", rawget(houseStrip, "glassInside") == nil)
 end
 
 for _, name in ipairs(NAMES) do _G[name] = saved[name] end
