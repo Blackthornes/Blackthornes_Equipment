@@ -7,7 +7,8 @@
 --      written over. Gold Frame with Blackthornes UI loaded still draws
 --      glass, as it did before Glass was a pick, until the player keeps
 --      their look.
---   3. The one-time card shows only for an old save, once across all the
+--   3. The one-time card shows for every old save, glass already drawn or
+--      not, once across all the
 --      addons: one addon showing it stops the others that session, and
 --      the answer is written to every addon's save so none asks again.
 --      Keep My Look and the close gem keep the look; Try Glass sets Glass
@@ -77,7 +78,7 @@ do
     ns = Load({ windowStyle = "titanforged", welcomeSeen = true }, "loaded")
     check("Gold Frame with Blackthornes UI drew glass before, and still does", ns.GlassLook.On() == true)
     check("never written over", ns.db.windowStyle == "titanforged")
-    check("no card while glass is drawn", ns.GlassLook.CardNeeded() == false)
+    check("an old save in glass is asked too", ns.GlassLook.CardNeeded() == true)
 
     ns = Load({ windowStyle = "titanforged", welcomeSeen = true,
         lookChoices = { glass = "kept", at = 5 } }, "loaded")

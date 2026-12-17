@@ -18,13 +18,24 @@
 -- (`opts.smallGems`), and a window may show its short name in the corner
 -- where its emblem was (`opts.cornerName`, `opts.cornerAt`).
 --
+-- FILE_VERSION 11 (2026-12-17): tabs hung below a window can sit inside
+-- its glass (Glass.TabsInside): the body reaches down over the tab row and
+-- the tabs turn to words with a short gold line under the open one. A
+-- window may show its name beside its emblem (`opts.nameBeside`).
+--
+-- FILE_VERSION 12 (2026-12-17, the owner's pick): windows wear Blackthornes
+-- UI's own frame, a thin gold rim with the corners cut on the slant (new
+-- art `cut_fill` and `cut_edge` in Media/Glass), and a thin gold edge while
+-- See-Through fades the glass. The one-time card asks every save from
+-- before Glass once; Keep My Look keeps glass for a player who sees it.
+--
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
 --     near-white values, grey-blue second words and one gold accent; colors
 --     here carry their own alpha, which Theme.Unpack folds into the alpha a
 --     caller asks for, so panels let the world show through;
---   * frames windows (Titanforged:Dress) in rounded glass with a thin
---     bright edge, a faint sheen at the top, a soft shadow, the window's name
+--   * frames windows (Titanforged:Dress) in cut-cornered glass with a thin
+--     gold rim, a faint sheen at the top, a soft shadow, the window's name
 --     in gold words inside its top left corner and small round gems;
 --   * paints buttons (Theme.PaintPlate) as Bronze Plate in glass, the
 --     owner's pick for every button (2026-12-04): a solid dark face with
@@ -62,7 +73,7 @@ local ADDON, ns = ...
 local Glass = {}
 ns.GlassLook = Glass
 
-Glass.FILE_VERSION = 10
+Glass.FILE_VERSION = 12
 Glass.ADDON = "Blackthornes_UI"
 -- The art ships in each addon (Media/Glass), so glass needs no other
 -- addon. Blackthornes UI's own copies are the fallback.
@@ -100,10 +111,17 @@ Glass.COLORS = {
     bodyTop = Rgb(46, 48, 52),
     bodyMid = Rgb(22, 23, 26),
     bodyBottom = Rgb(19, 20, 23),
+    -- The gold rim round a window (FILE_VERSION 12), brightest at the top.
+    rimTop = Rgb(246, 218, 146, 0.95),
+    rimUpper = Rgb(214, 172, 86, 0.70),
+    rimMid = Rgb(160, 124, 58, 0.50),
+    rimBottom = Rgb(96, 74, 34, 0.60),
+    rimDark = Black(0.70),
+    topLight = White(0.25),
     bodyAlpha = 0.88,
     bodyMidAlpha = 0.86,
-    bigAlpha = 0.95,
-    bigMidAlpha = 0.94,
+    bigAlpha = 0.97,
+    bigMidAlpha = 0.96,
     edge = White(0.13),
     edgeInner = White(0.12),
     edgeDark = Black(0.35),
@@ -209,6 +227,8 @@ Glass.PALETTE = {
 -- PIXELS_PER_UNIT (2.456).
 local function S(px) return px / 2.456 end
 Glass.RADIUS = S(10)
+-- How far a window's corners are cut on the slant (FILE_VERSION 12).
+Glass.CUT = S(16)
 Glass.SHEEN = S(120)
 Glass.SHADOW_SIGMA = S(30)
 Glass.SHADOW_DROP = S(22)
@@ -224,6 +244,8 @@ Glass.GEM_GAP = S(16)
 -- the same room, so a title bar laid out beside them still fits.
 Glass.GEM_X = 12
 Glass.EMBLEM = 26
+-- How strong the gold edge shows while See-Through fades the rest.
+Glass.SEE_EDGE = 0.8
 Glass.EMBLEM_X = 24
 Glass.NAME_X = 14
 Glass.NAME_Y = -11
@@ -531,135 +553,180 @@ local CORNERS = {
     { "BOTTOMRIGHT", -1, 1, 1, 0, 1, 0 },
 }
 
---- A rounded glass body on `frame`: a top-to-bottom gradient through a
---- middle stop, and a 1 pixel bright edge. Square where the art is missing.
+--- A glass body on `frame`, as Blackthornes UI draws its own windows: a
+--- thin gold rim, a dark line inside it, then the smoked glass shaded from
+--- top to foot, all with the corners cut on the slant (the owner's pick,
+--- FILE_VERSION 12). Square where the art is missing.
 ---
 --- Every piece is put down by a paint function that takes how much of the
 --- body shows (1 whole, 0.15 at See-Through's Most). The game ignores
 --- SetAlpha on a shaded texture (one with SetGradient): it keeps drawing
 --- whole. So body:SetAlpha paints each piece again at that strength rather
---- than setting its alpha, and the whole body fades, not only its rim.
+--- than setting its alpha, and the whole body fades. While it is faded a
+--- thin gold line (`seeEdges`) keeps the panel's edge against the world.
 function Glass.Body(frame, opts)
     opts = opts or {}
-    local round = Glass.HasArt("corner_fill") and Glass.HasArt("corner_edge10")
-    local r = round and (opts.radius or Glass.RADIUS) or 0
     local px = Glass.Pixel(frame)
-    local layer, sub = "BACKGROUND", opts.sublevel or -7
+    local cutArt = Glass.HasArt("cut_fill")
+    local cut = cutArt and (opts.cut or Glass.CUT) or 0
+    local rim = 2 * px
     local alpha = opts.alpha or C.bigAlpha
     local midAlpha = opts.midAlpha or C.bigMidAlpha
-    local body = { corners = {}, edges = {}, radius = r, paints = {}, shown = 1 }
+    local body = { corners = {}, edges = {}, seeEdges = {}, pieces = {}, radius = cut, cut = cut,
+        paints = {}, shown = 1 }
 
     local function Tex(lay, sublevel) return frame:CreateTexture(nil, lay, nil, sublevel) end
     -- Keep how a piece is painted, and paint it whole now.
     local function Paint(tex, paint)
         body.paints[#body.paints + 1] = function(k) paint(tex, k) end
+        body.pieces[#body.pieces + 1] = tex
         paint(tex, 1)
         return tex
     end
-    local function Tinted(key, full)
-        local cr, cg, cb, ca = Color(key)
-        full = full or ca
-        return function(tex, k) tex:SetVertexColor(cr, cg, cb, full * k) end
+    local function Flat(key, a)
+        return function(tex, k)
+            local r, g, b, ca = Color(key)
+            tex:SetColorTexture(r, g, b, (a or ca) * k)
+        end
     end
-    local function Flat(key, full)
-        local _, _, _, ca = Color(key)
-        full = full or ca
-        return function(tex, k) Fill(tex, key, full * k) end
+    local function Tint(key, a)
+        return function(tex, k)
+            local r, g, b, ca = Color(key)
+            tex:SetVertexColor(r, g, b, (a or ca) * k)
+        end
     end
-    local function Shade(top, bottom, topAlpha, bottomAlpha)
-        return function(tex, k) Vertical(tex, top, bottom, topAlpha * k, bottomAlpha * k) end
+    local function Shade(top, bottom, ta, ba)
+        return function(tex, k)
+            local _, _, _, a1 = Color(top)
+            local _, _, _, a2 = Color(bottom)
+            Vertical(tex, top, bottom, (ta or a1) * k, (ba or a2) * k)
+        end
     end
 
-    if r > 0 then
+    -- A shape `inset` in from the frame with its corners cut `c` on the
+    -- slant: its top color, then the bands down it ({ key, alpha } under
+    -- the top, at the middle and at the foot). Held by anchors alone, so
+    -- it fits any size with no work on a resize. Returns its pieces.
+    local function Shape(inset, c, sub, topKey, topA, fadeKey, fadeA, midKey, midA, footKey, footA, fadeH)
+        local got = { corners = {} }
         for i, corner in ipairs(CORNERS) do
-            local tex = Tex(layer, sub)
-            tex:SetSize(r, r)
-            tex:SetPoint(corner[1], frame, corner[1], 0, 0)
-            tex:SetTexture(Glass.MEDIA .. "corner_fill")
+            local tex = Tex("BACKGROUND", sub)
+            tex:SetSize(math.max(c, 0.01), math.max(c, 0.01))
+            tex:SetPoint(corner[1], frame, corner[1], corner[2] * inset, corner[3] * inset)
+            tex:SetTexture(Glass.MEDIA .. "cut_fill")
             tex:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
-            body.corners[i] = Paint(tex, Tinted(i <= 2 and "bodyTop" or "bodyBottom", alpha))
+            got.corners[i] = Paint(tex, i <= 2 and Tint(topKey, topA) or Tint(footKey, footA))
+            if c <= 0 then tex:Hide() end
         end
-        local topStrip = Tex(layer, sub)
-        topStrip:SetPoint("TOPLEFT", body.corners[1], "TOPRIGHT")
-        topStrip:SetPoint("BOTTOMRIGHT", body.corners[2], "BOTTOMLEFT")
-        Paint(topStrip, Flat("bodyTop", alpha))
-        local bottomStrip = Tex(layer, sub)
-        bottomStrip:SetPoint("TOPLEFT", body.corners[3], "TOPRIGHT")
-        bottomStrip:SetPoint("BOTTOMRIGHT", body.corners[4], "BOTTOMLEFT")
-        Paint(bottomStrip, Flat("bodyBottom", alpha))
-        body.topStrip, body.bottomStrip = topStrip, bottomStrip
+        local top = Tex("BACKGROUND", sub)
+        top:SetPoint("TOPLEFT", frame, "TOPLEFT", inset + c, -inset)
+        top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(inset + c), -inset)
+        top:SetHeight(math.max(c, 0.01))
+        Paint(top, Flat(topKey, topA))
+        if c <= 0 then top:Hide() end
+        local foot = Tex("BACKGROUND", sub)
+        foot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset + c, inset)
+        foot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(inset + c), inset)
+        foot:SetHeight(math.max(c, 0.01))
+        Paint(foot, Flat(footKey, footA))
+        if c <= 0 then foot:Hide() end
+        fadeH = fadeH or 0
+        local fade = Tex("BACKGROUND", sub)
+        fade:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -(inset + c))
+        fade:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, -(inset + c))
+        fade:SetHeight(math.max(fadeH, 0.01))
+        Paint(fade, Shade(topKey, fadeKey, topA, fadeA))
+        if fadeH <= 0 then fade:Hide() end
+        local upper = Tex("BACKGROUND", sub)
+        upper:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -(inset + c + fadeH))
+        upper:SetPoint("BOTTOMRIGHT", frame, "RIGHT", -inset, 0)
+        Paint(upper, Shade(fadeKey, midKey, fadeA, midA))
+        local lower = Tex("BACKGROUND", sub)
+        lower:SetPoint("TOPLEFT", frame, "LEFT", inset, 0)
+        lower:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset + c)
+        Paint(lower, Shade(midKey, footKey, midA, footA))
+        got.upper, got.lower = upper, lower
+        return got
     end
 
-    -- Lighter at the top, darkest at the foot, meeting at the middle. Held
-    -- by anchors alone, so it fits any size with no work on a resize.
-    local upper = Tex(layer, sub)
-    upper:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -r)
-    upper:SetPoint("BOTTOMRIGHT", frame, "RIGHT", 0, 0)
-    Paint(upper, Shade("bodyTop", "bodyMid", alpha, midAlpha))
-    local lower = Tex(layer, sub)
-    lower:SetPoint("TOPLEFT", frame, "LEFT", 0, 0)
-    lower:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, r)
-    Paint(lower, Shade("bodyMid", "bodyBottom", midAlpha, alpha))
-    body.upper, body.lower = upper, lower
-
-    -- The edge: four lines and a ring piece at each corner.
-    if r > 0 then
+    -- The gold rim, brightest at the top.
+    local rimShape = Shape(0, cut, -8, "rimTop", nil, "rimUpper", nil, "rimMid", nil, "rimBottom", nil, S(24))
+    for _, tex in ipairs(body.pieces) do body.edges[#body.edges + 1] = tex end
+    -- The See-Through edge: a thin gold line round the whole panel, put
+    -- out while the glass is whole and shown while it is faded.
+    local function SeeEdge(tex, paint)
+        body.seeEdges[#body.seeEdges + 1] = tex
+        body.pieces[#body.pieces + 1] = tex
+        paint(tex)
+        tex:SetAlpha(0)
+    end
+    for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", "h" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "h" },
+        { "TOPLEFT", "BOTTOMLEFT", "v" }, { "TOPRIGHT", "BOTTOMRIGHT", "v" } }) do
+        local edge = Tex("BORDER", -6)
+        if side[3] == "h" then
+            edge:SetPoint(side[1], frame, side[1], cut, 0)
+            edge:SetPoint(side[2], frame, side[2], -cut, 0)
+            edge:SetHeight(px)
+        else
+            edge:SetPoint(side[1], frame, side[1], 0, -cut)
+            edge:SetPoint(side[2], frame, side[2], 0, cut)
+            edge:SetWidth(px)
+        end
+        SeeEdge(edge, function(tex)
+            local r, g, b, a = Color("rimUpper")
+            tex:SetColorTexture(r, g, b, a * Glass.SEE_EDGE)
+        end)
+    end
+    if cut > 0 and Glass.HasArt("cut_edge") then
         for _, corner in ipairs(CORNERS) do
-            local ring = Tex("BORDER", -6)
-            ring:SetSize(r, r)
-            ring:SetPoint(corner[1], frame, corner[1], 0, 0)
-            ring:SetTexture(Glass.MEDIA .. "corner_edge10")
-            ring:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
-            body.edges[#body.edges + 1] = Paint(ring, Tinted("edge"))
+            local slant = Tex("BORDER", -6)
+            slant:SetSize(cut, cut)
+            slant:SetPoint(corner[1], frame, corner[1], 0, 0)
+            slant:SetTexture(Glass.MEDIA .. "cut_edge")
+            slant:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
+            SeeEdge(slant, function(tex)
+                local r, g, b, a = Color("rimUpper")
+                tex:SetVertexColor(r, g, b, a * Glass.SEE_EDGE)
+            end)
         end
     end
-    local function Line(a1, x1, y1, a2, x2, y2, w, h)
-        local line = Tex("BORDER", -6)
-        line:SetPoint(a1, frame, a1, x1, y1)
-        line:SetPoint(a2, frame, a2, x2, y2)
-        if w then line:SetWidth(w) end
-        if h then line:SetHeight(h) end
-        body.edges[#body.edges + 1] = Paint(line, Flat("edge"))
-        return line
-    end
-    Line("TOPLEFT", r, 0, "TOPRIGHT", -r, 0, nil, px)
-    Line("BOTTOMLEFT", r, 0, "BOTTOMRIGHT", -r, 0, nil, px)
-    Line("TOPLEFT", 0, -r, "BOTTOMLEFT", 0, r, px, nil)
-    Line("TOPRIGHT", 0, -r, "BOTTOMRIGHT", 0, r, px, nil)
+    -- A dark line inside the rim, then the glass.
+    Shape(rim, math.max(0, cut - rim / 2), -7, "rimDark", nil, "rimDark", nil, "rimDark", nil, "rimDark", nil)
+    local glass = Shape(2 * rim, math.max(0, cut - rim), -6, "bodyTop", alpha, "bodyTop", alpha,
+        "bodyMid", midAlpha, "bodyBottom", alpha)
+    body.corners, body.upper, body.lower = glass.corners, glass.upper, glass.lower
+    body.rim = rimShape
 
-    -- A light line just inside the top edge, a dark one inside the sides.
-    local inner = Tex("BORDER", -5)
-    inner:SetPoint("TOPLEFT", frame, "TOPLEFT", r, -px)
-    inner:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -r, -px)
-    inner:SetHeight(px)
-    body.inner = Paint(inner, Flat("edgeInner"))
-
-    -- The sheen: a little light at the top, fading to nothing.
-    local sheen = Tex(layer, sub + 2)
-    sheen:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -px)
-    sheen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -px, -px)
+    -- A light line just inside the top of the glass, and a little sheen
+    -- under it, fading to nothing.
+    local topLight = Tex("BACKGROUND", -3)
+    topLight:SetPoint("TOPLEFT", frame, "TOPLEFT", 2 * rim + cut, -2 * rim)
+    topLight:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(2 * rim + cut), -2 * rim)
+    topLight:SetHeight(rim)
+    body.inner = Paint(topLight, Flat("topLight"))
+    local sheen = Tex("BACKGROUND", -4)
+    sheen:SetPoint("TOPLEFT", frame, "TOPLEFT", 2 * rim + cut, -2 * rim)
+    sheen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(2 * rim + cut), -2 * rim)
     sheen:SetHeight(Glass.SHEEN)
     local _, _, _, sheenAlpha = Color("sheen")
     body.sheen = Paint(sheen, Shade("sheen", "sheen", sheenAlpha, 0))
 
     function body:Each(fn)
-        for _, list in ipairs({ self.corners, self.edges }) do
-            for _, tex in ipairs(list) do fn(tex) end
-        end
-        for _, tex in ipairs({ self.topStrip, self.bottomStrip, self.upper, self.lower, self.inner, self.sheen }) do
-            if tex then fn(tex) end
-        end
+        for _, tex in ipairs(self.pieces) do fn(tex) end
     end
     function body:SetShown(shown)
         self:Each(function(tex) tex:SetShown(shown) end)
         if self.shadow then self.shadow:SetShown(shown) end
     end
     --- How much of the body shows, 0 to 1: every piece painted again at
-    --- that strength, the shadow with it.
+    --- that strength, the shadow with it. Faded, the gold See-Through edge
+    --- shows; whole, it is put out.
     function body:SetAlpha(value)
         value = math.max(0, math.min(1, tonumber(value) or 1))
         self.shown = value
         for _, paint in ipairs(self.paints) do paint(value) end
+        local edge = (value > 0 and value < 0.99) and 1 or 0
+        for _, tex in ipairs(self.seeEdges) do tex:SetAlpha(edge) end
         if self.shadow then self.shadow:SetAlpha(value) end
     end
     function body:GetAlpha() return self.shown end
@@ -1015,7 +1082,11 @@ function Glass.Dress(frame, opts)
     -- The window's own flat fill gives way to the glass body (made already
     -- when the fill was, for a window on its own; see Glass.Follow).
     for _, region in ipairs(Regions(frame)) do
-        if rawget(region, "glassKey") == "window" and not rawget(region, "glassFollow") then Quiet(region) end
+        -- A window on its own filled with "panel" (the one Settings window)
+        -- gives way too, so its gold rim shows (FILE_VERSION 12).
+        local key = rawget(region, "glassKey")
+        if (key == "window" or (key == "panel" and Glass.OnItsOwn(frame)))
+            and not rawget(region, "glassFollow") then Quiet(region) end
     end
     frame.glassBody = rawget(frame, "glassBody") or Glass.Body(frame)
     frame.glassShadow = rawget(frame, "glassShadow") or Glass.Shadow(frame)
@@ -1041,6 +1112,12 @@ function Glass.Dress(frame, opts)
         trim.plate:ClearAllPoints()
         trim.plate:SetPoint("TOPLEFT", trim, "TOPLEFT", at[1] or Glass.NAME_X, at[2] or Glass.NAME_Y)
         trim.cornerName = true
+    elseif opts.title and opts.portrait and opts.nameBeside then
+        -- A window that asks for it (`opts.nameBeside`) keeps the emblem
+        -- and shows its name in gold just right of it (FILE_VERSION 11).
+        trim.plate = Plate(trim, opts.title, opts.unnamed)
+        trim.plate:ClearAllPoints()
+        trim.plate:SetPoint("TOPLEFT", trim, "TOPLEFT", Glass.EMBLEM_X + Glass.EMBLEM / 2 + 8, Glass.NAME_Y)
     elseif opts.title then
         trim.plate = Plate(trim, opts.title, opts.portrait or opts.unnamed)
     end
@@ -2062,14 +2139,18 @@ local function Board()
     return Shared and type(Shared.board) == "table" and Shared.board or nil
 end
 
---- Should the card show now? Only for a save that holds Gold Frame or
---- Game, before anyone answered it, once a session across the addons.
+--- Should the card show now? For every save from before Glass (one that
+--- holds Gold Frame or Game), even one that already draws glass with
+--- Blackthornes UI, before anyone answered it, once a session across the
+--- addons (the owner's pick, FILE_VERSION 12). A new save starts on Glass
+--- and never sees it.
 function Glass.CardNeeded()
     if not ns.db then return false end
     local Shared = ns.SharedChoices
     if not (Shared and type(Shared.LOOKS) == "table" and Shared.LOOKS.glass) then return false end
     if Glass.Answer() ~= "ask" then return false end
-    if Glass.Wanted() == "glass" then return false end
+    local saved = Glass.Saved()
+    if saved ~= "titanforged" and saved ~= "blizzard" then return false end
     local board = Board()
     if board and board.glassCard then return false end
     return true
@@ -2104,8 +2185,11 @@ function Glass.TryGlass()
     if type(reload) == "function" then reload() end
 end
 
---- Keep My Look (or the close gem).
+--- Keep My Look (or the close gem). A player who already sees glass (Gold
+--- Frame with Blackthornes UI) keeps glass: it is saved as their pick, so
+--- the answer changes nothing they see.
 function Glass.KeepLook()
+    if Glass.On() then Glass.SetStyle("glass") end
     Glass.Answered("kept")
     if Glass.card then Glass.card:Hide() end
 end
@@ -2229,6 +2313,104 @@ if ns.FoldWindow then
         end
         return button
     end)
+end
+
+--------------------------------------------------------------------------------
+-- Window tabs inside the glass (FILE_VERSION 11)
+--------------------------------------------------------------------------------
+
+-- A point of `tex` held to `frame`'s foot moves `hang` further down.
+local function Lower(tex, frame, hang)
+    if type(tex) ~= "table" or type(tex.GetNumPoints) ~= "function" then return end
+    local ok, count = pcall(tex.GetNumPoints, tex)
+    if not ok or type(count) ~= "number" or count == 0 then return end
+    local points, moved = {}, false
+    for index = 1, count do
+        local point, relative, relativePoint, x, y = tex:GetPoint(index)
+        if relative == frame and type(relativePoint) == "string" and relativePoint:find("BOTTOM") then
+            y = (y or 0) - hang
+            moved = true
+        end
+        points[index] = { point, relative, relativePoint, x or 0, y or 0 }
+    end
+    if not moved then return end
+    tex:ClearAllPoints()
+    for _, at in ipairs(points) do tex:SetPoint(at[1], at[2], at[3], at[4], at[5]) end
+end
+
+--- Tabs hung below a window drawn inside its glass: the body and its shadow
+--- reach `hang` further down over the tab row, the tabs turn to words on
+--- the glass (no face, edge or glow, and the open one no taller), and a
+--- line cut into the glass parts the window's contents from the tabs. The
+--- gold line under the open tab is short, under its words.
+function Glass.TabsInside(frame, strip, hang)
+    if not Glass.On() or type(frame) ~= "table" or type(strip) ~= "table" then return end
+    if rawget(strip, "glassInside") then return end
+    strip.glassInside = true
+    hang = tonumber(hang) or 28
+
+    -- The body reaches down once, however many tab rows share the place.
+    if not rawget(frame, "glassTabsInside") then
+        frame.glassTabsInside = hang
+        local body = rawget(frame, "glassBody")
+        if type(body) == "table" and type(body.Each) == "function" then
+            body:Each(function(tex) Lower(tex, frame, hang) end)
+        end
+        local shadow = rawget(frame, "glassShadow")
+        if type(shadow) == "table" then
+            for _, tex in ipairs(shadow) do Lower(tex, frame, hang) end
+        end
+        local cut = frame:CreateTexture(nil, "ARTWORK")
+        cut:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 1)
+        cut:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -12, 1)
+        cut:SetHeight(1)
+        cut:SetColorTexture(0, 0, 0, 0.6)
+        local light = frame:CreateTexture(nil, "ARTWORK")
+        light:SetPoint("TOPLEFT", cut, "BOTTOMLEFT")
+        light:SetPoint("TOPRIGHT", cut, "BOTTOMRIGHT")
+        light:SetHeight(1)
+        light:SetColorTexture(1, 0.96, 0.88, 0.07) -- house-ok: the etched light, as Blackthornes UI draws it
+        frame.glassTabCut = cut
+    end
+
+    for _, tab in ipairs(rawget(strip, "tabs") or {}) do
+        for _, key in ipairs({ "background", "lit", "hover" }) do Quiet(rawget(tab, key)) end
+        for _, edge in ipairs(rawget(tab, "edges") or {}) do Quiet(edge) end
+        for _, halo in pairs(rawget(tab, "haloTextures") or {}) do Quiet(halo) end
+        -- The open tab stays in the row, the same height as the rest.
+        local height = type(tab.GetHeight) == "function" and tab:GetHeight() or 26
+        local setHeight, setPoint = tab.SetHeight, tab.SetPoint
+        if type(setHeight) == "function" then
+            tab.SetHeight = function(self) return setHeight(self, height) end
+        end
+        if type(setPoint) == "function" then
+            tab.SetPoint = function(self, point, relative, relativePoint, x, y)
+                if relative == strip then y = 0 end
+                return setPoint(self, point, relative, relativePoint, x, y)
+            end
+        end
+    end
+
+    Quiet(rawget(strip, "lineGlow"))
+    local line = rawget(strip, "line")
+    if type(line) == "table" and not rawget(line, "glassShort") then
+        line.glassShort = true
+        local inset = 14
+        local setWidth, setPoint = line.SetWidth, line.SetPoint
+        line.SetWidth = function(self, width) return setWidth(self, math.max(1, (width or 0) - 2 * inset)) end
+        line.SetPoint = function(self, point, relative, relativePoint, x, y)
+            return setPoint(self, point, relative, relativePoint, (x or 0) + inset, y or 0)
+        end
+        Vertical(line, { 1, 0.91, 0.66, 1 }, { 0.79, 0.63, 0.29, 1 })
+    end
+    local picked = rawget(strip, "selected")
+    if picked and type(strip.Select) == "function" then
+        strip.selected = false
+        strip.lineX, strip.lineWidth = false, false
+        strip:Select(picked)
+    end
+
+    return strip
 end
 
 return Glass
