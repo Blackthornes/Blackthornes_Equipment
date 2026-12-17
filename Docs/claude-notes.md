@@ -5175,3 +5175,16 @@ Lua sets `_G.BINDING_CATEGORY_BLACKTHORNESEQUIPMENT` to the addon's name beside
 `BINDING_HEADER_BLACKTHORNESEQUIPMENT` (kept). A new key takes the same category.
 `tools/test_keysections.lua` builds the page as the client does and checks
 it. The same in all five addons; Blackthornes UI has no keys.
+
+## Stays shut after a close on leaving (2026-12-17)
+
+A player's video: the one window up on Butler, a vendor opened, Tradeskills
+("Open By Itself At: Vendors") turned the window to itself, and when the
+vendor closed the window came back on Butler. `SharedWindow.Left` kept
+"go back to Butler" and Tradeskills' close came after it, so the go-back
+ran anyway. Now any close that is not an addon's own close on leaving
+(`Close(true)`) counts up `hub.closes`, and the go-back does nothing when
+the count moved since `Left`. `UI/SharedWindow.lua` FILE_VERSION 20, the
+same in all five; section 19 of `tools/test_sharedwindow.lua`. In
+Tradeskills, `UI:OpenWithShop` also leaves the one window alone when it is
+already up (`tools/test_stayclosed.lua`).
