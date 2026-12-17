@@ -1517,3 +1517,7 @@ L["Blackthornes windows have a new glass look. We kept the look you picked."] = 
 L["Try Glass"] = "试试玻璃"
 L["Keep My Look"] = "保留我的外观"
 L["This reloads your screen."] = "这会重新载入界面。"
+
+-- The step line in the glass look (2026-12-17)
+L["about 1 minute"] = "大约 1 分钟"
+L["about %d minutes"] = "大约 %d 分钟"
