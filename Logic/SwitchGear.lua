@@ -23,8 +23,8 @@
 -- it; never rename it); the first time, what is carried and both outfits
 -- count too, so gear owned before the list began is known.
 --
--- Pieces go on one at a time through the game's EquipItemByName, which
--- addons may call out of combat. In a fight nothing is tried: the swap
+-- Pieces go on one at a time through Wear.Equip (picked up and put on from
+-- the cursor, like a drag), out of combat only. In a fight nothing is tried: the swap
 -- waits for the fight's end (PLAYER_REGEN_ENABLED), as Put Them On does.
 -- Only the carried bags are used, never the bank. A slot is never left
 -- empty: a piece is only ever swapped for another.
@@ -372,7 +372,7 @@ function SwitchGear:Next()
     if not step then return self:Finish() end
     local equip = Equipper()
     if equip and Items:WornNow(step.slot) ~= step.to and Carried(step.to) then
-        local ok = pcall(equip, step.to, step.slot)
+        local ok = ns.Wear.Equip(step.to, step.slot)
         -- Gear moved by our own hand: reads shared for this piece of work are old.
         if ns.Items and ns.Items.Forget then ns.Items.Forget() end
         if not ok then ns.Print(L["the game didn't put that on."]) end
