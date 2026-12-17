@@ -196,11 +196,11 @@ do
     Tab.wayButton:GetScript("OnLeave")(Tab.wayButton)
 end
 local text = Lines()
-suite.check("a boss heads its drops", text:find("boss:LORD TEST||\ndrop:item:1001|24%|+100%", 1, true) ~= nil, text)
+suite.check("a boss heads its drops", text:find("boss:Lord Test||\ndrop:item:1001|24%|+100%", 1, true) ~= nil, text)
 suite.check("a rare drop says so", text:find("drop:item:1002|Under 1%|+50%", 1, true) ~= nil, text)
 suite.check("a drop that is no upgrade has no gain", text:find("drop:item:1003|30%|\n", 1, true) ~= nil, text)
 suite.check("the biggest upgrade's boss comes first",
-    text:find("LORD TEST", 1, true) < text:find("LADY TEST", 1, true), text)
+    text:find("Lord Test", 1, true) < text:find("Lady Test", 1, true), text)
 suite.check("then the quests inside", text:find("section:Quests Inside", 1, true) ~= nil, text)
 local toDo, done = LineRow("Leaders of the Fang"), LineRow("Serpentbloom")
 suite.check("a quest's hover says its level, where it starts and its reward",
@@ -305,7 +305,7 @@ Click(DungeonRow("Test Monastery Library"))
 suite.check("a click picks a dungeon", ns.db.dungeonLootPick == "189Library"
     and Tab.dungeonName:GetText() == "Test Monastery Library")
 text = Lines()
-suite.check("its own drops show", text:find("boss:LIBRARIAN", 1, true) ~= nil
+suite.check("its own drops show", text:find("boss:Librarian", 1, true) ~= nil
     and text:find("item:1006|12%|+20%", 1, true) ~= nil, text)
 suite.check("with the quests of the dungeon it is a wing of", LineRow("Hearts of Zeal") ~= nil, text)
 suite.check("sorting and picking started no scan", scans == 0, scans)

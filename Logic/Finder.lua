@@ -2524,8 +2524,11 @@ local MONEY = {
     { 1, "c", "ffeda55f" },
 }
 
---- Copper as "1g 20s 5c", each part in its coin's colour.
+--- Copper as "1g 20s 5c", each part in its coin's colour. In the glass
+--- look the coins are drawn as pictures.
 function Finder.Money(copper)
+    local Glass = ns.GlassLook
+    if Glass and type(Glass.Money) == "function" and Glass.On() then return Glass.Money(copper) end
     copper = math.floor(tonumber(copper) or 0)
     if copper <= 0 then return nil end
     local parts = {}

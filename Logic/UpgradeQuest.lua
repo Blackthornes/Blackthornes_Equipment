@@ -2983,7 +2983,7 @@ table.insert(ns.WHATS_NEW_TIPS, {
         L["Equipment can pick your next gear upgrade and walk you to it step by step, like a quest, with an arrow showing the way. It's off until you turn it on."],
     },
     hint = L["You can also find it in Equipment's Settings or type /beq quest."],
-    button = L["Turn it on"],
+    button = L["Turn It On"],
     due = function() return not UpgradeQuest:IsEnabled() end,
     run = function() UpgradeQuest:TurnOn() end,
 })

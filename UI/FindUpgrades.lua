@@ -756,11 +756,11 @@ function Find:BuildHeads(itemWidth)
     self.columns = { gainRight = gainRight, levelRight = levelRight, whereRight = whereRight,
         slotRight = slotRight, item = itemWidth, baseItem = itemWidth, dual = false, gainWidth = GAIN_WIDTH }
     local heads = {
-        { key = "item", text = L["ITEM"], left = TEXT_X },
-        { key = "slot", text = L["SLOT"], right = slotRight, width = SLOT_WIDTH },
-        { key = "where", text = L["WHERE"], right = whereRight, width = WHERE_WIDTH },
-        { key = "level", text = L["LEVEL"], right = levelRight, width = LEVEL_WIDTH },
-        { key = "gain", text = L["GAIN"], right = gainRight, width = GAIN_WIDTH, justify = "RIGHT" },
+        { key = "item", text = L["Item"], left = TEXT_X },
+        { key = "slot", text = L["Slot"], right = slotRight, width = SLOT_WIDTH },
+        { key = "where", text = L["Where"], right = whereRight, width = WHERE_WIDTH },
+        { key = "level", text = L["Level"], right = levelRight, width = LEVEL_WIDTH },
+        { key = "gain", text = L["Gain"], right = gainRight, width = GAIN_WIDTH, justify = "RIGHT" },
         { key = "off", text = L["OFF"], right = gainRight, width = DUAL_GAIN, justify = "RIGHT" },
     }
     self.heads = {}
@@ -850,7 +850,7 @@ function Find:PaintHeads()
     local which, dual = self:ShowWhich(), self:Dual()
     for _, head in ipairs(self.heads) do
         if head.key == "gain" then
-            local words = L["GAIN"]
+            local words = L["Gain"]
             if dual and which == "both" then words = L["MAIN"]
             elseif dual and which == "main" then words = L["MAIN"]
             elseif dual and which == "off" then words = L["OFF"] end
@@ -1692,7 +1692,7 @@ function Find:BuildWhy(hold, inner)
     line:Hide()
     self.whyLine = line
     local heading = Theme.CreateLabel(hold, "tiny", "gilt")
-    heading:SetText(L["WHAT CHANGES"])
+    heading:SetText(L["What Changes"])
     heading:Hide()
     self.whyHeading = heading
     self.whyRows = {}

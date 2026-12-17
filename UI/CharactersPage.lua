@@ -157,9 +157,9 @@ function Characters:Build(pages, key, width)
 
     local skipTip = L["It never hears about upgrades or gets your other characters' gear."]
     self.heads = {
-        name = self:Heading(PAD, L["CHARACTER"], "name"),
-        class = self:Heading(math.floor(width * CLASS_AT), L["CLASS"], "class"),
-        skip = self:Heading(math.floor(width * SKIP_AT), L["SKIP UPGRADES"], "skip", skipTip),
+        name = self:Heading(PAD, L["Character"], "name"),
+        class = self:Heading(math.floor(width * CLASS_AT), L["Class"], "class"),
+        skip = self:Heading(math.floor(width * SKIP_AT), L["Skip Upgrades"], "skip", skipTip),
     }
 
     local empty = Theme.CreateLabel(panel, "small", "muted")
@@ -169,8 +169,8 @@ function Characters:Build(pages, key, width)
     self.empty = empty
 
 
-    pages:Searchable(self.key, panel, table.concat({ L["CHARACTERS"], L["CHARACTER"], L["CLASS"],
-        L["SKIP UPGRADES"], L["Forget"], skipTip }, " "))
+    pages:Searchable(self.key, panel, table.concat({ L["Characters"], L["Character"], L["Class"],
+        L["Skip Upgrades"], L["Forget"], skipTip }, " "))
     return panel
 end
 

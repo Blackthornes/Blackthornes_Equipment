@@ -443,7 +443,7 @@ function MyGear:PaintCards(state)
 
     local ready = #state.ready
     if ready > 0 then
-        SetCard(cards.ready, L["READY NOW"],
+        SetCard(cards.ready, L["Ready Now"],
             ready == 1 and L["1 upgrade in your bags."] or L.Format("%d upgrades in your bags.", ready),
             ready == 1 and L["Put It On"] or L["Put Them On"], function() MyGear:PutThemOn() end)
         shown[#shown + 1] = cards.ready
@@ -452,7 +452,7 @@ function MyGear:PaintCards(state)
     local pick = state.next
     if pick then
         local tone = MyGear.Later(pick) and "warn" or "good"
-        SetCard(cards.next, L["NEXT TO GO GET"],
+        SetCard(cards.next, L["Next to Go Get"],
             ns.Items.ShowLink(pick.link) .. "  " .. Colored(tone, Gain(pick.result)),
             L["Show Me How"], function() MyGear:ShowMeHow() end, pick.link)
         cards.next.pick = pick
@@ -463,7 +463,7 @@ function MyGear:PaintCards(state)
     if training then
         local words = training.count == 1 and L["1 spell to train."]
             or L.Format("%d spells to train.", training.count)
-        SetCard(cards.trainer, L["AT THE TRAINER"], words .. "  " .. training.cost,
+        SetCard(cards.trainer, L["At the Trainer"], words .. "  " .. training.cost,
             L["Take Me There"], function()
                 if ns.ClassTraining then ns.ClassTraining:ShowTheWay() end
             end)
@@ -801,7 +801,7 @@ function MyGear:BuildFigure()
 
     local ringHead = Theme.CreateLabel(middle, "tiny", "muted", "CENTER")
     ringHead:SetPoint("CENTER", middle, "TOP", 0, centerY + 22)
-    ringHead:SetText(L["YOUR GEAR"])
+    ringHead:SetText(L["Your Gear"])
     self.ringHead = ringHead
     local rating = Theme.CreateLabel(middle, "title", "text", "CENTER")
     rating:SetPoint("CENTER", middle, "TOP", 0, centerY)
@@ -1117,9 +1117,9 @@ end
 --------------------------------------------------------------------------------
 
 local HEADS = {
-    { key = "slot", text = L["SLOT"], x = 10 },
-    { key = "worn", text = L["YOU WEAR"], x = 10 + LIST_SLOT },
-    { key = "best", text = L["BEST UPGRADE"], x = 10 + LIST_SLOT + LIST_WORN },
+    { key = "slot", text = L["Slot"], x = 10 },
+    { key = "worn", text = L["You Wear"], x = 10 + LIST_SLOT },
+    { key = "best", text = L["Best Upgrade"], x = 10 + LIST_SLOT + LIST_WORN },
 }
 
 --- What a slot's line sorts by under a heading; nil sorts last.
@@ -1513,19 +1513,19 @@ end
 function MyGear.Lines(info)
     local lines = {}
     if #info.owned > 0 then
-        lines[#lines + 1] = { heading = L["IN YOUR BAGS"] }
+        lines[#lines + 1] = { heading = L["In Your Bags"] }
         for _, piece in ipairs(info.owned) do lines[#lines + 1] = { owned = piece } end
     end
     if info.enchant then
-        lines[#lines + 1] = { heading = L["BEST ENCHANT"] }
+        lines[#lines + 1] = { heading = L["Best Enchant"] }
         lines[#lines + 1] = { enchant = info.enchant }
     end
     if #info.picks > 0 then
-        lines[#lines + 1] = { heading = L["TO GO AND GET"] }
+        lines[#lines + 1] = { heading = L["To Go and Get"] }
         for _, pick in ipairs(info.picks) do lines[#lines + 1] = { pick = pick } end
     end
     if info.offPicks and #info.offPicks > 0 then
-        lines[#lines + 1] = { heading = L["Off Spec"]:upper() }
+        lines[#lines + 1] = { heading = L["Off Spec"] }
         for _, pick in ipairs(info.offPicks) do lines[#lines + 1] = { pick = pick, off = true } end
     end
     return lines
@@ -1719,7 +1719,7 @@ function MyGear:BuildBackup()
     rule:SetPoint("TOPRIGHT", 0, 0)
     local heading = Theme.CreateLabel(card, "tiny", "gilt")
     heading:SetPoint("TOPLEFT", 12, -10)
-    heading:SetText(L["BACKUP WEAPON SET"])
+    heading:SetText(L["Backup Weapon Set"])
     card.heading = heading
 
     card.rows = { BackupRow(card, 1), BackupRow(card, 2) }
@@ -1788,7 +1788,7 @@ function MyGear:PaintBackup()
         if entry then
             local piece = entry[2]
             Theme.SetItemIcon(row.icon, piece.link)
-            row.slot:SetText((names[entry[1]] or ""):upper())
+            row.slot:SetText(names[entry[1]] or "")
             row.name:SetText((ns.Items.ShowLink(piece.link) or "") .. "  "
                 .. Colored("muted", Backup.WhereWords(piece.where)))
             row.score:SetText(tostring(math.floor(piece.score + 0.5)))
@@ -2013,7 +2013,7 @@ function MyGear:PaintSide(state)
     local okWidth, width = pcall(side.GetWidth, side)
     if not (okWidth and type(width) == "number" and width > 100) then width = WIDTH - PAD * 2 - LEFT - GAP end
 
-    self.headLabel:SetText(L["YOU WEAR"] .. "  " .. Colored("muted", info.name or ""))
+    self.headLabel:SetText(L["You Wear"] .. "  " .. Colored("muted", info.name or ""))
     Theme.SetItemIcon(self.headIcon, info.link)
     if info.link then
         self.headName:SetText(ns.Items.ShowLink(info.link))
