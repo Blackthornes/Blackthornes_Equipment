@@ -47,6 +47,12 @@ already worn, so a worn ring is never an upgrade over the other ring. It never
 raises. Keep the global, `Compare` and `IsUpgrade(item)` stable; if one has to
 change, change Tradeskills' `Logic/Upgrades.lua` too.
 
+Blackthornes UI asks the same call (2026-12-17) for the "Upgrades Only"
+switch in its Buy tab's Filter menu (`Read/Equipment.lua` and
+`Logic/BuyUpgrades.lua` there), by item ID or, for a random suffix, by that
+suffix's link. The switch shows only while `Compare.IsUpgrade` is there. A
+change to it goes to that repo too.
+
 Its Level Up tab also puts the arrow, and "For you: Chest +3%", on an
 enchanting recipe that beats what is on the gear worn (2026-10-16; see
 "Enchants for your gear"):
