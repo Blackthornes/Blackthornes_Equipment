@@ -5267,3 +5267,25 @@ Code:
 Over 800 lines or 30 KB, same rule: `Logic/QuestArrow.lua`, `Logic/Travel.lua`, `Logic/Compare.lua`, `UI/FinderShared.lua` (what the tabs share from the old Upgrades list), `Docs/claude-notes.md` (120 KB), `CHANGELOG.md` (1069 lines), `README.md`, `docs/FOREVER_API_FINDINGS.md`.
 
 The same file lives in several addons: `Logic/Polestar.lua` (FILE_VERSION 2, the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/OneSettings.lua` (FILE_VERSION 6, see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/WhatsNew.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets), `UI/GlassLook.lua` (FILE_VERSION 12, the gold rim with cut corners; see "The glass look with Blackthornes UI (2026-12-10)" and "Glass as the default look (2026-12-17)" in Docs/claude-notes.md), `UI/SharedChoices.lua` (its `glass` look kind, 2026-12-17). A fix to one belongs in all.
+## Settings polish in glass (2026-12-17)
+
+GlassLook FILE_VERSION 14 and OneSettings FILE_VERSION 7, the same in all
+five addons, from the approved glass mockups:
+
+- The Settings window's three columns are wells of their own (`wellDeep`,
+  a color only the glass look has, added by `Glass.Apply`). Rows are a
+  shade lighter than the well; a picked row has the warm `glassActive`
+  fill and its gold edge. A small B (the emblem's `Center` art) sits
+  before "Settings", level with the name.
+- A pick bar's picked choice has a thin gold line along its foot
+  (`Glass.MarkPicked`, wrapped over `CreatePickDropdown` and
+  `CreatePickBar`). Hidden when greyed out or when nothing is picked.
+- The gold line under an open tab is as wide as its words plus
+  `Glass.TAB_LINE_PAD` each side (`Glass.LineUnder`). A strip's gliding
+  line (`Glass.ShortLine`) blends the gap it takes off from the old tab's
+  to the new one's as the slide goes, so a slide never jumps at its start.
+- `Glass.EMBLEM` is 20 (was 26), centred on `Glass.GEM_Y`.
+- `Glass.TuckGrip` hides every BACKGROUND and BORDER region of a grip, so
+  only its dots stay (the grip's `Theme.TopSheen` line read as a dash).
+  Words at a window's foot keep `Glass.GripRoom()` clear of the right
+  edge (Pets' version text).
