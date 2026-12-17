@@ -1973,7 +1973,12 @@ function Glass.CheckboxSwitch(parent, text, onToggle, initial, room)
 
     local function Paint(hover)
         local key = rawget(switch, "disabled") and "dim" or (hover and "accent" or "text")
-        label:SetTextColor(Color(key))
+        -- The look's own colors: "dim" is a Theme key, not a glass one.
+        if type(Theme.Unpack) == "function" then
+            label:SetTextColor(Theme.Unpack(key))
+        else
+            label:SetTextColor(Color(key))
+        end
     end
     local disable = switch.SetDisabled
     function switch:SetDisabled(disabled)
@@ -2148,7 +2153,14 @@ function Glass.ShowCard()
     line:SetText(Words("Blackthornes windows have a new glass look. We kept the look you picked."))
     card.line = line
 
-    local width = math.floor((Glass.CARD_WIDTH - 28 - 10) / 2)
+    -- Buttons as wide as their longest words need, never under 120, set
+    -- to the right as in the picked card.
+    local width = 120
+    for _, words in ipairs({ Words("Keep My Look"), Words("Try Glass") }) do
+        local ok, measured = pcall(Theme.TextWidth, "small", words)
+        if ok and type(measured) == "number" then width = math.max(width, math.ceil(measured) + 36) end
+    end
+    width = math.min(width, math.floor((Glass.CARD_WIDTH - 28 - 10) / 2))
     local keep = Widgets.CreateButton(card, Words("Keep My Look"), Glass.KeepLook, { width = width, height = 24 })
     keep:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -14, 14)
     local try = Widgets.CreateButton(card, Words("Try Glass"), Glass.TryGlass, { width = width, height = 24, primary = true })

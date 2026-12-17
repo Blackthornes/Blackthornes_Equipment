@@ -157,6 +157,9 @@ do
     check("SetChecked still works", box.checked == false)
     box:SetDisabled(true)
     check("SetDisabled still works", box.disabled == true)
+    local said = rawget(box.label, "_color") or {}
+    local dr, dg, db = ns.Theme.Unpack("dim")
+    check("a switch that can't be used greys its name", said[1] == dr and said[2] == dg and said[3] == db)
     local on = Widgets.CreateCheckbox(parent, ns.L["On"], function() end, true)
     check("a box that only said On has no name", on.label:GetText() == "")
     local long = Widgets.CreateCheckbox(parent, "Only What I Can Get Now", function() end, false, 120)

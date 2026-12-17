@@ -636,7 +636,7 @@ function Find:BuildFilters(width)
         FinderUI:SetZoneOnly(checked)
         Find.offset = 0
         Find:Narrow()
-    end, FinderUI:ZoneOnly(), inner)
+    end, FinderUI:ZoneOnly(), width - 16)
     zone:SetPoint("TOPLEFT", 12, y)
     Tip(zone, L["This Zone Only"], L["Only upgrades from the zone you're in, plus dungeon drops and gear you can make."])
     self.zoneBox = zone
@@ -645,7 +645,7 @@ function Find:BuildFilters(width)
     -- (Finder:QuestFilterChanged tells this page, and it looks again).
     local solo = Widgets.CreateCheckbox(panel, L["Solo Quests Only"], function(checked)
         Finder:SetSoloOnly(checked)
-    end, Finder:SoloOnly(), inner)
+    end, Finder:SoloOnly(), width - 16)
     solo:SetPoint("TOPLEFT", 12, y)
     Tip(solo, L["Solo Quests Only"], L["Hides quests that need a group, and the quests after them. Elite kills count as group quests."])
     self.soloBox = solo
@@ -654,7 +654,7 @@ function Find:BuildFilters(width)
         FinderUI:SetGetNowOnly(checked)
         Find.offset = 0
         Find:Narrow()
-    end, FinderUI:GetNowOnly(), inner)
+    end, FinderUI:GetNowOnly(), width - 16)
     now:SetPoint("TOPLEFT", 12, y)
     self.nowBox = now
     y = y - 28
