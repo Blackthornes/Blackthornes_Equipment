@@ -1,8 +1,9 @@
 # Notes for Claude
 
-Read this before working in this repo. It is one of five Blackthornes addons
-(Farmer, Tradeskills, Equipment, Pets, Butler), each in its own repo. What one
-needs to know about another lives in the repos, in this file and in theirs.
+Read this before working in this repo. It is one of six Blackthornes addons
+(Farmer, Tradeskills, Equipment, Pets, Butler and Blackthornes UI), each in
+its own repo. What one needs to know about another lives in the repos, in
+this file and in theirs.
 Keep them current: when a change here leans on something new in a sister, or a
 standing rule from the owner applies to all of them, add it to each file.
 
@@ -60,7 +61,9 @@ that touches one.
   means write nothing and offer nothing for an alt. Old records stay
   readable; nothing is deleted. Ask `Alts:IsPlaying(key)` (an old note
   of the one playing counts) or `Alts.PlayerGUID()` for "the one
-  playing"; never compare keys or names by hand. Tested in
+  playing"; never compare keys or names by hand. Names and realm names
+  change, and on Forever the same realm can show a different name to each
+  account. Tested in
   `tools/test_alts.lua`.
 - **Mute All Sounds.** `check_house_rules.py` flags a new sound that skips `ns.Muted()`. Saved as `muteSounds` and
   `muteSoundsAt` (never rename). `/beq mute [on|off]`.
@@ -110,6 +113,8 @@ that touches one.
   corner, never on a pointed plate over the top edge.
 - **Clear to post.** Nothing is published or uploaded without the owner's
   go-ahead. He tags releases himself.
+- **Never shorten a character's last name.** Show first and last, made to
+  fit by growing or wrapping.
 - **Keep his data safe.** Never commit saved variables, tokens or anything
   from his machine. Never ask him to paste a key.
 - **Changelogs come from git history,** never from asking him. The release
@@ -136,7 +141,8 @@ that touches one.
   own". `tools/test_noforeverlabel.lua` guards player text.
 - **The client is WoW: Forever** (`## Interface: 16001`, a retail engine,
   classic classes: one trait tree per class, judged by
-  `Weights:TraitPoints`). Read client values inside a pcall; register
+  `Weights:TraitPoints`). Read client values inside a pcall (instances hand out secret values
+  that raise an error when touched); register
   events through `ns.RegisterEvent`. Never assume an API or stat exists:
   check with `/beq probe` and note it in `docs/FOREVER_API_FINDINGS.md`.
 - **Fold in fresh data at each release,** after Farmer's, as its own step
@@ -181,7 +187,7 @@ in all six addons' CLAUDE.md; keep them the same.
 ## Rules every job follows
 
 These hold for every job in every addon, so a brief need not repeat them
-(the owner, 2026-12-06). Keep this section the same in all five files.
+(the owner, 2026-12-06). Keep this section the same in all six files.
 
 - **These repos are public.** Code, notes, commits and PR titles, bodies
   and comments never name the owner, a player or a data site. Write "the
@@ -215,35 +221,22 @@ These hold for every job in every addon, so a brief need not repeat them
 
 ## Big files (read these in pieces)
 
-Reading a huge file whole runs the session out of room. Sizes are
-from 2026-11-16 and only grow. Find more with `find . -name '*.lua' | xargs wc -lc | sort -n`.
+Reading a huge file whole runs the session out of room.
 
-- Never read a file below whole. Use `grep -n` to find the spot, then read
-  about 150 lines at a time (Read with `offset` and `limit`).
+- Check a file's size first: `wc -lc <file>`, or
+  `find . -name '*.lua' | xargs wc -lc | sort -n` for all of them.
+- Never read a file over about 800 lines or 30 KB whole. Use `grep -n`
+  to find the spot, then read about 150 lines at a time (Read with
+  `offset` and `limit`).
 - Never read data tables or locale files whole. Grep them for one key.
-- CLAUDE.md is big too. Grep it for a heading, then read that part only.
+  Some lines run past 1000 characters: cut the output (`| cut -c1-200`).
+- CLAUDE.md and the notes in `Docs/` are big too. Grep a heading, then
+  read that part only.
 - Generated files (`Data/`) are written by their `tools/` script. Never edit
   them by hand, and never open them to see what they hold.
+- The old map of big files and their sizes is under "Big files map" in
+  `Docs/claude-notes.md`.
 
-Data tables (generated, grep only): `Data/Sources.lua` 6265 lines, 479 KB; `Data/QuestEnds.lua` 1857 lines, 233 KB; `Data/Crafts.lua` 1675 lines, 127 KB; `Data/ForeverQuests.lua` 664 lines, 106 KB; `Data/ClassSpells.lua` 1538 lines, 84 KB; `Data/ForeverDrops.lua` 943 lines, 72 KB; `Data/ItemSets.lua`, `Data/Enchants.lua` and `Data/DungeonQuests.lua` are 36 to 55 KB. Some lines run past 1000 characters (`Data/ForeverVendors.lua`, `Data/ForeverDrops.lua`, `Data/Sources.lua`): grep them with `-o` or cut the output (`| cut -c1-200`).
-
-Locale (grep one key, never read): `Locale/ruRU` 1206 lines, 99 KB; `frFR`, `deDE`, `esES`, `zhCN` are each about 1207 lines, 73 to 79 KB.
-
-Code:
-- `UI/FindUpgrades.lua` 1570 lines, 60 KB: the Find Upgrades tab and its side sheet (see "Find Upgrades" in Docs/claude-notes.md).
-- `UI/SmallPanel.lua` 1580 lines, 60 KB and `UI/UpgradeQuestTab.lua` 1169 lines, 45 KB: the small panel and the Upgrade Quest tab (see "Upgrade Quest tab and the small panel" in Docs/claude-notes.md).
-- `UI/DungeonsTab.lua` 1102 lines, 45 KB and `UI/TrainingTab.lua` 786 lines, 30 KB: the Dungeons and Training tabs (see "Dungeons and Training tabs" in Docs/claude-notes.md).
-- `UI/MyGear.lua` 1453 lines, 54 KB: the My Gear tab (`UI/GearWindow.lua` is the window and tab bar; see "The Equipment window and My Gear" in Docs/claude-notes.md).
-- `Logic/UpgradeQuest.lua` 2532 lines, 108 KB: the upgrade quest.
-- `Logic/Weights.lua` 1667 lines, 69 KB: stat weights.
-- `UI/Widgets.lua` 1683 lines, 62 KB: shared widgets.
-- `Logic/Finder.lua` 1572 lines, 64 KB: upgrade finder.
-- `UI/SettingsOnePages.lua`: Equipment's pages in the one Settings window; `UI/WeightsPage.lua` and `UI/CharactersPage.lua` draw its Stat Weights and Characters lists. `UI/Settings.lua` keeps the spec picks, saved keys, Set Default and slash commands (see "One Settings window (2026-12-04)" in Docs/claude-notes.md).
-- `UI/WhatsNew.lua` 1245 lines, 46 KB: the What's New window.
-- `Logic/ClassTraining.lua` 1085 lines, 43 KB: class training.
-- `UI/SharedWindow.lua` 1082 lines, 41 KB: the one window.
-
-Over 800 lines or 30 KB, same rule: `Logic/QuestArrow.lua`, `Logic/Travel.lua`, `Logic/Compare.lua`, `UI/FinderShared.lua` (what the tabs share from the old Upgrades list), `Docs/claude-notes.md` (120 KB), `CHANGELOG.md` (1069 lines), `README.md`, `docs/FOREVER_API_FINDINGS.md`.
-
-The same file lives in several addons: `Logic/Polestar.lua` (FILE_VERSION 2, the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/OneSettings.lua` (FILE_VERSION 6, see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/WhatsNew.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets), `UI/GlassLook.lua` (FILE_VERSION 12, the gold rim with cut corners; see "The glass look with Blackthornes UI (2026-12-10)" and "Glass as the default look (2026-12-17)" in Docs/claude-notes.md), `UI/SharedChoices.lua` (its `glass` look kind, 2026-12-17). A fix to one belongs in all.
-
+The same file lives in several addons: `Logic/Polestar.lua` (the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/OneSettings.lua` (see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/WhatsNew.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets), `UI/GlassLook.lua` (see "The glass look with Blackthornes UI (2026-12-10)" and "Glass as the default look (2026-12-17)" in Docs/claude-notes.md), `UI/SharedChoices.lua` (its `glass` look kind, 2026-12-17). Where one has a FILE_VERSION, read it in the file itself; the number
+changes too often to keep here.
+A fix to one belongs in all.

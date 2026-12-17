@@ -5233,3 +5233,37 @@ The owner approved the mockups and the new words. Shared files: `UI/GlassLook.lu
 - **Equipment:** the window names itself "Equipment" in its corner and the tabs start past it (`Gear.Clear`); My Gear's cards lose their boxes and numbers, with a faint line between; the row Put It On buttons are plain, so each screen has one bronze button; the Upgrade Quest panel's gems are smaller. Old capital headings are Title Case in every look (German in normal German case); "Turn it on" is "Turn It On". MAIN and OFF over Find Upgrades' two gain columns stay as they were: "Off" is already a key that means a switch is off.
 - **Tests:** `tools/test_glassdefault.lua`. `tools/testenv.lua` sets Gold Frame for every suite and keeps the card shut, so suites test the house look unless they pick Glass.
 - Left to tidy (from the mockups): the picked View button could stand out more, the trainer line's coins wrap, and "Click a slot" is helper text.
+
+## Big files map (moved from CLAUDE.md, 2026-12-17)
+
+Reading a huge file whole runs the session out of room. Sizes are
+from 2026-11-16 and only grow. Find more with `find . -name '*.lua' | xargs wc -lc | sort -n`.
+
+- Never read a file below whole. Use `grep -n` to find the spot, then read
+  about 150 lines at a time (Read with `offset` and `limit`).
+- Never read data tables or locale files whole. Grep them for one key.
+- CLAUDE.md is big too. Grep it for a heading, then read that part only.
+- Generated files (`Data/`) are written by their `tools/` script. Never edit
+  them by hand, and never open them to see what they hold.
+
+Data tables (generated, grep only): `Data/Sources.lua` 6265 lines, 479 KB; `Data/QuestEnds.lua` 1857 lines, 233 KB; `Data/Crafts.lua` 1675 lines, 127 KB; `Data/ForeverQuests.lua` 664 lines, 106 KB; `Data/ClassSpells.lua` 1538 lines, 84 KB; `Data/ForeverDrops.lua` 943 lines, 72 KB; `Data/ItemSets.lua`, `Data/Enchants.lua` and `Data/DungeonQuests.lua` are 36 to 55 KB. Some lines run past 1000 characters (`Data/ForeverVendors.lua`, `Data/ForeverDrops.lua`, `Data/Sources.lua`): grep them with `-o` or cut the output (`| cut -c1-200`).
+
+Locale (grep one key, never read): `Locale/ruRU` 1206 lines, 99 KB; `frFR`, `deDE`, `esES`, `zhCN` are each about 1207 lines, 73 to 79 KB.
+
+Code:
+- `UI/FindUpgrades.lua` 1570 lines, 60 KB: the Find Upgrades tab and its side sheet (see "Find Upgrades" in Docs/claude-notes.md).
+- `UI/SmallPanel.lua` 1580 lines, 60 KB and `UI/UpgradeQuestTab.lua` 1169 lines, 45 KB: the small panel and the Upgrade Quest tab (see "Upgrade Quest tab and the small panel" in Docs/claude-notes.md).
+- `UI/DungeonsTab.lua` 1102 lines, 45 KB and `UI/TrainingTab.lua` 786 lines, 30 KB: the Dungeons and Training tabs (see "Dungeons and Training tabs" in Docs/claude-notes.md).
+- `UI/MyGear.lua` 1453 lines, 54 KB: the My Gear tab (`UI/GearWindow.lua` is the window and tab bar; see "The Equipment window and My Gear" in Docs/claude-notes.md).
+- `Logic/UpgradeQuest.lua` 2532 lines, 108 KB: the upgrade quest.
+- `Logic/Weights.lua` 1667 lines, 69 KB: stat weights.
+- `UI/Widgets.lua` 1683 lines, 62 KB: shared widgets.
+- `Logic/Finder.lua` 1572 lines, 64 KB: upgrade finder.
+- `UI/SettingsOnePages.lua`: Equipment's pages in the one Settings window; `UI/WeightsPage.lua` and `UI/CharactersPage.lua` draw its Stat Weights and Characters lists. `UI/Settings.lua` keeps the spec picks, saved keys, Set Default and slash commands (see "One Settings window (2026-12-04)" in Docs/claude-notes.md).
+- `UI/WhatsNew.lua` 1245 lines, 46 KB: the What's New window.
+- `Logic/ClassTraining.lua` 1085 lines, 43 KB: class training.
+- `UI/SharedWindow.lua` 1082 lines, 41 KB: the one window.
+
+Over 800 lines or 30 KB, same rule: `Logic/QuestArrow.lua`, `Logic/Travel.lua`, `Logic/Compare.lua`, `UI/FinderShared.lua` (what the tabs share from the old Upgrades list), `Docs/claude-notes.md` (120 KB), `CHANGELOG.md` (1069 lines), `README.md`, `docs/FOREVER_API_FINDINGS.md`.
+
+The same file lives in several addons: `Logic/Polestar.lua` (FILE_VERSION 2, the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/OneSettings.lua` (FILE_VERSION 6, see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/WhatsNew.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets), `UI/GlassLook.lua` (FILE_VERSION 12, the gold rim with cut corners; see "The glass look with Blackthornes UI (2026-12-10)" and "Glass as the default look (2026-12-17)" in Docs/claude-notes.md), `UI/SharedChoices.lua` (its `glass` look kind, 2026-12-17). A fix to one belongs in all.
