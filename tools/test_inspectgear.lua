@@ -118,7 +118,7 @@ end
 suite.check("three pieces beat yours and can be had", #rows == 3, table.concat(rows, ","))
 suite.check("the empty slot first, then the biggest gain", rows[1] == 1301 and rows[2] == 1101 and rows[3] == 1002,
     table.concat(rows, ","))
-suite.check("the heading counts them", Inspect.heading:GetText() == "3 PIECES WOULD BE UPGRADES FOR YOU",
+suite.check("the heading counts them", Inspect.heading:GetText() == "3 pieces would be upgrades for you",
     Inspect.heading:GetText())
 suite.check("each row says where to get it", Inspect.rows[2].under:GetText():find("Corina Steele", 1, true) ~= nil,
     Inspect.rows[2].under:GetText())

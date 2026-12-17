@@ -687,11 +687,11 @@ function Dungeons:BuildLeft(body, width)
     self.leftColumns = { quests = questsRight, upgrades = upgradesRight, levels = levelsRight,
         name = width - levelsRight - LEVELS_WIDTH - GAP - 12 }
     local _, heads = Heads(left, {
-        { key = "name", text = Dungeons.ShowsRaids() and L["RAID"] or L["DUNGEON"], left = 12,
+        { key = "name", text = Dungeons.ShowsRaids() and L["Raid"] or L["Dungeon"], left = 12,
             width = self.leftColumns.name },
-        { key = "levels", text = L["LEVELS"], right = levelsRight, width = LEVELS_WIDTH },
-        { key = "upgrades", text = L["UPGRADES"], right = upgradesRight, width = UPGRADES_WIDTH, justify = "RIGHT" },
-        { key = "quests", text = L["QUESTS"], right = questsRight, width = QUESTS_WIDTH, justify = "RIGHT" },
+        { key = "levels", text = L["Levels"], right = levelsRight, width = LEVELS_WIDTH },
+        { key = "upgrades", text = L["Upgrades"], right = upgradesRight, width = UPGRADES_WIDTH, justify = "RIGHT" },
+        { key = "quests", text = L["Quests"], right = questsRight, width = QUESTS_WIDTH, justify = "RIGHT" },
     }, function(key) Dungeons:SortBy(key) end)
     self.leftHeads = heads
 
@@ -777,10 +777,10 @@ function Dungeons:BuildRight(body, left)
     self.rightColumns = { gain = gainRight, drops = dropsRight, slot = slotRight,
         name = width - slotRight - SLOT_WIDTH - GAP - (ICON + 18) }
     local heads = Heads(right, {
-        { key = "item", text = L["ITEM"], left = ICON + 18, width = 120 },
-        { key = "slot", text = L["SLOT"], right = slotRight, width = SLOT_WIDTH },
-        { key = "drops", text = L["DROPS"], right = dropsRight, width = DROPS_WIDTH, justify = "RIGHT" },
-        { key = "gain", text = L["GAIN"], right = gainRight, width = GAIN_WIDTH, justify = "RIGHT" },
+        { key = "item", text = L["Item"], left = ICON + 18, width = 120 },
+        { key = "slot", text = L["Slot"], right = slotRight, width = SLOT_WIDTH },
+        { key = "drops", text = L["Drops"], right = dropsRight, width = DROPS_WIDTH, justify = "RIGHT" },
+        { key = "gain", text = L["Gain"], right = gainRight, width = GAIN_WIDTH, justify = "RIGHT" },
     })
     heads:ClearAllPoints()
     heads:SetPoint("TOPLEFT", 1, -45)
@@ -927,7 +927,7 @@ end
 function Dungeons:PaintHeads()
     local key, flip = self.sortKey, self.sortFlip == true
     for _, head in ipairs(self.leftHeads) do
-        if head.key == "name" then head.label:SetText(Dungeons.ShowsRaids() and L["RAID"] or L["DUNGEON"]) end
+        if head.key == "name" then head.label:SetText(Dungeons.ShowsRaids() and L["Raid"] or L["Dungeon"]) end
         local sorted = head.key == key
         head.label:SetTextColor(Theme.Unpack(sorted and "text" or "heading"))
         head.arrow:SetShown(sorted)
@@ -1020,7 +1020,7 @@ function Dungeons:PaintLine(row, line, index)
         row.name:SetWidth(self.rightWidth - 24)
         row.name:SetFont(Theme.FONT, Theme.sizes.tiny, "")
         row.name:SetTextColor(Theme.Unpack("accent"))
-        row.name:SetText(line.text:upper())
+        row.name:SetText(line.text)
         return HEAD
     end
     row.name:SetFont(Theme.FONT, Theme.sizes.normal, "")

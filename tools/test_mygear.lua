@@ -66,7 +66,7 @@ Finder.SourcesFor = function(...) sources = sources + 1 return realSources(...) 
 
 local function Heading(row) return row:IsShown() and rawget(row, "heading") == true and row.headingLabel:GetText() or nil end
 
---- The slot side's rows, as words: "IN YOUR BAGS", "owned item:901", "pick 1102".
+--- The slot side's rows, as words: "In Your Bags", "owned item:901", "pick 1102".
 local function Side()
     local out = {}
     for _, row in ipairs(MyGear.rows) do
@@ -126,7 +126,7 @@ suite.check("the ring counts them too", MyGear.countLabel:GetText() == "4 upgrad
 suite.check("it opens on the first slot with a piece to wear now", MyGear.slot == 5, MyGear.slot)
 MyGear:PickSlot(1)
 suite.check("the head's side lists the top three to go and get",
-    Side() == "TO GO AND GET, pick 1102, pick 1103, pick 1101", Side())
+    Side() == "To Go and Get, pick 1102, pick 1103, pick 1101", Side())
 suite.check("with See All for Head", MyGear.seeAll:IsShown() and MyGear.seeAll.label:GetText() == "See All for Head",
     MyGear.seeAll.label:GetText())
 
@@ -134,7 +134,7 @@ suite.check("with See All for Head", MyGear.seeAll:IsShown() and MyGear.seeAll.l
 judges, sources = 0, 0
 MyGear:PickSlot(5)
 suite.check("a click shows the chest", MyGear.slot == 5
-    and Side() == "IN YOUR BAGS, owned item:901, BEST ENCHANT, enchant, TO GO AND GET, pick 1002, pick 1001", Side())
+    and Side() == "In Your Bags, owned item:901, Best Enchant, enchant, To Go and Get, pick 1002, pick 1001", Side())
 local ownedRow
 for _, row in ipairs(MyGear.rows) do
     if row:IsShown() and rawget(row, "owned") then ownedRow = row end

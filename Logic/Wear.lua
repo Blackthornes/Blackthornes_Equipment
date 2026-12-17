@@ -335,7 +335,7 @@ table.insert(ns.WHATS_NEW_TIPS, {
         L["Equipment can put an upgrade on for you as soon as it lands in your bags. Gear that would bind to you, or that a goal or craft still needs, waits for your click. It's off until you turn it on."],
     },
     hint = L["You can also find it in Equipment's Settings or type /beq autoequip."],
-    button = L["Turn it on"],
+    button = L["Turn It On"],
     due = function() return not Wear:AutoOn() end,
     run = function() Wear:SetAuto(true) end,
 })

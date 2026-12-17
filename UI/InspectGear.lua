@@ -294,7 +294,7 @@ function InspectGear:Paint(name, list, theirs)
     local count = #list
     local heading = count == 1 and L["1 piece would be an upgrade for you"]
         or L.Format("%d pieces would be upgrades for you", count)
-    self.heading:SetText(heading:upper())
+    self.heading:SetText(heading)
     local FinderUI = ns.FinderUI
     for index, row in ipairs(self.rows) do
         local piece = list[index]

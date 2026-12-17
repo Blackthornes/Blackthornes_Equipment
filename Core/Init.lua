@@ -588,7 +588,8 @@ local DEFAULTS = {
     -- Window style: "titanforged" (the house look) or "blizzard" (the
     -- game's own frames, buttons and tick boxes, asked 2026-10-10). Read
     -- at login, so a change waits for /reload. See UI/BlizzardLook.lua.
-    windowStyle = "titanforged",
+    -- Glass for a new save (2026-12-17); a saved pick is never changed.
+    windowStyle = "glass",
 
     -- The player's own stat weights, by class and spec, are kept under
     -- `customWeights` (Logic/Weights.lua). Not given a default here: the

@@ -11,7 +11,7 @@ for _, module in ipairs(ns.moduleOrder) do
 end
 
 local One = ns.OneSettings
-suite.check("the shared file loaded", One ~= nil and One.FILE_VERSION == 4)
+suite.check("the shared file loaded", One ~= nil and One.FILE_VERSION == 5)
 suite.check("Equipment joined", One.hub.entries["equipment"] ~= nil and One.hub.entries["equipment"].name == "Equipment")
 suite.check("this copy draws the window", One.Drawer().api == One)
 
@@ -60,6 +60,34 @@ local arrows = Labels("all", "arrows")
 for _, label in ipairs({ "Lead Me There:", "Use Teleports:", "Walk Around Danger:",
         "Trail on Minimap:", "Lead Me to My Body:", "Arrow Size:" }) do
     suite.check("Arrows has " .. label, Has(arrows, label), table.concat(arrows, ","))
+end
+
+-- Visual Styles: Glass, Gold Frame and Game; Colors only with Gold Frame
+-- (2026-12-17). A pick there answers the one-time card about glass.
+do
+    Window:ShowPage("all", "visual")
+    local function Row(label)
+        local content = Window:Content("all", "visual")
+        for _, row in ipairs(content.kit.rows) do
+            if row.label == label then return row.frame end
+        end
+    end
+    local style = Row("Window Style:")
+    suite.check("Window Style is on Visual Styles", style ~= nil)
+    suite.check("Colors is there", Row("Colors:") ~= nil)
+    local pick = style.control
+    pick.choose("glass")
+    suite.check("Glass writes windowStyle", ns.db.windowStyle == "glass", tostring(ns.db.windowStyle))
+    suite.check("and answers the card", ns.SharedChoices:Look("glass") == "tried")
+    suite.check("Colors hides with Glass", Row("Colors:"):IsShown() == false)
+    pick.choose("titanforged")
+    suite.check("Gold Frame writes windowStyle", ns.db.windowStyle == "titanforged")
+    suite.check("and keeps the look", ns.SharedChoices:Look("glass") == "kept")
+    suite.check("Colors shows with Gold Frame", Row("Colors:"):IsShown() ~= false)
+    pick.choose("blizzard")
+    suite.check("Game writes windowStyle", ns.db.windowStyle == "blizzard")
+    suite.check("Colors hides with Game", Row("Colors:"):IsShown() == false)
+    pick.choose("titanforged")
 end
 
 -- The shared rows write this addon's own saved keys.

@@ -135,7 +135,7 @@ Find.PickedLine = function() return line end
 Find:PaintSheet()
 suite.check("the sheet shows the line", Find.whyLine:IsShown()
     and Find.whyLine:GetText() == "More Agility. A little less Stamina.", Find.whyLine:GetText())
-suite.check("under WHAT CHANGES", Find.whyHeading:IsShown() and Find.whyHeading:GetText() == "WHAT CHANGES")
+suite.check("under What Changes", Find.whyHeading:IsShown() and Find.whyHeading:GetText() == "What Changes")
 local rows = Find.whyRows
 suite.check("a bar for each stat", rows[1]:IsShown() and rows[2]:IsShown() and not rows[3]:IsShown())
 suite.check("named, with its number", rows[1].name:GetText() == "Agility" and rows[1].amount:GetText() == "+10"

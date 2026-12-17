@@ -204,7 +204,7 @@ local function Heads(panel, x, width, text, pickers)
     left:SetText(text)
     local right = Theme.CreateLabel(panel, "tiny", "heading", "RIGHT")
     right:SetPoint("TOPRIGHT", panel, "TOPLEFT", x + width - 6, -(pickers + 4))
-    right:SetText(L["WEIGHT"])
+    right:SetText(L["Weight"])
     -- The heading's hover says what a weight is.
     local hover = CreateFrame("Frame", nil, panel)
     hover:SetAllPoints(right)
@@ -236,9 +236,9 @@ function WeightsPage:Build(pages, key, width)
     self.rows = {}
 
     self:BuildPickers()
-    self.statHeading = Heads(panel, 0, self.columnWidth, L["STAT"], self.pickers)
+    self.statHeading = Heads(panel, 0, self.columnWidth, L["Stat"], self.pickers)
     self.typeHeading, self.typeWeight = Heads(panel, self.columnWidth + COLUMN_GAP, self.columnWidth,
-        L["WEAPON TYPES"], self.pickers)
+        L["Weapon Types"], self.pickers)
     for index, entry in ipairs(Weights.STAT_ORDER) do
         self.rows[index] = self:BuildRow(entry)
     end
@@ -249,7 +249,7 @@ function WeightsPage:Build(pages, key, width)
     self:BuildFooter()
 
     -- Find a Setting finds the page by its stats and weapon kinds.
-    local words = { L["STAT WEIGHTS"], L["Class:"], L["Spec:"], L["WEAPON TYPES"] }
+    local words = { L["Stat Weights"], L["Class:"], L["Spec:"], L["Weapon Types"] }
     for _, entry in ipairs(Weights.STAT_ORDER) do words[#words + 1] = Weights.Label(entry.name) end
     for _, entry in ipairs(Weights.WEAPON_TYPES) do words[#words + 1] = Weights.Label(entry.name) end
     pages:Searchable(self.key, panel, table.concat(words, " "))

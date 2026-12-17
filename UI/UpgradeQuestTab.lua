@@ -519,7 +519,7 @@ function Tab:BuildQuestView(body)
     self.sources = sources
     local head = Section(sources, L["Your Best From Each Source"])
     head:SetPoint("TOPLEFT", 10, -7)
-    local gainHead = Heading(sources, L["GAIN"], "RIGHT")
+    local gainHead = Heading(sources, L["Gain"], "RIGHT")
     gainHead:SetPoint("TOPRIGHT", -10, -7)
     self.sourceRows = {}
     for index, tab in ipairs(logic.TABS) do self.sourceRows[index] = self:BuildSourceRow(index, tab) end
@@ -599,7 +599,7 @@ function Tab:BuildQuestView(body)
     empty:SetWidth(rightWidth - 32)
     empty:SetWordWrap(true)
     self.empty = empty
-    local turnOn = Button(detail, L["Turn it on"], function() Logic():TurnOn() end, true)
+    local turnOn = Button(detail, L["Turn It On"], function() Logic():TurnOn() end, true)
     turnOn:Hide()
     self.turnOn = turnOn
     local pickOne = Button(detail, L["Find Upgrades"], function()
@@ -671,10 +671,10 @@ function Tab:BuildListView(body)
     self.columns = columns
 
     self.headLabels = {
-        item = Heading(heads, L["ITEM"]),
-        slot = Heading(heads, L["SLOT"]),
-        where = Heading(heads, L["WHERE"]),
-        gain = Heading(heads, L["GAIN"], "RIGHT"),
+        item = Heading(heads, L["Item"]),
+        slot = Heading(heads, L["Slot"]),
+        where = Heading(heads, L["Where"]),
+        gain = Heading(heads, L["Gain"], "RIGHT"),
     }
     self.headLabels.item:SetPoint("LEFT", ICON + 16, 0)
     self.headLabels.slot:SetPoint("LEFT", heads, "RIGHT", -(columns.slotRight + columns.slot), 0)

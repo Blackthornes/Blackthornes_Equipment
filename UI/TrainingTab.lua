@@ -327,9 +327,9 @@ function Train:BuildLeft(body, width)
     local levelRight = costRight + COST_WIDTH + GAP
     self.columns = { cost = costRight, level = levelRight,
         name = width - levelRight - LEVEL_WIDTH - GAP - (ICON + 18) }
-    Heading(heads, L["SPELL"]):SetPoint("LEFT", ICON + 18, 0)
-    Heading(heads, L["LEVEL"]):SetPoint("LEFT", heads, "RIGHT", -(levelRight + LEVEL_WIDTH), 0)
-    Heading(heads, L["COST"], "RIGHT"):SetPoint("RIGHT", -costRight, 0)
+    Heading(heads, L["Spell"]):SetPoint("LEFT", ICON + 18, 0)
+    Heading(heads, L["Level"]):SetPoint("LEFT", heads, "RIGHT", -(levelRight + LEVEL_WIDTH), 0)
+    Heading(heads, L["Cost"], "RIGHT"):SetPoint("RIGHT", -costRight, 0)
 
     local list = CreateFrame("Frame", nil, left)
     list:SetPoint("TOPLEFT", 1, -1 - HEAD)
