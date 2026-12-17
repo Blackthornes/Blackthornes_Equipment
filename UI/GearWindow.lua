@@ -38,6 +38,21 @@ local BAR_GAP = 2
 local TOP = 18
 local SIDE = 6
 local PORTRAIT_CLEAR = 58
+-- In the glass look the window names itself in that corner instead
+-- (UI/GlassLook.lua, cornerName): the tabs start past the name.
+local CORNER_NAME = "Equipment"
+local NAME_X = SIDE + 10
+
+--- How far in from the left the tabs start: past the portrait, or in glass
+--- past the window's name.
+local function Clear()
+    local Glass = ns.GlassLook
+    if not (Glass and Glass.On()) then return PORTRAIT_CLEAR end
+    local ok, width = pcall(Theme.TextWidth, "normal", CORNER_NAME)
+    width = ok and tonumber(width) or 70
+    return math.max(PORTRAIT_CLEAR, math.ceil(NAME_X + width * 1.1 + 30))
+end
+Gear.Clear = Clear
 
 Gear.BAR = BAR + BAR_GAP
 -- What its own frame adds round a page: the rim at the sides, and the
@@ -141,7 +156,7 @@ function Gear:Lay()
     local frame, bar, area = self.frame, self.bar, self.area
     if not frame then return end
     local own = self.hostArea == nil
-    local top, side, tabX = own and TOP or 0, own and SIDE or 0, own and PORTRAIT_CLEAR or 0
+    local top, side, tabX = own and TOP or 0, own and SIDE or 0, own and Clear() or 0
     bar:ClearAllPoints()
     bar:SetPoint("TOPLEFT", frame, "TOPLEFT", side, -top)
     bar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -side, -top)
@@ -188,6 +203,8 @@ function Gear:Build()
         local trim = ns.Titanforged:Dress(frame, {
             title = "Blackthornes Equipment",
             portrait = true,
+            cornerName = CORNER_NAME,
+            cornerAt = { NAME_X, -(TOP + 6) },
             close = function() Gear:Close() end,
         })
         local left, right, top, bottom = ns.Titanforged.Reach(trim)
@@ -240,7 +257,13 @@ function Gear:Build()
     rule:SetPoint("BOTTOMLEFT")
     rule:SetPoint("BOTTOMRIGHT")
     rule:SetHeight(1)
-    Theme.SetGradientAlpha(rule, "HORIZONTAL", "accent", 0.6, 0.05)
+    local Glass = ns.GlassLook
+    if Glass and Glass.On() then
+        -- In glass a faint line; the open tab's gold line is the one accent.
+        rule:SetColorTexture(1, 1, 1, 0.08)
+    else
+        Theme.SetGradientAlpha(rule, "HORIZONTAL", "accent", 0.6, 0.05)
+    end
 
     local area = CreateFrame("Frame", nil, frame)
     area.blackthornesGear = true
@@ -249,7 +272,7 @@ function Gear:Build()
     self.frame = frame
     self.strip = Widgets.CreateTabStrip(bar, TABS, function(key)
         Gear:ShowTab(key)
-    end, { width = width - PORTRAIT_CLEAR - 12, spread = true })
+    end, { width = width - Clear() - 12, spread = true })
     self:Lay()
 
     for _, module in pairs(self.pages) do

@@ -533,6 +533,8 @@ function Panel:Build()
     self.gemHolder = holder
     local gems = Widgets.CreatePanelGems(holder, {
         size = GEM,
+        -- In glass the gems sit a size smaller on this short panel.
+        smallGems = true,
         onClose = function() Panel:Close() end,
     })
     self.gems = gems

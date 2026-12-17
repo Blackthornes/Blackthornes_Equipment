@@ -1508,3 +1508,12 @@ L["When you inspect your class, marks what would be an upgrade."] = "Wenn du dei
 L["While the quest panel is up."] = "Solange das Questfenster offen ist."
 L["Your Specs"] = "Deine Skillungen"
 L["Your figure tries on gear before you put it on."] = "Deine Figur probiert Ausrüstung an, bevor du sie anlegst."
+
+-- The glass look as a Window Style, and its one-time card (2026-12-17)
+L["Glass"] = "Glas"
+L["Gold Frame"] = "Goldrahmen"
+L["A New Look"] = "Ein neuer Look"
+L["Blackthornes windows have a new glass look. We kept the look you picked."] = "Blackthornes-Fenster haben einen neuen Glas-Look. Wir haben deinen gewählten Look behalten."
+L["Try Glass"] = "Glas testen"
+L["Keep My Look"] = "Meinen Look behalten"
+L["This reloads your screen."] = "Das lädt deinen Bildschirm neu."

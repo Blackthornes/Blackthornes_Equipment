@@ -1508,3 +1508,12 @@ L["When you inspect your class, marks what would be an upgrade."] = "观察同�
 L["While the quest panel is up."] = "任务面板打开时。"
 L["Your Specs"] = "你的专精"
 L["Your figure tries on gear before you put it on."] = "你的人物会先试穿装备再让你穿上。"
+
+-- The glass look as a Window Style, and its one-time card (2026-12-17)
+L["Glass"] = "玻璃"
+L["Gold Frame"] = "金框"
+L["A New Look"] = "全新外观"
+L["Blackthornes windows have a new glass look. We kept the look you picked."] = "Blackthornes 窗口有了新的玻璃外观。我们保留了你选的外观。"
+L["Try Glass"] = "试试玻璃"
+L["Keep My Look"] = "保留我的外观"
+L["This reloads your screen."] = "这会重新载入界面。"

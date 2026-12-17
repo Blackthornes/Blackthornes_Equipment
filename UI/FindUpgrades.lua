@@ -544,7 +544,8 @@ function Find:BuildFilters(width)
     self.filters = panel
     local inner = width - 24
 
-    -- FROM: a tick box for each kind of source, with how many it has.
+    -- FROM: a tick box for each kind of source, with how many it has. The
+    -- last number is the room a glass switch's name may take (it wraps).
     local y = -10
     Heading(panel, L["From"], y)
     y = y - 18
@@ -558,7 +559,7 @@ function Find:BuildFilters(width)
             FinderUI:SetSource(kind, checked)
             Find.offset = 0
             Find:Narrow()
-        end, FinderUI:SourceOn(kind))
+        end, FinderUI:SourceOn(kind), inner - 24)
         box.kind = kind
         box:SetPoint("TOPLEFT", 12, y)
         local count = Theme.CreateLabel(panel, "small", "muted", "RIGHT")
@@ -575,7 +576,7 @@ function Find:BuildFilters(width)
         FinderUI:SetSource(REP, checked)
         Find.offset = 0
         Find:Narrow()
-    end, FinderUI:SourceOn(REP))
+    end, FinderUI:SourceOn(REP), inner - 24)
     rep.kind = REP
     rep:SetPoint("TOPLEFT", 12, y)
     local repCount = Theme.CreateLabel(panel, "small", "muted", "RIGHT")
@@ -635,7 +636,7 @@ function Find:BuildFilters(width)
         FinderUI:SetZoneOnly(checked)
         Find.offset = 0
         Find:Narrow()
-    end, FinderUI:ZoneOnly())
+    end, FinderUI:ZoneOnly(), inner)
     zone:SetPoint("TOPLEFT", 12, y)
     Tip(zone, L["This Zone Only"], L["Only upgrades from the zone you're in, plus dungeon drops and gear you can make."])
     self.zoneBox = zone
@@ -644,7 +645,7 @@ function Find:BuildFilters(width)
     -- (Finder:QuestFilterChanged tells this page, and it looks again).
     local solo = Widgets.CreateCheckbox(panel, L["Solo Quests Only"], function(checked)
         Finder:SetSoloOnly(checked)
-    end, Finder:SoloOnly())
+    end, Finder:SoloOnly(), inner)
     solo:SetPoint("TOPLEFT", 12, y)
     Tip(solo, L["Solo Quests Only"], L["Hides quests that need a group, and the quests after them. Elite kills count as group quests."])
     self.soloBox = solo
@@ -653,7 +654,7 @@ function Find:BuildFilters(width)
         FinderUI:SetGetNowOnly(checked)
         Find.offset = 0
         Find:Narrow()
-    end, FinderUI:GetNowOnly())
+    end, FinderUI:GetNowOnly(), inner)
     now:SetPoint("TOPLEFT", 12, y)
     self.nowBox = now
     y = y - 28

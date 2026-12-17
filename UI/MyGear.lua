@@ -373,26 +373,47 @@ end
 -- The cards
 --------------------------------------------------------------------------------
 
+-- In the glass look (UI/GlassLook.lua) a card has no box and no number:
+-- its words sit on the glass, with a faint line between it and the next.
+local function GlassOn()
+    local Glass = ns.GlassLook
+    return Glass and Glass.On() and true or false
+end
+
 local function BuildCard(parent, primary)
+    local glass = GlassOn()
     local card = Theme.CreatePanel(parent, "panel", primary and "accent" or "border")
     card:SetSize(CARD_WIDTH, CARD_HEIGHT)
     Theme.TopSheen(card, 0.05)
+    if glass then
+        for _, region in ipairs({ card:GetRegions() }) do ns.GlassLook.Quiet(region) end
+        local rule = card:CreateTexture(nil, "ARTWORK")
+        rule:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, -8)
+        rule:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, 8)
+        rule:SetWidth(1)
+        rule:SetColorTexture(1, 1, 1, 0.08)
+        card.rule = rule
+    end
+    card.glass = glass
 
     -- Its place in the order: 1, 2, 3.
     local step = CreateFrame("Frame", nil, card)
-    step:SetSize(24, 24)
-    step:SetPoint("LEFT", 12, 0)
-    step.background = Theme.Fill(step, "glassActive")
-    Theme.Border(step, "metal")
+    step:SetSize(glass and 1 or 24, 24)
+    step:SetPoint("LEFT", glass and 2 or 12, 0)
+    if not glass then
+        step.background = Theme.Fill(step, "glassActive")
+        Theme.Border(step, "metal")
+    end
     local number = Theme.CreateLabel(step, "large", "gilt", "CENTER")
     number:SetPoint("CENTER", 0, 0)
+    if glass then number:Hide() end
     card.number = number
 
     local icon = Theme.CreateItemIcon(card, 30)
     icon:SetPoint("LEFT", step, "RIGHT", 10, 0)
     card.icon = icon
 
-    local heading = Theme.CreateLabel(card, "tiny", "gilt")
+    local heading = Theme.CreateLabel(card, glass and "small" or "tiny", glass and "accent" or "gilt")
     card.heading = heading
     local line = Theme.CreateLabel(card, "normal", "text")
     line:SetWordWrap(true)
@@ -419,7 +440,7 @@ local function SetCard(card, heading, line, label, run, item)
     local width = math.max(104, Theme.TextWidth("normal", label) + 28)
     card.button:SetWidth(width)
     Theme.SetItemIcon(card.icon, item)
-    local left = 12 + 24 + 10 + (item and 40 or 0)
+    local left = (rawget(card, "glass") and 14 or 12 + 24 + 10) + (item and 40 or 0)
     card.heading:ClearAllPoints()
     card.heading:SetPoint("TOPLEFT", left, -12)
     card.line:ClearAllPoints()
@@ -476,6 +497,8 @@ function MyGear:PaintCards(state)
         card:SetPoint("TOPLEFT", self.page, "TOPLEFT", PAD + (index - 1) * (CARD_WIDTH + CARD_GAP),
             -(CARDS_TOP + self:SwitchRoom()))
         card.number:SetText(tostring(index))
+        local rule = rawget(card, "rule")
+        if rule then rule:SetShown(index < #shown) end
         card:Show()
     end
     self.cardsShown = #shown
@@ -666,7 +689,9 @@ function MyGear:BuildSlot(parent, slot, mirror)
     strip:SetSize(ICON - 2, 13)
     strip:SetPoint("BOTTOM", well, "BOTTOM", 0, 1)
     pcall(strip.SetFrameLevel, strip, (button:GetFrameLevel() or 1) + 3)
-    Theme.Fill(strip, "well", 0.85)
+    local band = Theme.Fill(strip, "well", 0.85)
+    -- The glass well is faint; the gain band keeps a dark ground to read on.
+    if GlassOn() and band and band.SetColorTexture then band:SetColorTexture(0, 0, 0, 0.82) end
     local gain = Theme.CreateLabel(strip, "tiny", "good", "CENTER")
     gain:SetPoint("CENTER", 0, 0)
     button.strip, button.gain = strip, gain
@@ -1367,9 +1392,12 @@ function MyGear:PaintView()
     if ns.GearRoad then
         if road then ns.GearRoad.frame:Show() else ns.GearRoad:Hide() end
     end
-    self.figureButton:SetLabelColor(view == "figure" and "good" or "gilt")
-    self.listButton:SetLabelColor(view == "list" and "good" or "gilt")
-    if self.roadButton then self.roadButton:SetLabelColor(road and "good" or "gilt") end
+    -- In glass the picked view is light gold and the others grey.
+    local on, off = "good", "gilt"
+    if GlassOn() then on, off = "accentHi", "muted" end
+    self.figureButton:SetLabelColor(view == "figure" and on or off)
+    self.listButton:SetLabelColor(view == "list" and on or off)
+    if self.roadButton then self.roadButton:SetLabelColor(road and on or off) end
     -- With the character shown the colour key takes the hint's place.
     self.hint:SetShown(view ~= "figure" or not self:CharacterOn())
 end
@@ -1430,7 +1458,7 @@ function MyGear:BuildRow(index)
     local gold = Widgets.CreateButton(row, L["Put It On"], function()
         local owned = rawget(row, "owned")
         if owned and ns.Wear then ns.Wear:PutOn(owned.link) end
-    end, { width = 78, height = 20, primary = true })
+    end, { width = 78, height = 20, primary = not GlassOn() })
     gold:SetPoint("BOTTOMRIGHT", -10, 6)
     gold:Hide()
     row.putOn = gold
@@ -1717,7 +1745,7 @@ function MyGear:BuildBackup()
     local rule = Theme.CreateDivider(card, "border")
     rule:SetPoint("TOPLEFT", 0, 0)
     rule:SetPoint("TOPRIGHT", 0, 0)
-    local heading = Theme.CreateLabel(card, "tiny", "gilt")
+    local heading = Theme.CreateLabel(card, GlassOn() and "small" or "tiny", GlassOn() and "accent" or "gilt")
     heading:SetPoint("TOPLEFT", 12, -10)
     heading:SetText(L["Backup Weapon Set"])
     card.heading = heading
