@@ -146,4 +146,28 @@ _G.UnitName = function() return setmetatable({}, {}) end
 Fire("GOSSIP_SHOW")
 suite.check("a name it can't read notes nothing", ns.charDB.questsNotOffered == nil)
 
+-- The greeting list (QUEST_GREETING): the game's quest info gives more
+-- values after the quest ID, and the one after it is true or false.
+_G.UnitName = function(unit) if unit == "npc" then return npc end return "Me" end
+npc, level, offered = "Marshal Dughan", 21, { 11, 12 }
+_G.GetNumAvailableQuests = function() return #offered end
+_G.GetAvailableQuestInfo = function(i)
+    return false, 1, false, false, offered[i], false, false
+end
+Pick()
+suite.check("the quest reward is back on the quest tab", QuestTab() and QuestTab().itemID == 1002,
+    QuestTab() and QuestTab().itemID)
+local ok, name, list = pcall(Quest.GiverOffers, "QUEST_GREETING")
+suite.check("a greeting list reads without an error", ok, name)
+suite.check("and finds each quest", ok and list and list[11] and list[12] and name == "marshal dughan")
+local errors = {}
+local oldHandler = _G.geterrorhandler
+_G.geterrorhandler = function() return function(e) errors[#errors + 1] = e end end
+clock = clock + 60
+local fired = pcall(Fire, "QUEST_GREETING")
+_G.geterrorhandler = oldHandler
+suite.check("the greeting event runs without an error", fired and #errors == 0, errors[1])
+suite.check("a greeting list without it notes it", ns.charDB.questsNotOffered
+    and ns.charDB.questsNotOffered[10] == 21)
+
 suite.done()
