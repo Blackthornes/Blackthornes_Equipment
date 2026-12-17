@@ -519,7 +519,7 @@ function Toast:Light()
     inner:SetPoint("TOPLEFT", 1, -1)
     inner:SetPoint("BOTTOMRIGHT", -1, 1)
     Theme.Border(inner, "accentHi")
-    Theme.Halo(light, 6, 0.55, "accentHi")
+    Theme.Halo(light, 8, 0.9, "accent")
     light:Hide()
     self.light = light
     return light
