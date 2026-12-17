@@ -45,7 +45,7 @@ local TEXT_GAP = 14
 local BUTTON_GAP = 6
 -- The last button's right edge sits this far in from the strip's: room for
 -- the close gem.
-local GEM_ROOM = 26
+local GEM_ROOM = 28
 -- With no buttons the words end this far in from the right edge.
 local GEM_ROOM_BARE = 34
 -- The house gem's art has a clear margin; the glass gem fills its square,

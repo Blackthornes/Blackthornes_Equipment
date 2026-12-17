@@ -54,11 +54,11 @@ Toast:Show({ title = "Upgrade Once You Train Maces", link = "item:901", text = "
     actions = { { text = "Show the trainer" }, { text = "Ignore Maces" } } })
 local first, second = Toast.actions[1], Toast.actions[2]
 suite.check("both buttons show", first:IsShown() and second:IsShown())
-suite.check("the first stands beside the gem", first._point[1] == "RIGHT" and first._point[4] == -26,
+suite.check("the first stands beside the gem", first._point[1] == "RIGHT" and first._point[4] == -28,
     first._point[4])
-suite.check("the second left of it", second._point[4] == -26 - first:GetWidth() - 6, second._point[4])
+suite.check("the second left of it", second._point[4] == -28 - first:GetWidth() - 6, second._point[4])
 suite.check("the strip holds the words and both buttons",
-    frame:GetWidth() >= 44 + 14 + first:GetWidth() + 6 + second:GetWidth() + 26, frame:GetWidth())
+    frame:GetWidth() >= 44 + 14 + first:GetWidth() + 6 + second:GetWidth() + 28, frame:GetWidth())
 Toast:Dismiss()
 
 -- The bag slot light, in the game's bags.
