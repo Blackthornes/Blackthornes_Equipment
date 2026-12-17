@@ -48,8 +48,11 @@ local BUTTON_GAP = 6
 local GEM_ROOM = 26
 -- With no buttons the words end this far in from the right edge.
 local GEM_ROOM_BARE = 34
+-- The house gem's art has a clear margin; the glass gem fills its square,
+-- so it is drawn smaller to look the same size.
 local GEM = 16
-local GEM_IN = 12
+local GLASS_GEM = 12
+local GEM_IN = 13
 local BUTTON_HEIGHT = 22
 local BUTTON_PAD = 20
 -- The words wrap past this width, and the strip grows taller.
@@ -109,7 +112,8 @@ local function CloseGem(frame)
         Theme.Border(frame, "borderLit")
     end
     if close then
-        close:SetSize(GEM, GEM)
+        local size = rawget(frame, "glassBody") and GLASS_GEM or GEM
+        close:SetSize(size, size)
         close:ClearAllPoints()
         close:SetPoint("CENTER", frame, "TOPRIGHT", -GEM_IN, -GEM_IN)
     end
@@ -503,23 +507,27 @@ function Toast.SlotButton(bag, slot)
     return nil
 end
 
---- The gold light: a bright edge and a soft glow round the slot. Our own
---- frame laid over the slot; nothing of the bag's is changed.
+--- The gold light: a two pixel gold edge round the slot and a fainter one
+--- outside it. Our own frame laid over the slot; nothing of the bag's is
+--- changed.
 function Toast:Light()
     if self.light then return self.light end
     local light = CreateFrame("Frame", nil, UIParent)
     light:SetFrameStrata("DIALOG")
     pcall(light.EnableMouse, light, false)
-    Theme.Border(light, "accentHi")
-    for _, edge in ipairs(light.borderTextures or {}) do
-        if edge.SetDrawLayer then pcall(edge.SetDrawLayer, edge, "OVERLAY") end
+    local function Edge(inset, alpha)
+        local ring = CreateFrame("Frame", nil, light)
+        ring:SetPoint("TOPLEFT", inset, -inset)
+        ring:SetPoint("BOTTOMRIGHT", -inset, inset)
+        pcall(ring.EnableMouse, ring, false)
+        Theme.Border(ring, "accent", alpha)
+        for _, edge in ipairs(ring.borderTextures or {}) do
+            if edge.SetDrawLayer then pcall(edge.SetDrawLayer, edge, "OVERLAY") end
+        end
     end
-    -- Two pixels: the edge drawn again one pixel inside.
-    local inner = CreateFrame("Frame", nil, light)
-    inner:SetPoint("TOPLEFT", 1, -1)
-    inner:SetPoint("BOTTOMRIGHT", -1, 1)
-    Theme.Border(inner, "accentHi")
-    Theme.Halo(light, 8, 0.9, "accent")
+    Edge(-1, 0.45)
+    Edge(0, 1)
+    Edge(1, 1)
     light:Hide()
     self.light = light
     return light

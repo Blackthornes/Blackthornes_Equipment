@@ -31,7 +31,7 @@ suite.check("the title waits on no hover", Toast.more == nil)
 local gem = rawget(frame, "closeButton")
 suite.check("the close gem sits inside the top right corner", gem and gem._point
     and gem._point[1] == "CENTER" and gem._point[3] == "TOPRIGHT"
-    and gem._point[4] == -12 and gem._point[5] == -12)
+    and gem._point[4] == -13 and gem._point[5] == -13)
 local shortWidth = frame:GetWidth()
 
 -- A longer name widens it: sized to what it holds.
