@@ -2503,7 +2503,10 @@ function UpgradeQuest.GiverOffers(event)
         local count = tonumber(Read(_G.GetNumAvailableQuests))
         if not count then return nil end
         for i = 1, count do
-            local id = tonumber(select(5, Read(_G.GetAvailableQuestInfo, i)))
+            -- One value only: more come after the ID, and a second argument
+            -- to tonumber is read as its base.
+            local raw = select(5, Read(_G.GetAvailableQuestInfo, i))
+            local id = tonumber(raw)
             -- One that will not name its ID: nothing can be told apart.
             if not id then return nil end
             offered[id] = true
