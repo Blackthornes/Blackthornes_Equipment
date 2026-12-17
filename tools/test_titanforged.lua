@@ -411,13 +411,14 @@ check("which closes it", Gear.frame:IsShown(), false)
 
 check("the small panel keeps its own look", Titan(addon.SmallPanel.frame), nil)
 
--- The upgrade banner wears the rim and the close gem, no plate or portrait.
-local banner = Titan(addon.Toast.frame)
-check("the upgrade banner wears the rim and close gem",
-    banner ~= nil and rawget(banner, "closeButton") ~= nil, true)
-check("with no plate or portrait", rawget(banner, "plate") == nil and rawget(banner, "portrait") == nil, true)
+-- The upgrade banner is a slim strip (2026-12-17): no rim, only the close
+-- gem, inside its top right corner.
+local banner = addon.Toast.frame
+check("the upgrade banner wears no rim", Titan(banner), nil)
+local gem = rawget(banner, "closeButton")
+check("but has the close gem", gem ~= nil, true)
 addon.Toast.frame:Show()
-banner.closeButton:GetScript("OnClick")(banner.closeButton)
+gem:GetScript("OnClick")(gem)
 check("and its gem closes it", addon.Toast.frame:IsShown(), false)
 
 -- The test frames keep no texture colours, so each button's face records

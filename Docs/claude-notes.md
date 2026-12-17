@@ -201,6 +201,31 @@ _G.BlackthornesEquipment.Butler:Worn()
 Butler keeps only the characters on its realm and side and counts the
 pieces as "worn". Tested in `tools/test_butler.lua`. Keep it stable; if
 it changes, change Butler's `Logic/Everyone.lua` too.
+## What this addon calls in Butler
+
+The Put It On strip (`UI/Toast.lua`, 2026-12-17) lights its item's bag
+slot gold while the bags are open. It asks Butler's Bags window first:
+`_G.BlackthornesButler.BagWindow:ButtonFor(bag, slot)` (the shown square
+for that slot, or nil), read only, inside a pcall; then the game's bags
+through `BagIcons:Frames/Buttons/Location`. The light is our own frame laid
+over the square; nothing of Butler's or the game's is changed. Keep the
+call's name and shape; if it changes, change Butler's notes too.
+
+## The Put It On strip (2026-12-17)
+
+The upgrade banner is one slim strip, 40 tall, sized to what it holds
+(the owner's pick of the mockup in Docs/mockups/equipment-put-it-on in
+the project files): icon, name in quality color, a second line (a
+banner's `gain` text in green, else its title in gold; its `text` then
+goes on the hover), Put It On or the banner's own buttons, the close gem
+inside the top right. No title line, rim or glow. In the glass look
+`Titanforged:Dress` gives it a glass body and gem; in the house look a
+fill, a `borderLit` edge and Titanforged's close gem. Never dragged, it
+sits centered 12 above the highest shown game action bar
+(`Toast.BarsTop`), 160 up when none is seen; it is off the top shelf.
+`toastSpot` and right-click reset are unchanged. Tested in
+`tools/test_toaststrip.lua` and `tools/test_toastspot.lua`.
+
 ## What this addon calls in Tradeskills
 
 When a player changes a stat weight or picks a spec (`Weights:Changed` in
