@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.13.3
+
+Fixes and changes:
+- The game's quest log no longer stays invisible after you use the Quest Log tab.
+
 ## 2.13.2
 
 Fixes and changes:
