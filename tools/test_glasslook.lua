@@ -43,7 +43,8 @@ local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("glasslook")
 local check = suite.check
 
-local NAMES = { "C_AddOns", "IsAddOnLoaded", "GetAddOnEnableState", "UnitName", "CreateColor" }
+local NAMES = { "C_AddOns", "IsAddOnLoaded", "GetAddOnEnableState", "UnitName", "CreateColor",
+    "BlackthornesOneWindow" }
 local saved = {}
 for _, name in ipairs(NAMES) do saved[name] = rawget(_G, name) end
 
@@ -774,7 +775,7 @@ end
 do
     local ns = Load("loaded")
     local Glass, Widgets = ns.GlassLook, ns.Widgets
-    check("the shared file is version 12", Glass.FILE_VERSION == 12)
+    check("the shared file is version 13", Glass.FILE_VERSION == 13)
     check("the corners are cut", Glass.CUT and Glass.CUT > 0)
     local paths = {}
     local window = Window(ns)
@@ -851,6 +852,70 @@ do
         { width = 300, hanging = true })
     house.GlassLook.TabsInside(plain, houseStrip, 28)
     check("without glass the tabs stay as they were", rawget(houseStrip, "glassInside") == nil)
+end
+
+-- 13. The gold rim inside the one window, the grip and the cut corners
+-- (FILE_VERSION 13): a window inside the one window wears no rim of its
+-- own, the size grip sits inside the bottom right corner, and the shadow
+-- reaches into the corners cut on the slant.
+do
+    local ns = Load("loaded")
+    local Glass = ns.GlassLook
+    local window = Window(ns)
+    local hasArt = Glass.HasArt
+    Glass.HasArt = function() return true end
+    local trim = ns.Titanforged:Dress(window, { title = "Window", close = function() end })
+    Glass.HasArt = hasArt
+    local body = rawget(window, "glassBody")
+    local function AnyShown(list)
+        for _, tex in ipairs(list) do if tex:IsShown() then return true end end
+        return false
+    end
+    body:SetShown(true)
+    check("one window: the window wears a gold rim", body.rimPieces and AnyShown(body.rimPieces))
+    trim:SetShown(false)
+    check("inside the one window its own rim is put out", not AnyShown(body.rimPieces))
+    body:SetShown(true)
+    check("shown again, the rim stays out and the glass stays",
+        not AnyShown(body.rimPieces) and body.upper:IsShown())
+    trim:SetShown(true)
+    check("on its own again, the rim is back", AnyShown(body.rimPieces))
+
+    local corners = 0
+    for _, tex in ipairs(rawget(window, "glassShadow") or {}) do
+        if rawget(tex, "glassStrength") then corners = corners + 1 end
+    end
+    check("the shadow fills the four cut corners", corners == 4)
+
+    local grip = CreateFrame("Button", nil, window)
+    grip:SetSize(16, 16)
+    grip:SetPoint("TOPRIGHT", window, "BOTTOMRIGHT", -6, -3)
+    Glass.TuckGrip(window, grip)
+    local point, relative, relativePoint, x, y = grip:GetPoint()
+    check("the grip sits inside the bottom right corner", point == "BOTTOMRIGHT" and relative == window
+        and relativePoint == "BOTTOMRIGHT" and x < 0 and y > 0)
+    grip:SetPoint("TOPRIGHT", window, "BOTTOMRIGHT", -6, -3)
+    point = grip:GetPoint()
+    check("set again by the house, it stays inside", point == "BOTTOMRIGHT")
+
+    local one = Window(ns)
+    _G.BlackthornesOneWindow = one
+    ns.Titanforged:Dress(one, { title = "Blackthornes", close = function() end })
+    local oneGrip = CreateFrame("Button", nil, one)
+    oneGrip:SetSize(16, 16)
+    oneGrip:SetPoint("TOPRIGHT", one, "BOTTOMRIGHT", -6, -3)
+    Glass.TuckGrip(one, oneGrip)
+    local page = Window(ns)
+    page:SetFrameStrata("DIALOG")
+    page:SetFrameLevel(40)
+    local pageTrim = ns.Titanforged:Dress(page, { title = "Page", close = function() end })
+    pageTrim:SetShown(false)
+    check("the one window's grip sits over a page inside it",
+        oneGrip:GetFrameStrata() == "DIALOG" and oneGrip:GetFrameLevel() > 40)
+    one:SetFrameStrata("HIGH")
+    pageTrim:SetShown(true)
+    check("and back to the one window's strata when the page leaves", oneGrip:GetFrameStrata() == "HIGH")
+    _G.BlackthornesOneWindow = nil
 end
 
 for _, name in ipairs(NAMES) do _G[name] = saved[name] end
