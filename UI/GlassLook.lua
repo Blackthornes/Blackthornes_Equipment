@@ -1,8 +1,22 @@
 -- Blackthornes -- UI/GlassLook.lua
--- The glass look: Blackthornes UI's smoked glass with a gold accent, worn by
--- this addon's windows while Blackthornes UI is loaded (the owner,
--- 2026-12-10, step two of the Blackthornes UI design). Without Blackthornes
--- UI nothing here changes anything, and every window looks as before.
+-- The glass look: Blackthornes UI's smoked glass with a gold accent (the
+-- owner, 2026-12-10, step two of the Blackthornes UI design).
+--
+-- FILE_VERSION 10 (2026-12-17): Glass is a Window Style of its own, the
+-- default for a new save, with or without Blackthornes UI. Window Style is
+-- Glass, Gold Frame ("titanforged", the house frame) or Game ("blizzard").
+-- A saved Gold Frame or Game pick is never changed; Gold Frame with
+-- Blackthornes UI loaded still draws glass, as before, until the player
+-- keeps their look. A player with an old pick sees a one-time card ("A New
+-- Look": Try Glass or Keep My Look), from whichever addon gets there first;
+-- the answer is kept in every addon's `lookChoices.glass` (ask, kept,
+-- tried). The art ships in each addon's Media/Glass, Blackthornes UI's
+-- copies the fallback. The colors are Blackthornes UI's neutral smoke. View
+-- tabs and top tabs are words with a gold line under the open one (a
+-- quiet strip: `opts.quiet`), a check box is a switch named first, coins
+-- are pictures (Glass.Money), a short panel may ask for smaller gems
+-- (`opts.smallGems`), and a window may show its short name in the corner
+-- where its emblem was (`opts.cornerName`, `opts.cornerAt`).
 --
 -- Picked, the look:
 --   * lays glass colors over the palette: dark see-through smoked glass,
@@ -35,13 +49,12 @@
 -- Glass.GemRoom(frame) how far in from its right edge to start it.
 --
 -- The values are Blackthornes UI's own (its UI/Theme.lua, from the mockups'
--- src/glass.py). The corner and shadow art is Blackthornes UI's too, read
--- from its folder, which is there whenever this look is on. A piece of art
--- the client cannot find leaves square corners or no shadow, never a blank.
+-- src/glass.py). The art is Blackthornes UI's too, copied into this addon's
+-- Media/Glass. A piece of art the client cannot find leaves square corners
+-- or no shadow, never a blank.
 --
 -- It is read once, the first time it is asked after the saved settings are
--- in, as the Blizzard window style is: the player's pick of that style wins
--- over glass. The same file is in all five addons; a fix to it belongs in
+-- in, as the Blizzard window style is. The same file is in all five addons; a fix to it belongs in
 -- all five.
 
 local ADDON, ns = ...

@@ -5194,3 +5194,17 @@ the count moved since `Left`. `UI/SharedWindow.lua` FILE_VERSION 20, the
 same in all five; section 19 of `tools/test_sharedwindow.lua`. In
 Tradeskills, `UI:OpenWithShop` also leaves the one window alone when it is
 already up (`tools/test_stayclosed.lua`).
+
+## Glass as the default look (2026-12-17)
+
+The owner approved the mockups and the new words. Shared files: `UI/GlassLook.lua` FILE_VERSION 10, `UI/OneSettings.lua` FILE_VERSION 5 and `UI/SharedChoices.lua` (a `glass` look kind). The other four addons copy them as they are.
+
+- **Window Style** is Glass (`"glass"`, the default for a new save), Gold Frame (`"titanforged"`, the house frame) or Game (`"blizzard"`). A saved Gold Frame or Game pick is never changed. Gold Frame with Blackthornes UI loaded drew glass before Glass was a pick, so it still does until the player keeps their look (`Glass.Wanted`). Init copies the defaults into the save, so a Gold Frame pick and the old default look alike: that is why an old save keeps Gold Frame and gets the card.
+- **The one-time card** ("A New Look", Try Glass / Keep My Look, the close gem keeps the look): shown a few seconds after the world loads, out of a fight, for a save that holds Gold Frame or Game, by whichever addon gets there first (`board.glassCard` on the shared choices board stops the rest that session). The answer is a look kind, `lookChoices.glass` = ask, kept or tried, written to every loaded addon's save. A Window Style pick in Settings answers it too. Try Glass writes Glass to every addon (`OneSettings.WriteAll`) and reloads.
+- **Settings:** Colors shows only with Gold Frame (it is the Visual Styles page's last row, so nothing moves).
+- **Art** ships in `Media/Glass` (14 files from Blackthornes UI's Media, coins included); Blackthornes UI's copies are the fallback (`Glass.FindArt`). Never rename them.
+- **Colors:** Blackthornes UI's neutral smoke (body 46,48,52 / 22,23,26 / 19,20,23; text #ECE7DE; muted #9C968B).
+- **Glass pieces any addon can use:** view tabs (`Widgets.CreateViewTabs`) and top tab strips are words with a gold line under the open one (`opts.quiet` for a thinner, dimmer line); a check box is a switch named first with a ":" (`L["%s:"]`; "On" and "Show" are left off; a fifth argument is the room its name may take); `Glass.Money(copper)` draws coins as pictures; `CreatePanelGems(header, { smallGems = true })`; `Dress(frame, { portrait = true, cornerName = "Equipment", cornerAt = { x, y } })` shows the short name where the emblem was.
+- **Equipment:** the window names itself "Equipment" in its corner and the tabs start past it (`Gear.Clear`); My Gear's cards lose their boxes and numbers, with a faint line between; the row Put It On buttons are plain, so each screen has one bronze button; the Upgrade Quest panel's gems are smaller. Old capital headings are Title Case in every look (German in normal German case); "Turn it on" is "Turn It On". MAIN and OFF over Find Upgrades' two gain columns stay as they were: "Off" is already a key that means a switch is off.
+- **Tests:** `tools/test_glassdefault.lua`. `tools/testenv.lua` sets Gold Frame for every suite and keeps the card shut, so suites test the house look unless they pick Glass.
+- Left to tidy (from the mockups): the picked View button could stand out more, the trainer line's coins wrap, and "Click a slot" is helper text.
