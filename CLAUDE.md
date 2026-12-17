@@ -141,7 +141,7 @@ that touches one.
   own". `tools/test_noforeverlabel.lua` guards player text.
 - **The client is WoW: Forever** (`## Interface: 16001`, a retail engine,
   classic classes: one trait tree per class, judged by
-  `Weights:TraitPoints`). Read client values inside a pcall (dungeons hand out secret values
+  `Weights:TraitPoints`). Read client values inside a pcall (instances hand out secret values
   that raise an error when touched); register
   events through `ns.RegisterEvent`. Never assume an API or stat exists:
   check with `/beq probe` and note it in `docs/FOREVER_API_FINDINGS.md`.
@@ -237,5 +237,6 @@ Reading a huge file whole runs the session out of room.
 - The old map of big files and their sizes is under "Big files map" in
   `Docs/claude-notes.md`.
 
-The same file lives in several addons: `Logic/Polestar.lua` (the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/OneSettings.lua` (see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/WhatsNew.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets), `UI/GlassLook.lua` (see "The glass look with Blackthornes UI (2026-12-10)" and "Glass as the default look (2026-12-17)" in Docs/claude-notes.md), `UI/SharedChoices.lua` (its `glass` look kind, 2026-12-17). Each one's version is the FILE_VERSION at its top; read it there.
+The same file lives in several addons: `Logic/Polestar.lua` (the Blackthornes tab in Polestar; see "The Polestar tab (2026-12-05)" in Docs/claude-notes.md), `UI/SharedWindow.lua`, `UI/OneSettings.lua` (see "One Settings window (2026-12-04)" in Docs/claude-notes.md), `UI/WhatsNew.lua`, `Logic/Travel.lua`, `Logic/ClassTraining.lua`, `UI/TooltipBlock.lua` (not Pets), `UI/GlassLook.lua` (see "The glass look with Blackthornes UI (2026-12-10)" and "Glass as the default look (2026-12-17)" in Docs/claude-notes.md), `UI/SharedChoices.lua` (its `glass` look kind, 2026-12-17). Where one has a FILE_VERSION, read it in the file itself; the number
+changes too often to keep here.
 A fix to one belongs in all.
