@@ -67,8 +67,9 @@ suite.check("in Thunder Bluff, Ansekhwa", place and place.name == "Ansekhwa", pl
 _G.GetRealZoneText = nil
 suite.check("a trained weapon has no master to show", ns.WeaponSkills:Master("item:3") == nil)
 
--- The banner draws its own buttons in a row along its foot, instead of
--- Put it on, and grows to fit a long weapon name.
+-- The banner draws its own buttons beside its words, instead of Put it
+-- on, and grows wider to fit a long weapon name (one slim strip,
+-- 2026-12-17: never a row taller).
 ns.Toast:Show({ title = "Upgrade once you train Two-Handed Swords", link = "item:2",
     actions = { { text = "Show the trainer", fn = function() end },
         { text = "Ignore Two-Handed Swords", fn = function() end } } })
@@ -76,13 +77,13 @@ local toast = ns.Toast
 suite.check("the banner shows both buttons", toast.actions[1]:IsShown() and toast.actions[2]:IsShown())
 suite.check("and no Put it on", not toast.wear:IsShown())
 suite.check("named as given", toast.actions[2].label:GetText() == "Ignore Two-Handed Swords")
-suite.check("a row taller", toast.frame:GetHeight() == 104, toast.frame:GetHeight())
+suite.check("still one slim line", toast.frame:GetHeight() == 40, toast.frame:GetHeight())
 suite.check("wide enough for both", toast.frame:GetWidth() >= toast.actions[1]:GetWidth()
     + toast.actions[2]:GetWidth() + 32, toast.frame:GetWidth())
 toast:Dismiss()
 ns.Toast:Show({ title = "Upgrade in your bags", link = "item:3" })
 suite.check("a plain banner hides them again", not toast.actions[1]:IsShown()
-    and toast.frame:GetHeight() == 74)
+    and toast.frame:GetHeight() == 40)
 toast:Dismiss()
 
 -- The banner when it lands in the bags.

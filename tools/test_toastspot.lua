@@ -1,6 +1,6 @@
 -- The upgrade banner can be dragged (a player asked, the owner said build
 -- it, 2026-11-05): its spot is kept per character, right-click puts it
--- back at the top middle, and a drag never opens the finder.
+-- back above the action bars, and a drag never opens the finder.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("toastspot")
@@ -12,10 +12,15 @@ _G.GetTime = function() return now end
 
 local Toast = ns.Toast
 -- The drop-in nudges the point a few pixels while it plays.
--- Never dragged, it takes its place on the shared top shelf.
+-- Never dragged, it sits centered 12 above the action bars' top row
+-- (2026-12-17). The drop-in nudges it a few pixels.
+local bar = CreateFrame("Frame", "MainMenuBar", UIParent)
+bar._top, bar._bottom = 90, 0
+bar:Show()
+_G.MainMenuBar = bar
 local function AtTop(point)
-    local _, _, y = ns.SharedWindow.ShelfSpot("upgrade.toast")
-    return point and point[1] == "TOP" and math.abs(point[5] - y) <= 12
+    return point and point[1] == "BOTTOM" and point[3] == "BOTTOM" and point[4] == 0
+        and math.abs(point[5] - 102) <= 12
 end
 local function Near(a, b) return type(a) == "number" and math.abs(a - b) <= 12 end
 local opened = 0
@@ -24,7 +29,7 @@ ns.FinderUI.OpenFind = function() opened = opened + 1 end
 
 Toast:Show({ title = "Upgrade in your bags", link = "item:1" })
 local frame = Toast.frame
-suite.check("first shows at the top middle", AtTop(frame._point), frame._point and frame._point[5])
+suite.check("first shows above the action bars", AtTop(frame._point), frame._point and frame._point[5])
 suite.check("it can be dragged", frame._scripts.OnDragStart ~= nil and frame._scripts.OnDragStop ~= nil)
 
 -- Dropped somewhere else.
@@ -54,14 +59,14 @@ suite.check("the next banner keeps the spot", frame._point and frame._point[1] =
 -- Right-click puts it back.
 frame._scripts.OnMouseUp(frame, "RightButton")
 suite.check("right-click forgets the spot", ns.charDB.toastSpot == nil)
-suite.check("and it's back at the top middle", AtTop(frame._point))
+suite.check("and it's back above the action bars", AtTop(frame._point))
 frame._scripts.OnMouseUp(frame, "LeftButton")
-suite.check("a left click leaves it be", frame._point[1] == "TOP")
+suite.check("a left click leaves it be", frame._point[1] == "BOTTOM")
 
 -- A broken spot in the save is skipped.
 ns.charDB.toastSpot = { "x", 5 }
 Toast:Place()
-suite.check("a spot that makes no sense is skipped", frame._point[1] == "TOP")
+suite.check("a spot that makes no sense is skipped", frame._point[1] == "BOTTOM")
 ns.charDB.toastSpot = nil
 Toast:Dismiss()
 

@@ -256,23 +256,19 @@ do
     ns.UpgradeDone:Show({ link = "item:901", name = "Chest" }, 1)
     ns.Notice:Show("A note")
     local doneTop, doneBottom = Span("upgrade.done", ns.UpgradeDone.plaque:GetHeight() + 20)
-    local toastTop, toastBottom = Span("upgrade.toast", 70)
     local noteTop = Span("notice", 0)
-    suite.check("Upgrade Done! stands over the banner", doneBottom >= toastTop, doneBottom .. " " .. toastTop)
-    suite.check("the banner stands over the note cards", toastBottom >= noteTop, toastBottom .. " " .. noteTop)
-    suite.check("all three in one column, at the top middle",
-        ({ SW.ShelfSpot("upgrade.done") })[1] == "TOP" and ({ SW.ShelfSpot("upgrade.toast") })[1] == "TOP"
-        and ({ SW.ShelfSpot("upgrade.toast") })[2] == 0)
-    suite.check("the banner was laid at its place", ns.Toast.frame._point[1] == "TOP"
-        and math.abs(ns.Toast.frame._point[5] - toastTop) <= 12, ns.Toast.frame._point[5])
+    -- The banner sits above the action bars now (2026-12-17), off the top
+    -- shelf: the note cards stand right under Upgrade Done!.
+    suite.check("the banner takes no room on the top shelf", doneBottom >= noteTop
+        and doneBottom - noteTop < 70, doneBottom .. " " .. noteTop)
+    suite.check("it sits low on the screen", ns.Toast.frame._point[1] == "BOTTOM"
+        and ns.Toast.frame._point[3] == "BOTTOM", ns.Toast.frame._point[1])
 
     -- A banner the player dragged keeps its spot and takes no room.
     ns.charDB.toastSpot = { 300, 400 }
     ns.Toast:Place()
-    local _, _, after = SW.ShelfSpot("notice")
     suite.check("a dragged banner keeps its spot", ns.Toast.frame._point[1] == "TOPLEFT"
         and ns.Toast.frame._point[4] == 300 and ns.Toast.frame._point[5] == 400)
-    suite.check("and the notes move up into its place", after > noteTop, after .. " " .. noteTop)
     ns.charDB.toastSpot = nil
 end
 
