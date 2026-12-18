@@ -1,6 +1,6 @@
--- Switches and toggle chips at Larger text (UI/Widgets.lua): each is as
--- wide as its own words drawn at the Text Size picked, so the control
--- after it never sits on them.
+-- Switches, toggle chips and glass check boxes at Larger text
+-- (UI/Widgets.lua, UI/GlassLook.lua): each is as wide as its own words drawn
+-- at the Text Size picked, so no knob or groove sits on them.
 --
 -- Words measured before the save is read (a width worked out while a file
 -- loads) are measured at Normal size. A switch sized from that measure came
@@ -13,6 +13,7 @@ local suite = env.NewSuite("switchtextsize")
 local ADDON = "equipment"
 local SWITCH_WORDS = "Show Descriptions:"
 local CHIP_WORDS = "Mailboxes"
+local BOX_WORDS = "Show Finished"
 
 --- A fresh game at Larger text. `early` is measured before the save is
 --- read, as a file can while it loads.
@@ -50,7 +51,7 @@ end
 --------------------------------------------------------------------------------
 
 do
-    local ns = Game({ SWITCH_WORDS, CHIP_WORDS })
+    local ns = Game({ SWITCH_WORDS, CHIP_WORDS, BOX_WORDS .. ":" })
     local Theme, Widgets = ns.Theme, ns.Widgets
     local parent = CreateFrame("Frame", nil, UIParent)
     local switch = Widgets.CreateSwitch(parent, SWITCH_WORDS, nil, false)
@@ -58,6 +59,14 @@ do
         rawget(switch.label, "_fontSize") == Theme.sizes.small and Theme.sizes.small == Theme.BASE_SIZES.small + 2)
     CheckFits("measured early", Widgets, switch)
     CheckFits("measured early", Widgets, Widgets.CreateToggleChip(parent, CHIP_WORDS, nil, true))
+
+    -- In glass a check box is a switch named first: its groove starts
+    -- after its name (UI/GlassLook.lua).
+    local box = ns.GlassLook.CheckboxSwitch(parent, BOX_WORDS, nil, true)
+    local point = rawget(box.box, "_point")
+    local at, words = point and point[4], box.label:GetStringWidth()
+    suite.check("measured early: a glass check box's groove starts after its name",
+        type(at) == "number" and words > 0 and at >= words, ("%s, needs %s"):format(tostring(at), tostring(words)))
 end
 
 --------------------------------------------------------------------------------
