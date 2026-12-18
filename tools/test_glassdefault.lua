@@ -12,7 +12,7 @@
 --      addons: one addon showing it stops the others that session, and
 --      the answer is written to every addon's save so none asks again.
 --      Keep My Look and the close gem keep the look; Try Glass sets Glass
---      everywhere and reloads.
+--      everywhere and reloads (the game's own /reload).
 --   4. Settings offers Glass, Gold Frame and Game; a pick there answers the
 --      card; Colors shows only with Gold Frame.
 --   5. In glass a check box is a switch named first ("Name:"), coins are
@@ -121,11 +121,16 @@ do
     ns = Load({ windowStyle = "titanforged", welcomeSeen = true })
     local reloaded = false
     _G.ReloadUI = function() reloaded = true end
+    local said
+    local print = ns.Print
+    ns.Print = function(text) said = text end
     card = ns.GlassLook.ShowCard()
     card.try:GetScript("OnClick")(card.try)
     check("Try Glass sets Glass", ns.db.windowStyle == "glass", ns.db.windowStyle)
     check("and answers the card", ns.db.lookChoices.glass == "tried")
-    check("and reloads", reloaded)
+    check("and never calls ReloadUI, which the game blocks", not reloaded)
+    check("a click the secure button missed says to type /reload", said == "Type /reload to finish.", said)
+    ns.Print = print
     _G.ReloadUI = nil
 end
 
