@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.14.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Glass look:** Glass is the new default look: smoked glass with a thin gold rim and cut corners. A new save starts on it. If you already had a look, a card asks once, for all the addons, if you want to try it. Window Style in Settings has three picks: Glass, Gold Frame and Game.
+- **Coins:** In the glass look, money shows as coin pictures.
+- **Put It On:** The Put It On banner is one slim strip just above your action bars.
+- **Fix.** Put It On keeps the game's "this will bind to you" box open when the mouse passes over an NPC.
+- **Fix.** No more error when a quest giver shows its list of quests.
+
 ## 2.13.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
