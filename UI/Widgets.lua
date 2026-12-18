@@ -288,11 +288,14 @@ function Widgets.RowLight(row)
 end
 
 --- How lit a row from Widgets.RowLight is: 0 at rest, 1 under the mouse.
+--- In glass the wash is half as strong (UI/GlassLook.lua, HOVER_WASH).
 function Widgets.SetRowLight(row, value)
     row.highlight:SetAlpha(value)
     row.edge:SetAlpha(value)
+    local Glass = ns.GlassLook
+    local wash = (Glass and Glass.On and Glass.On() and Glass.HOVER_WASH) or 0.10
     Theme.LightGradient(row.bleed, "HORIZONTAL", "accent", 0.18, 0, value)
-    Theme.LightGradient(row.lightWash, "HORIZONTAL", "accent", 0.10, 0, value)
+    Theme.LightGradient(row.lightWash, "HORIZONTAL", "accent", wash, 0, value)
 end
 
 --------------------------------------------------------------------------------
