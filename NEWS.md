@@ -23,6 +23,16 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.14.0
+
+- Glass is the new default look: smoked glass with a thin gold rim. If you already had a look, a card asks once if you want to try it. You can switch any time with Window Style in Settings.
+- In the glass look, money shows as coin pictures.
+- The Put It On banner is one slim strip just above your action bars.
+
+Fixes and changes:
+- Put It On keeps the game's "this will bind to you" box open when the mouse passes over an NPC.
+- No more error when a quest giver shows its list of quests.
+
 ## 2.13.3
 
 Fixes and changes:
