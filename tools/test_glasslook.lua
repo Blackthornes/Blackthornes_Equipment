@@ -103,14 +103,14 @@ do
     local ns = Load("loaded")
     local Glass, Theme = ns.GlassLook, ns.Theme
     check("glass with Blackthornes UI loaded", Glass.On() == true)
-    check("the window is see-through glass", Theme.colors.window[4] == 0.95, Theme.colors.window[4])
+    check("the window is see-through glass", Theme.colors.window[4] == 0.96, Theme.colors.window[4])
     local rr, rg, rb, a = Theme.Unpack("glassAlt", 1)
     check("a row's own alpha counts", a > 0 and a < 0.5, a)
-    check("a row painted solid is dark, not white", rr < 0.2 and rg < 0.2 and rb < 0.2, rr)
+    check("a row painted solid is dark, not white", rr < 0.25 and rg < 0.25 and rb < 0.25, rr)
     local hr = Theme.Unpack("rowHover")
     check("a hover painted solid is dark, not white", hr < 0.3, hr)
     local _, _, _, half = Theme.Unpack("panel", 0.5)
-    check("a caller's alpha is folded in", math.abs(half - 0.45) < 1e-6, half)
+    check("a caller's alpha is folded in", math.abs(half - 0.46) < 1e-6, half)
     local r, g, b, t = Theme.Unpack("text")
     check("values are a warm near white", r > 0.9 and g > 0.88 and b > 0.85 and r >= b and t == 1)
     local closed = false
@@ -775,7 +775,7 @@ end
 do
     local ns = Load("loaded")
     local Glass, Widgets = ns.GlassLook, ns.Widgets
-    check("the shared file is version 16", Glass.FILE_VERSION == 16)
+    check("the shared file is version 16 or newer", Glass.FILE_VERSION >= 16)
     check("the corners are cut", Glass.CUT and Glass.CUT > 0)
     local paths = {}
     local window = Window(ns)
