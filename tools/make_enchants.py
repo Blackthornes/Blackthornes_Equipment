@@ -325,7 +325,8 @@ def build(folder, skills=None):
         if any(item not in t.sparse for item in ([kit] if kit else []) + mats[0::2]):
             continue
         # Taught only by recipe items the game lacks: no one can learn it.
-        if taught and not any(item in t.sparse for item in taught):
+        # One Tradeskills knows a trainer for stays.
+        if taught and spell not in skills and not any(item in t.sparse for item in taught):
             continue
         materials.update(mats[0::2])
         recipes[spell] = {
