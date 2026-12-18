@@ -128,8 +128,6 @@ EnchantData.RECIPES = {
     [25086] = { e = 2622, line = 333, slots = { 15 }, k = 300, y = 320, g = 360, m = { 20725, 3, 14344, 8, 12809, 8 }, r = { 20736 }, name = "Enchant Cloak - Dodge" },
     [27837] = { e = 2646, line = 333, slots = { 16 }, w = 2, k = 290, y = 310, g = 350, m = { 14344, 10, 16203, 6, 16204, 14, 7082, 4 }, r = { 22392 }, name = "Enchant 2H Weapon - Agility" },
     [463871] = { e = 7603, line = 333, slots = { 17 }, k = 300, y = 320, g = 360, m = { 14344, 4, 16203, 12, 7078, 4, 7080, 4, 7076, 1, 12811, 1 }, r = { 228982 }, name = "Enchant Shield - Law of Nature" },
-    [1217189] = { e = 7655, line = 333, slots = { 9 }, y = 320, g = 360, m = { 14344, 2, 16204, 20, 16203, 4, 7080, 2, 7078, 2, 7082, 2 }, r = { 235526 }, name = "Enchant Bracer - Spell Power" },
-    [1217203] = { e = 7656, line = 333, slots = { 9 }, y = 320, g = 360, m = { 20725, 2, 16204, 10, 16203, 2, 7082, 2 }, r = { 235528 }, name = "Enchant Bracer - Agility" },
     [1219580] = { e = 7662, line = 333, slots = { 16 }, w = 2, k = 300, y = 320, g = 360, m = { 20725, 3, 16204, 24, 12938, 1, 8831, 6 }, r = { 274394 }, name = "Enchant 2H Weapon - Spellblasting" },
     [1219581] = { e = 7663, line = 333, slots = { 17 }, k = 300, y = 320, g = 360, m = { 14344, 6, 16204, 18, 7076, 2 }, r = { 274395 }, name = "Enchant Shield - Excellent Stamina" },
     [1219587] = { e = 7667, line = 333, slots = { 15 }, k = 300, y = 320, g = 360, m = { 16203, 3, 16204, 9, 7078, 1 }, r = { 274399 }, name = "Enchant Cloak - Agility" },
