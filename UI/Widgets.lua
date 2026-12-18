@@ -593,6 +593,24 @@ local function JoinRow(parent, control)
     end
 end
 
+--- How wide a control's own label draws `text`. The label is at the Text
+--- Size picked now. The shared measure can be older: words measured before
+--- the save was read keep Normal's size, so at Larger text a switch came out
+--- too narrow and the next knob sat on its words. The wider of the two is
+--- used, so a measure that runs wider (an outline) still counts.
+local function LabelWidth(label, text)
+    local own = 0
+    for _, method in ipairs({ "GetUnboundedStringWidth", "GetStringWidth" }) do
+        local measure = label[method]
+        if own == 0 and type(measure) == "function" then
+            local ok, width = pcall(measure, label)
+            if ok and type(width) == "number" and width > 0 then own = width end
+        end
+    end
+    local ok, shared = pcall(Theme.TextWidth, "small", text)
+    return math.max(own, ok and tonumber(shared) or 0)
+end
+
 --- An on and off switch: a small pill with a round knob, gold and to the
 --- right when on. It takes CreateCheckbox's calls (SetChecked, GetChecked,
 --- SetDisabled, .checked, onToggle(checked)), so a row swaps one for the
@@ -618,8 +636,7 @@ function Widgets.CreateSwitch(parent, text, onToggle, initial)
         label = Theme.CreateLabel(switch, "small", "text")
         label:SetPoint("LEFT", track, "RIGHT", 6, 0)
         label:SetText(text)
-        local ok, width = pcall(Theme.TextWidth, "small", text)
-        switch:SetWidth(SWITCH_WIDTH + 6 + math.ceil(ok and tonumber(width) or 0) + 2)
+        switch:SetWidth(SWITCH_WIDTH + 6 + math.ceil(LabelWidth(label, text)) + 2)
     else
         switch:SetWidth(SWITCH_WIDTH)
     end
@@ -712,8 +729,7 @@ function Widgets.CreateToggleChip(parent, text, onToggle, initial)
     local label = Theme.CreateLabel(chip, "small", "text", "CENTER")
     label:SetPoint("CENTER", 0, 0)
     label:SetText(text or "")
-    local ok, width = pcall(Theme.TextWidth, "small", text or "")
-    chip:SetWidth(math.ceil(ok and tonumber(width) or 0) + 22)
+    chip:SetWidth(math.ceil(LabelWidth(label, text or "")) + 22)
 
     chip.label = label
     chip.isSwitch = true
