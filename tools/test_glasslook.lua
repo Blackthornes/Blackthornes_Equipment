@@ -775,7 +775,7 @@ end
 do
     local ns = Load("loaded")
     local Glass, Widgets = ns.GlassLook, ns.Widgets
-    check("the shared file is version 15", Glass.FILE_VERSION == 15)
+    check("the shared file is version 16", Glass.FILE_VERSION == 16)
     check("the corners are cut", Glass.CUT and Glass.CUT > 0)
     local paths = {}
     local window = Window(ns)
