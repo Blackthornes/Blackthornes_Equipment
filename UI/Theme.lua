@@ -619,12 +619,7 @@ function Theme.QualityColor(item)
 
     local r, g, b = ns.Items.Call({ "C_Item.GetItemQualityColor", "GetItemQualityColor" }, number)
     local fine = pcall(function() return r + g + b end)
-    if fine and type(r) == "number" then
-        -- In glass, rare and epic take a lighter shade (UI/GlassLook.lua).
-        local Glass = ns.GlassLook
-        if Glass and Glass.QualityColor then return Glass.QualityColor(number, r, g, b) end
-        return r, g, b
-    end
+    if fine and type(r) == "number" then return r, g, b end
     return nil
 end
 
