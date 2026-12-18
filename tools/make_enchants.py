@@ -22,7 +22,12 @@ What goes in:
 
 The skill to learn a recipe is Tradeskills' (its Data/LearnSpots.lua, read
 from the sister repository beside this one unless --skills names it), else
-the recipe item's, else left out. Test and placeholder spells are left out.
+the recipe item's, else left out. Test and placeholder spells are left out,
+and so is a recipe that makes or takes an item with no ItemSparse row: the
+game has no such item, so it is a leftover from another season that no
+player can make (a player's report, 2026-12-18: Glowing Chitin Armor Kit
+was offered as an upgrade). Items a server update adds have their row laid
+in the tables before this runs.
 Rerun it whenever the client tables are pulled again.
 
 Options:
@@ -48,6 +53,10 @@ ENCHANT_ITEM, CREATE_ITEM, APPLY_AURA = 53, 24, 6
 # Item effect trigger: the spell a recipe item teaches.
 TEACHES = 6
 RECIPE_CLASS = 9
+
+# A real client has tens of thousands of items; fewer means a bad export,
+# which would leave every recipe out.
+FEWEST_ITEMS = 10000
 
 # Names that mark a test or unused spell.
 JUNK = re.compile(r"\bQA|\bTest\b|\[PH\]|^zz|Deprecated|\bOLD\b|UNUSED|\bDND\b", re.I)
@@ -312,6 +321,8 @@ def build(folder, skills=None):
             ranks = [r for r in ranks if r > 0]
             learn = min(ranks) if ranks else None
         mats = t.materials(spell)
+        if any(item not in t.sparse for item in ([kit] if kit else []) + mats[0::2]):
+            continue
         materials.update(mats[0::2])
         recipes[spell] = {
             "name": name, "e": enchant, "line": line, "slots": fits[0], "w": fits[1],
@@ -421,6 +432,8 @@ def main(argv):
     if not folder:
         raise SystemExit(__doc__)
     recipes, effects, names, t = build(folder, read_skills(skills_path))
+    if len(t.sparse) < FEWEST_ITEMS:
+        raise SystemExit("ItemSparse has only %d rows; is the export whole?" % len(t.sparse))
     text = write(recipes, effects, names, t, build_name)
     if to_stdout:
         sys.stdout.write(text)
