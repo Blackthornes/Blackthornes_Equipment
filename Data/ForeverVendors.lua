@@ -25,6 +25,7 @@ ns.ForeverVendors = {
     [3410] = { name = "Jin'sora", zone = "Orgrimmar", x = 78, y = 38.6, side = "H", items = { [11307] = { 67952, 42, 47, true } } },
     [3486] = { name = "Halija Whitestrider", zone = "The Barrens", x = 52.2, y = 31.8, side = "H", items = { [3428] = { 360, 0, 20, false }, [16059] = { 360, 0, 20, false }, [16060] = { 360, 0, 20, false } } },
     [3497] = { name = "Kilxx", zone = "The Barrens", x = 62.8, y = 38.3, side = "AH", items = { [6365] = { 901, 5, 10, true } } },
+    [3554] = { name = "Andrea Boynton", zone = "Silverpine Forest", x = 44.8, y = 39.2, side = "H", items = { [3428] = { 400, 0, 20, false }, [16059] = { 400, 0, 20, false }, [16060] = { 400, 0, 20, false } } },
     [3572] = { name = "Zizzek", zone = "The Barrens", x = 62, y = 39.1, side = "AH", items = { [6365] = { 901, 5, 10, true } } },
     [3587] = { name = "Lyrai", zone = "Teldrassil", x = 59.5, y = 41, side = "A", items = { [2901] = { 10, 1, 4, false }, [7005] = { 10, 1, 4, false } } },
     [3605] = { name = "Nadyia Maneweaver", zone = "Teldrassil", x = 41.8, y = 49.4, side = "A", items = { [7005] = { 10, 1, 4, false } } },

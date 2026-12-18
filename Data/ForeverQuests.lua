@@ -1512,6 +1512,7 @@ ns.ForeverQuests = {
     [97538] = { title = "Pigments for Paints", level = 26, min = 22, giver = "Tah Winterhoof", zone = "Thunder Bluff", x = 54.2, y = 47.7, side = "H", rewards = {}, money = 2000, xp = 2100 },
     [97539] = { title = "Silky Sutures", level = 36, min = 33, giver = "Doctor Gregory Victor", zone = "Arathi Highlands", x = 73.4, y = 36.8, side = "H", rewards = {}, money = 4000, xp = 2800 },
     [97558] = { title = "Hides for the Forsaken", level = 11, min = 6, giver = "Shelene Rhobart", zone = "Tirisfal Glades", x = 65.3, y = 60.1, side = "H", rewards = { { 281283, 0, 11, false }, { 281284, 0, 11, false }, { 281285, 0, 11, false } }, money = 300, xp = 650 },
+    [97583] = { title = "WRIGGLE.", min = 9, giver = "Excitable Slime", zone = "Undercity", x = 52.4, y = 57.9, side = "H", rewards = {}, items = { { 275682, 1, false } }, xp = 5 },
     [97663] = { title = "Supplies and Studies", level = 40, min = 40, giver = "Mus'hale", zone = "Badlands", x = 4.2, y = 46.4, side = "H", rewards = {}, money = 2500, xp = 3244 },
     [97891] = { title = "Prompt Potion Runner", level = 16, min = 16, giver = "Alessandro Luca", zone = "Undercity", x = 58.2, y = 55.3, side = "H", rewards = {}, money = 800, xp = 1150 },
     [97894] = { title = "Business in Auberdine", level = 17, min = 15, giver = "Borgus Steelhand", zone = "Stormwind City", x = 59.5, y = 34.2, side = "A", rewards = {}, xp = 625 },
