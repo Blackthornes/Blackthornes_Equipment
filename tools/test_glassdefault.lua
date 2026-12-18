@@ -57,9 +57,9 @@ do
     check("glass with no Blackthornes UI", Glass.On() == true)
     check("the art is this addon's own", Glass.MEDIA:find("Blackthornes_Equipment\\Media\\Glass\\", 1, true) ~= nil,
         Glass.MEDIA)
-    check("glass is drawn", ns.Theme.colors.window[4] == 0.95)
+    check("glass is drawn", ns.Theme.colors.window[4] == 0.96)
     check("no card for a new save", Glass.CardNeeded() == false)
-    check("the neutral smoke", math.abs(Glass.COLORS.bodyMid[1] - 22 / 255) < 1e-6)
+    check("the neutral smoke", math.abs(Glass.COLORS.bodyMid[1] - 15 / 255) < 1e-6)
 end
 
 -- 2. Old saves keep their look.
