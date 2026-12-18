@@ -26,7 +26,8 @@ the recipe item's, else left out. Test and placeholder spells are left out,
 and so is a recipe that makes or takes an item with no ItemSparse row: the
 game has no such item, so it is a leftover from another season that no
 player can make (a player's report, 2026-12-18: Glowing Chitin Armor Kit
-was offered as an upgrade). Items a server update adds have their row laid
+was offered as an upgrade). So is one that only a recipe item with no
+ItemSparse row teaches. Items a server update adds have their row laid
 in the tables before this runs.
 Rerun it whenever the client tables are pulled again.
 
@@ -322,6 +323,9 @@ def build(folder, skills=None):
             learn = min(ranks) if ranks else None
         mats = t.materials(spell)
         if any(item not in t.sparse for item in ([kit] if kit else []) + mats[0::2]):
+            continue
+        # Taught only by recipe items the game lacks: no one can learn it.
+        if taught and not any(item in t.sparse for item in taught):
             continue
         materials.update(mats[0::2])
         recipes[spell] = {

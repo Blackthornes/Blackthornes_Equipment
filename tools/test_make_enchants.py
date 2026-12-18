@@ -45,6 +45,7 @@ try:
         '10,"Scope"',
         '12,"Glowing Chitin Armor Kit"',
         '13,"Enchant Chest - Living Stats"',
+        '14,"Enchant Bracer - Spell Power"',
     ])
     table(folder, "SpellEffect", SPELL_EFFECT, [
         "1,53,0,0,0,24,0,1",
@@ -71,6 +72,8 @@ try:
         "17,24,0,0,233802,0,0,12",
         # A leftover enchant: the game has no row for its material.
         "18,53,0,0,0,24,0,13",
+        # A leftover enchant only a missing recipe item teaches.
+        "19,53,0,0,0,24,0,14",
     ])
     table(folder, "SpellItemEnchantment", ENCHANT, [
         '24,"Intellect +2",5,0,0,2,0,0,5,0,0',
@@ -99,6 +102,7 @@ try:
         "7,8,2,0,189939",
         "8,10,2,0,262156",
         "9,13,4,1048608,-1",
+        "10,14,4,1048608,-1",
     ])
     table(folder, "SkillLineAbility",
           "ID,SkillLine,Spell,MinSkillLineRank,TrivialSkillLineRankLow,TrivialSkillLineRankHigh", [
@@ -113,10 +117,11 @@ try:
               "9,171,99,1,1,1",
               "10,165,12,1,320,340",
               "11,333,13,1,300,310",
+              "12,333,14,1,300,310",
           ])
-    table(folder, "ItemEffect", "ID,TriggerType,SpellID", ["1,0,5", "2,6,1", "3,0,10", "4,0,5"])
-    table(folder, "ItemXItemEffect", "ID,ItemEffectID,ItemID", ["1,1,2304", "2,2,6342", "3,3,4405", "4,4,233802"])
-    table(folder, "Item", "ID,ClassID", ["2304,0", "6342,9", "4405,0", "10938,7", "233802,0"])
+    table(folder, "ItemEffect", "ID,TriggerType,SpellID", ["1,0,5", "2,6,1", "3,0,10", "4,0,5", "5,6,14"])
+    table(folder, "ItemXItemEffect", "ID,ItemEffectID,ItemID", ["1,1,2304", "2,2,6342", "3,3,4405", "4,4,233802", "5,5,235526"])
+    table(folder, "Item", "ID,ClassID", ["2304,0", "6342,9", "4405,0", "10938,7", "233802,0", "235526,9"])
     table(folder, "ItemSparse", "ID,Display_lang,RequiredSkill,RequiredSkillRank", [
         '2304,"Light Armor Kit",0,0',
         '6342,"Formula: Enchant Chest - Minor Intellect",333,20',
@@ -172,6 +177,7 @@ expect("other professions are left out", 99 not in recipes)
 # Leftovers from another season (a player's report, 2026-12-18).
 expect("a kit whose item the game lacks is left out", 12 not in recipes)
 expect("an enchant whose material the game lacks is left out", 13 not in recipes)
+expect("an enchant only a missing recipe item teaches is left out", 14 not in recipes)
 expect("the build is named", "(build 1.2.3)" in text)
 expect("names with placeholders are left out", "$k" not in text)
 expect("a resistance is marked other", "[256] = { other = 1" in text)
@@ -196,6 +202,8 @@ expect("the shipped file has Lesser Deflection at 5 Defense",
        '[925] = { s = { defense = 5 }' in shipped)
 expect("the shipped file never offers Glowing Chitin Armor Kit",
        "[1213513] =" not in shipped and "Glowing Chitin" not in shipped)
+expect("nor an enchant only a missing recipe item teaches",
+       "[1217189] =" not in shipped and "[1217203] =" not in shipped)
 
 print("%d checks, %d failed" % (checks, failures))
 sys.exit(1 if failures else 0)
