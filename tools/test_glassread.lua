@@ -1,0 +1,184 @@
+-- The glass look is easy to read (UI/GlassLook.lua FILE_VERSION 17), outside
+-- WoW. The first part is the same file in all five addons; the part after
+-- "This addon's own" is each addon's.
+--
+-- What must hold:
+--   1. Every kind of word in glass (text, muted, dim, the red and green
+--      numbers, gold headings and the lighter poor, rare and epic item
+--      names) is 4.5 to 1 or more against each place it sits, as drawn:
+--      the body near a list's top, the lighter stripe, the row under the
+--      mouse with its gold wash, the picked row with its gold glow, and a
+--      fill painted at 0.95 of a see-through key (the Enchant strip).
+--   2. The row under the mouse still shows on the lighter stripe, and the
+--      picked row's gold edge stands out from its fill.
+--   3. In glass, poor, rare and epic item names take the lighter shade, by
+--      quality, by the game's color and in a link's color code, and labels
+--      made in glass lift the codes they are given. With glass off nothing
+--      changes.
+
+local GLOBALS = { "ITEM_QUALITY_COLORS" }
+local saved = {}
+for _, key in ipairs(GLOBALS) do saved[key] = rawget(_G, key) end
+
+local passed, failed = 0, 0
+local function check(label, ok, detail)
+    if ok then passed = passed + 1 else failed = failed + 1 end
+    print(string.format("  %-66s %s", label, ok and "ok" or ("WRONG " .. tostring(detail or ""))))
+end
+
+local function Load(path, ns)
+    assert(loadfile(lfs_cwd .. path))("Blackthornes_Test", ns)
+end
+
+local ns = {}
+Load("/UI/GlassLook.lua", ns)
+Load("/UI/ItemLook.lua", ns)
+local Glass = ns.GlassLook
+local C, P = Glass.COLORS, Glass.PALETTE
+local glassOn = true
+Glass.On = function() return glassOn end
+
+-- Colors as the game draws them: `top` at `alpha` over `under`.
+local function Over(top, alpha, under)
+    return {
+        under[1] + (top[1] - under[1]) * alpha,
+        under[2] + (top[2] - under[2]) * alpha,
+        under[3] + (top[3] - under[3]) * alpha,
+    }
+end
+
+local function Lin(c)
+    if c <= 0.04045 then return c / 12.92 end
+    return ((c + 0.055) / 1.055) ^ 2.4
+end
+local function Luma(c) return 0.2126 * Lin(c[1]) + 0.7152 * Lin(c[2]) + 0.0722 * Lin(c[3]) end
+local function Ratio(a, b)
+    local la, lb = Luma(a), Luma(b)
+    if la < lb then la, lb = lb, la end
+    return (la + 0.05) / (lb + 0.05)
+end
+local function Rgb(r, g, b) return { r / 255, g / 255, b / 255 } end
+
+print("")
+print("every word passes 4.5 to 1 where it sits")
+do
+    -- The body near a list's top: 15% of the way from its middle to its
+    -- lighter top, over a mid grey world. With the picked row's fill and
+    -- glow on it this comes to the color measured behind the names of a
+    -- picked top row in the test game (#3B3524, listed below too).
+    local world = { 0.5, 0.5, 0.5 }
+    local mid = {}
+    for i = 1, 3 do mid[i] = C.bodyMid[i] + (C.bodyTop[i] - C.bodyMid[i]) * 0.15 end
+    local body = Over(mid, C.bigMidAlpha, world)
+    local stripe = Over(P.glassAlt, P.glassAlt[4], body)
+    local hover = Over(P.glassHover, P.glassHover[4], stripe)
+    local washed = Over(P.accent, Glass.HOVER_WASH, hover)
+    local picked = Over(P.glassActive, P.glassActive[4], body)
+    local glow = Over(P.accent, 0.08, picked)
+    local enchant = Over(P.glassAlt, P.glassAlt[4] * 0.95, body)
+    local places = {
+        { "the body", body },
+        { "the lighter stripe", stripe },
+        { "the row under the mouse, at its gold wash", washed },
+        { "the picked row, at its gold glow", glow },
+        -- Measured behind the names of a picked top row in the test game.
+        { "the picked top row as measured", Rgb(0x3B, 0x35, 0x24) },
+        { "a fill at 0.95 of the stripe (the Enchant strip)", enchant },
+    }
+    local words = {
+        { "text", P.text }, { "muted", P.muted }, { "dim", P.dim },
+        { "loss", P.loss }, { "profit", P.profit }, { "heading", P.heading },
+        { "poor item names", Glass.QUALITY[0] }, { "rare item names", Glass.QUALITY[3] },
+        { "epic item names", Glass.QUALITY[4] },
+    }
+    for _, word in ipairs(words) do
+        local worst, where = math.huge, nil
+        for _, place in ipairs(places) do
+            local ratio = Ratio(word[2], place[2])
+            if ratio < worst then worst, where = ratio, place[1] end
+        end
+        check(("%s: %.2f at worst (%s)"):format(word[1], worst, where), worst >= 4.5, worst)
+    end
+
+    check("the row under the mouse shows on the lighter stripe", Ratio(hover, stripe) >= 1.05,
+        Ratio(hover, stripe))
+    check("the stripe stands apart from the body", Ratio(stripe, body) >= 1.1, Ratio(stripe, body))
+    check("the picked row's gold edge stands out from its fill", Ratio(P.accentHi, glow) >= 3, Ratio(P.accentHi, glow))
+    check("the hover is one near-solid shade", P.glassHover[4] >= 0.9 and P.rowHover[4] >= 0.9)
+end
+
+print("")
+print("lighter poor, rare and epic names in glass")
+do
+    _G.ITEM_QUALITY_COLORS = {
+        [0] = { r = 0.62, g = 0.62, b = 0.62 }, [1] = { r = 1, g = 1, b = 1 },
+        [2] = { r = 0.12, g = 1, b = 0 }, [3] = { r = 0, g = 0.44, b = 0.87 },
+        [4] = { r = 0.64, g = 0.21, b = 0.93 },
+    }
+    glassOn = true
+    local r, g, b = Glass.QualityColor(3, 0, 0.44, 0.87)
+    check("rare takes the lighter blue", math.abs(r - 85 / 255) < 1e-6 and math.abs(b - 1) < 1e-6)
+    r, g, b = Glass.QualityColor(2, 0.12, 1, 0)
+    check("green keeps the game's", r == 0.12 and g == 1 and b == 0)
+    r = Glass.QualityColor(nil, 0.3, 0.3, 0.3)
+    check("no quality keeps what it was given", r == 0.3)
+    r, g, b = Glass.LiftColor(0.64, 0.21, 0.93)
+    check("the game's purple alone is known and lifted", math.abs(r - 196 / 255) < 1e-6)
+    r = ns.ItemLook.Color(0)
+    check("ItemLook's poor grey is lifted", math.abs(r - 168 / 255) < 1e-6, r)
+    local link = "|cff0070dd|Hitem:1:0|h[Blue Thing]|h|r and |cffa335ee|Hitem:2|h[Purple]|h|r |cff1eff00green|r"
+    local lifted = Glass.LiftText(link)
+    check("a link's rare code is lifted", lifted:find("|cff55a4ff|Hitem:1", 1, true) ~= nil, lifted)
+    check("a link's epic code is lifted", lifted:find("|cffc488ff|Hitem:2", 1, true) ~= nil, lifted)
+    check("a green code stays", lifted:find("|cff1eff00green", 1, true) ~= nil, lifted)
+    check("words with no code come back as they were", Glass.LiftText("Plain") == "Plain")
+    check("a number comes back as it was", Glass.LiftText(12) == 12)
+
+    local label = { SetText = function(self, text) self.text = text end }
+    Glass.LiftLabel(label)
+    label:SetText("|cff9d9d9dJunk|r")
+    check("a label made in glass lifts a code set on it", label.text == "|cffa8a8a8Junk|r", label.text)
+
+    glassOn = false
+    r = Glass.QualityColor(3, 0, 0.44, 0.87)
+    check("with glass off rare keeps the game's blue", r == 0)
+    check("with glass off a link is not changed", Glass.LiftText(link) == link)
+    r = ns.ItemLook.Color(4)
+    check("with glass off ItemLook keeps the game's purple", r == 0.64)
+    label:SetText("|cff9d9d9dJunk|r")
+    check("with glass off a label keeps the code", label.text == "|cff9d9d9dJunk|r", label.text)
+    glassOn = true
+end
+
+-- This addon's own --------------------------------------------------------------
+
+print("")
+print("Equipment: the row under the mouse in a list")
+do
+    local env = dofile(lfs_cwd .. "/tools/testenv.lua")
+    local sns = env.Load()
+    sns.GlassLook.On = function() return glassOn end
+    local washes = {}
+    local house = sns.Theme.LightGradient
+    sns.Theme.LightGradient = function(texture, _, _, strength, _, value)
+        washes[texture] = { strength = strength, value = value }
+    end
+    local row = CreateFrame("Button", nil, UIParent)
+    sns.Widgets.RowLight(row)
+    sns.Widgets.SetRowLight(row, 1)
+    check("its gold wash is half as strong in glass", washes[row.lightWash] and washes[row.lightWash].strength == 0.05,
+        washes[row.lightWash] and washes[row.lightWash].strength)
+    glassOn = false
+    sns.Widgets.SetRowLight(row, 1)
+    check("outside glass it keeps 0.10", washes[row.lightWash] and washes[row.lightWash].strength == 0.10)
+    glassOn = true
+    sns.Theme.LightGradient = house
+end
+
+for key, value in pairs(saved) do
+    if value == false then _G[key] = nil else _G[key] = value end
+end
+
+print("")
+print(("%d passed, %d failed"):format(passed, failed))
+assert(failed == 0, "easy to read checks failed")
