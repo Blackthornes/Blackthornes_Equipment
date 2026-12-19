@@ -96,6 +96,12 @@ clock = clock + 2
 Fire("QUEST_DETAIL")
 suite.check("a quest picked from the list notes nothing", ns.charDB.questsNotOffered == nil)
 
+-- The player reads the list a while before picking (bug pass, 2026-12-19):
+-- the list still showed it.
+clock = clock + 30
+Fire("QUEST_DETAIL")
+suite.check("a quest picked after reading a while notes nothing", ns.charDB.questsNotOffered == nil)
+
 -- The giver shows its quests without it.
 offered = { 11 }
 clock = clock + 60

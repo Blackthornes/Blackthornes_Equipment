@@ -86,29 +86,39 @@ local function ReadSlot(bag, slot)
     return link, link ~= nil
 end
 
---- How many of each item the carried bags hold, by plain link. The second
---- return is false when some slot could not be read, so the counts are not
---- to be trusted.
+-- Counts, worn sets and waiting items are kept by Items.SteadyKey: the
+-- game writes the character's level and spec into every link, so after a
+-- level-up or a spec change every piece carried has a new link, and keyed
+-- by link each one looked newly looted (bug pass, 2026-12-19).
+local function Key(link)
+    return Items.SteadyKey(link) or link
+end
+
+--- How many of each item the carried bags hold, by Key. The second return
+--- is false when some slot could not be read, so the counts are not to be
+--- trusted. The third is the link each key has now.
 function UpgradeChat:Counts()
-    local counts, readable = {}, true
+    local counts, readable, links = {}, true, {}
     for bag = FIRST_BAG, LAST_BAG do
         for slot = 1, Items:BagSize(bag) do
             local link, ok = ReadSlot(bag, slot)
             if not ok then readable = false end
             if link then
-                counts[link] = (counts[link] or 0) + StackCount(bag, slot)
+                local key = Key(link)
+                counts[key] = (counts[key] or 0) + StackCount(bag, slot)
+                links[key] = link
             end
         end
     end
-    return counts, readable
+    return counts, readable, links
 end
 
---- Every link worn right now, as a set.
+--- Every piece worn right now, as a set of keys.
 function UpgradeChat:Worn()
     local worn = {}
     for slot = 1, LAST_WORN_SLOT do
         local link = Items:Equipped(slot)
-        if link then worn[link] = true end
+        if link then worn[Key(link)] = true end
     end
     return worn
 end
@@ -170,7 +180,7 @@ function UpgradeChat:Untrained(link, result)
     ns.Print(L.Format("upgrade in your bags once you train %s: %s |c%s%s|r",
         skill, link, ns.COLORS.upgrade, Compare:HowMuch(result)))
     self.untrained = self.untrained or {}
-    self.untrained[link] = true
+    self.untrained[Key(link)] = true
 
     local itemID = tonumber(link:match("item:(%d+)"))
     if not ns.Toast or (ns.Tracking and itemID and ns.Tracking:IsTracked(itemID)) then return end
@@ -204,11 +214,13 @@ end
 
 function UpgradeChat:Recheck()
     local carried = self.counts or {}
-    for link in pairs(self.untrained or {}) do
+    local links = self.links or {}
+    for key in pairs(self.untrained or {}) do
+        local link = links[key] or key
         local ok, result = pcall(Compare.JudgeCarried, Compare, link)
-        if not carried[link] or not ok or not (result and result.verdict == "upgrade" and result.skill) then
-            self.untrained[link] = nil
-            if carried[link] and ok and Compare.WearableUpgrade(result) and not result.skill then
+        if not carried[key] or not ok or not (result and result.verdict == "upgrade" and result.skill) then
+            self.untrained[key] = nil
+            if carried[key] and ok and Compare.WearableUpgrade(result) and not result.skill then
                 ns.Print(L.Format("you can wear %s now: |c%s%s|r", link, ns.COLORS.upgrade, Compare:HowMuch(result)))
                 if ns.Toast then
                     ns.Toast:Show({ title = L["Ready to Wear"], link = link, wear = true, gain = true,
@@ -221,7 +233,7 @@ end
 
 --- Look at the bags once. A baseline scan only takes the counts.
 function UpgradeChat:ScanNow()
-    local counts, readable = self:Counts()
+    local counts, readable, links = self:Counts()
     local wornNow = self:Worn()
     local wornBefore = self.worn or {}
     local before = self.counts
@@ -231,7 +243,7 @@ function UpgradeChat:ScanNow()
     -- A slot that could not be read would make everything in it look new on
     -- the next scan, so the next good scan only takes the counts again.
     if not readable then
-        for link in pairs(wornNow) do wornBefore[link] = true end
+        for key in pairs(wornNow) do wornBefore[key] = true end
         self.worn = wornBefore
         self.baseline = true
         return
@@ -240,22 +252,23 @@ function UpgradeChat:ScanNow()
     -- Items still waiting for their details from the server.
     local pending = {}
     if not quiet then
-        for link, tries in pairs(self.pending or {}) do
-            if counts[link] and not wornNow[link] and not self:Consider(link) and tries < TRIES then
-                pending[link] = tries + 1
+        for key, tries in pairs(self.pending or {}) do
+            if counts[key] and not wornNow[key] and not self:Consider(links[key]) and tries < TRIES then
+                pending[key] = tries + 1
             end
         end
 
-        for link, count in pairs(counts) do
-            local isNew = count > (before[link] or 0)
-            if isNew and not wornBefore[link] and not wornNow[link] and not pending[link]
-                and not (self.pending and self.pending[link]) then
-                if not self:Consider(link) then pending[link] = 1 end
+        for key, count in pairs(counts) do
+            local isNew = count > (before[key] or 0)
+            if isNew and not wornBefore[key] and not wornNow[key] and not pending[key]
+                and not (self.pending and self.pending[key]) then
+                if not self:Consider(links[key]) then pending[key] = 1 end
             end
         end
     end
 
     self.counts = counts
+    self.links = links
     self.worn = wornNow
     self.pending = pending
     self.baseline = false
@@ -312,7 +325,7 @@ function UpgradeChat:PLAYER_EQUIPMENT_CHANGED()
     local ok, wornNow = pcall(self.Worn, self)
     if not ok then return end
     self.worn = self.worn or {}
-    for link in pairs(wornNow) do self.worn[link] = true end
+    for key in pairs(wornNow) do self.worn[key] = true end
 end
 
 --- An item's details arrived: worth another look only if one is waiting.
