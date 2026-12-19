@@ -1153,6 +1153,7 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange, onAccept, opts)
     box:SetAutoFocus(false)
     box:SetFont(Theme.FONT, Theme.sizes.normal, "")
     box:SetTextColor(Theme.Unpack("text"))
+    if ns.GlassLook and ns.GlassLook.ShadeWords then ns.GlassLook.ShadeWords(box) end
     box:SetMaxLetters(80)
 
     local hint = Theme.CreateLabel(holder, "normal", "dim")
