@@ -424,3 +424,12 @@ INSPECT_READY and wait for links (or ask the item data to load).
   `HIGH`). See "Vendor pop-ups on top" in Docs/claude-notes.md.
 - To check in game at a vendor: `/dump StackSplitFrame:GetFrameStrata()`
   and `/dump MerchantFrame:GetFrameStrata()`.
+
+## Snapping glass lines to whole pixels (2026-12-19, not yet probed)
+
+The glass look's one-pixel lines (UI/GlassLook.lua, the edges of a sunk
+list and a raised band, FILE_VERSION 18) call `Texture:SetSnapToPixelGrid(true)`
+and `Texture:SetTexelSnappingBias(0)`, as retail does for thin lines, so a
+line stays one sharp pixel at any UI scale. Not yet seen on Forever. Both
+calls run inside a pcall: a client without them draws the same line,
+perhaps a little soft at some scales, and nothing breaks.
