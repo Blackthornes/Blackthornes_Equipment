@@ -455,7 +455,26 @@ function Toast:Dismiss()
     self:Unlight()
     local queue = self.queue or {}
     local nextBanner = table.remove(queue, 1)
+    -- An upgrade banner that waited is judged again: the piece may have
+    -- been put on, sold or beaten meanwhile (bug pass, 2026-12-19).
+    while nextBanner and Toast.Stale(nextBanner) do nextBanner = table.remove(queue, 1) end
     if nextBanner then self:Present(nextBanner) end
+end
+
+--- Is a waiting "put it on" banner out of date: its piece no longer in the
+--- bags, or (an upgrade banner, `gain`) no longer an upgrade that can be
+--- worn? A tracked hunt's banner may be gear for a later level, so only
+--- the bags count for it.
+function Toast.Stale(banner)
+    if type(banner) ~= "table" or banner.wear ~= true or not banner.link then return false end
+    local Wear, Compare = ns.Wear, ns.Compare
+    if not (Wear and type(Wear.Find) == "function") then return false end
+    local found, bag = pcall(Wear.Find, banner.link)
+    if found and bag == nil then return true end
+    if banner.gain ~= true or not (Compare and type(Compare.JudgeCarried) == "function") then return false end
+    local ok, result = pcall(Compare.JudgeCarried, Compare, banner.link)
+    if ok and result and not Compare.WearableUpgrade(result) then return true end
+    return false
 end
 
 --------------------------------------------------------------------------------

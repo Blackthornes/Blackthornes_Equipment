@@ -2451,9 +2451,12 @@ end
 -- name matches, the quest is open at the character's level and not grey,
 -- and it is not in the log or done.
 
--- Seconds after a gossip or greeting in which a single quest's page is
--- the player clicking one of its quests, not the giver's only offer.
-UpgradeQuest.PICKED_FROM_LIST = 10
+-- Seconds after a gossip or greeting in which a single quest's page from
+-- the same giver may be the player clicking one of its quests: the page
+-- is read together with that list. Ten seconds was too short; a player
+-- reading the list longer lost a quest the list did show (bug pass,
+-- 2026-12-19).
+UpgradeQuest.PICKED_FROM_LIST = 600
 -- How far under the character's level a quest still shows when the client
 -- does not say (it goes grey and may be hidden past that).
 UpgradeQuest.GREEN_RANGE = 5
@@ -2541,10 +2544,15 @@ function UpgradeQuest:OnGiverWindow(event)
     local name, offered = self.GiverOffers(event)
     if not name then return end
     if event ~= "QUEST_DETAIL" then
-        self.listShown = { name = name, at = now }
+        self.listShown = { name = name, at = now, offered = offered }
     else
+        -- A page picked from the giver's list: what the list showed counts
+        -- too. A page with no list before it is the giver's only offer.
         local list = self.listShown
-        if list and list.name == name and now - list.at <= self.PICKED_FROM_LIST then return end
+        if list and list.name == name and now - list.at <= self.PICKED_FROM_LIST
+            and type(list.offered) == "table" then
+            for id in pairs(list.offered) do offered[id] = true end
+        end
     end
     local player = finder:Player()
     local level = player and player.level
