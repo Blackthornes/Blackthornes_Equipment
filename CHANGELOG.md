@@ -8,8 +8,8 @@ the top; a release is refused if its version has no section here.
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
 
-- **Fix.** In the glass look, words have a soft shadow, so they stand out from the glass.
-- **Fix.** In the glass look, lists sit a step darker, and filter and heading rows a step lighter, so each part of a window is easier to see.
+- **Fix.** In the glass look, words have a soft shadow.
+- **Fix.** In the glass look, lists are a step darker, and filter and heading rows a step lighter.
 - **Fix.** In the glass look, a soft light runs just inside the window's edge.
 
 ## 2.14.2
