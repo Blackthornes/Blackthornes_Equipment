@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.14.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** In the glass look, words have a soft shadow.
+- **Fix.** In the glass look, lists are a step darker, and filter and heading rows a step lighter.
+- **Fix.** In the glass look, a soft light runs just inside the window's edge.
+
 ## 2.14.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

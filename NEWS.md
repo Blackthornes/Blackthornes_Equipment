@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.14.3
+
+Fixes and changes:
+- In the glass look, words have a soft shadow.
+- In the glass look, lists are a step darker, and filter and heading rows a step lighter.
+- In the glass look, a soft light runs just inside the window's edge.
+
 ## 2.14.2
 
 Fixes and changes:
