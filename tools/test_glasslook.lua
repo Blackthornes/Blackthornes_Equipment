@@ -1106,7 +1106,11 @@ do
     local glassy = CreateFrame("Frame", nil, frame)
     glassy.glassBody = { paints = {} }
     moving:SetParent(glassy)
-    check("moved onto a window's own glass, the well goes out", held and held:IsShown() == false)
+    check("moved onto a window's own glass, the well sits on the list itself",
+        held and rawget(held, "_host") == moving and held:IsShown() == true)
+    moving:SetParent(other)
+    check("moved back off the glass, the well comes back under the words",
+        held and rawget(held, "_host") == other and held:IsShown() == true)
     _G.hooksecurefunc = hook
 
     ns = Load("missing")
