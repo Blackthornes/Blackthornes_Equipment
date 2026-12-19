@@ -23,6 +23,13 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.14.4
+
+Fixes and changes:
+- Gear already in your bags no longer pops up as a new upgrade after you level up or change spec.
+- An upgrade banner no longer shows for gear you already put on.
+- The quest tab keeps a quest the giver showed you, even if you read the list for a while.
+
 ## 2.14.3
 
 Fixes and changes:
