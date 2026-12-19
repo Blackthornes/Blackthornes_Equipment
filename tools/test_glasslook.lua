@@ -1034,7 +1034,25 @@ do
     Glass.strips[strip] = nil
     Glass.bands[filters], Glass.bands[headings] = nil, nil
 
-    check("a big empty pane gets its longer light", Glass.PaneLight(CreateFrame("Frame", nil, frame), { top = 3 }) ~= nil)
+    -- A list's well drawn on its parent, under words the parent shows over
+    -- the list (the "working it out" line), there only while the list is.
+    -- The fake game runs no OnShow or OnHide, so the test runs them.
+    local page = CreateFrame("Frame", nil, frame)
+    page.CreateTexture = function(self)
+        local tex = env.Stub()
+        tex._host = self
+        return tex
+    end
+    local inner = CreateFrame("Frame", nil, page)
+    inner:Show()
+    local under = Glass.Sink(inner, { host = page })
+    check("a list's well can be drawn on its parent", under ~= nil and rawget(under, "_host") == page)
+    inner:Hide()
+    inner:GetScript("OnHide")(inner)
+    check("and goes with the list", under:IsShown() == false)
+    inner:Show()
+    inner:GetScript("OnShow")(inner)
+    check("and comes back with it", under:IsShown() == true)
 
     ns = Load("missing")
     Glass, Theme = ns.GlassLook, ns.Theme
@@ -1044,8 +1062,8 @@ do
     Glass.ShadeWords(loose)
     check("and words made their own way too", rawget(loose, "_shadow") == nil)
     local flat = CreateFrame("Frame", nil, Window(ns))
-    check("without glass nothing sinks, rises or lights a pane",
-        Glass.Sink(flat) == nil and Glass.Raise(flat) == nil and Glass.PaneLight(flat) == nil
+    check("without glass nothing sinks or rises",
+        Glass.Sink(flat) == nil and Glass.Raise(flat) == nil
         and rawget(flat, "glassWell") == nil)
 end
 
