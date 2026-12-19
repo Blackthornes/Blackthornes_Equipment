@@ -38,6 +38,10 @@
 --  10. Glass.GemRoom says how far in from the right edge a button beside
 --      the gems starts, clear of all three: the gems sat over Butler's Bags
 --      button and Equipment's Settings tab (2026-12-10).
+--  11. Glass words carry a soft shadow. Lists sink a step and filter rows
+--      and headings rise one, fading with See-Through; none of it is made
+--      with the glass look off. A tab strip's line is out while a band
+--      shows right under it, and back when the band hides (FILE_VERSION 18).
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("glasslook")
@@ -916,6 +920,210 @@ do
     pageTrim:SetShown(true)
     check("and back to the one window's strata when the page leaves", oneGrip:GetFrameStrata() == "HIGH")
     _G.BlackthornesOneWindow = nil
+end
+
+-- 11. Word shadows, lit layers and the rim light (FILE_VERSION 18).
+do
+    -- Labels that keep the shadow they are given, and textures that keep
+    -- their color.
+    local function Labels(parent)
+        parent.CreateFontString = function()
+            local label = env.Stub()
+            label.SetShadowColor = function(s, r, g, b, a) s._shadow = { r, g, b, a } end
+            label.SetShadowOffset = function(s, x, y) s._offset = { x, y } end
+            return label
+        end
+        return parent
+    end
+    local function Painted(frame)
+        frame.CreateTexture = function()
+            local tex = env.Stub()
+            tex.SetColorTexture = function(s, r, g, b, a) s._paint = { r, g, b, a or 1 } end
+            return tex
+        end
+        return frame
+    end
+    -- A line that keeps its alpha.
+    local function Faded(stub)
+        stub.SetAlpha = function(s, a) s._faded = a end
+        stub.GetAlpha = function(s) return rawget(s, "_faded") or 1 end
+        return stub
+    end
+    local ns = Load("loaded")
+    local Glass, Theme = ns.GlassLook, ns.Theme
+    check("the shared file is version 18 or newer", Glass.FILE_VERSION >= 18)
+    local window = Labels(Window(ns))
+    local label = Theme.CreateLabel(window, "normal", "text")
+    check("a glass word has a soft shadow down and right",
+        label._shadow and label._shadow[4] == Glass.WORD_SHADOW and label._offset
+        and label._offset[1] == 1 and label._offset[2] == -1)
+    local gold = Theme.CreateLabel(window, "normal", "accent")
+    check("gold words have a firmer one", gold._shadow and gold._shadow[4] == Glass.WORD_SHADOW_GOLD)
+    local edit = Labels(Window(ns)).CreateFontString()
+    Glass.ShadeWords(edit)
+    check("words made their own way take it too", edit._shadow and edit._shadow[4] == Glass.WORD_SHADOW)
+
+    local hasArt = Glass.HasArt
+    Glass.HasArt = function() return true end
+    local frame = Window(ns)
+    local back = Theme.Fill(frame, "window", 0.88)
+    Glass.HasArt = hasArt
+    local body = rawget(frame, "glassBody")
+    check("the rim light is there, corners and runs", body and type(body.rimGlow) == "table" and #body.rimGlow > 8)
+
+    local list = Painted(CreateFrame("Frame", nil, frame))
+    local well = Glass.Sink(list, { lip = false })
+    check("a list sinks into the glass", well ~= nil and rawget(list, "glassWell") == well)
+    check("its well is darker", well and well._paint and well._paint[1] == 0 and well._paint[4] > 0.1)
+    check("a list inside it does not sink twice", Glass.Sink(CreateFrame("Frame", nil, list)) == nil)
+    local headings = Painted(CreateFrame("Frame", nil, frame))
+    local rule = Faded(env.Stub())
+    local band = Glass.Raise(headings, { to = list, foot = false, rules = { rule } })
+    check("headings sit on a raised band", band ~= nil and band._paint and band._paint[1] == 1)
+    check("the rule under the headings is put out", rule:GetAlpha() == 0)
+    check("a band right on a list has no dark line of its own",
+        #(rawget(headings, "glassBandPieces") or {}) == 2)
+    back:SetAlpha(0.15)
+    check("See-Through fades the well and the band with the glass",
+        well._paint and math.abs(well._paint[4] - Glass.COLORS.sunk[4] * 0.15) < 1e-6
+        and band._paint and math.abs(band._paint[4] - Glass.COLORS.raised[4] * 0.15) < 1e-6)
+    back:SetAlpha(1)
+
+    -- The well ends at the last row shown: no part row of shade under it.
+    local rows = {}
+    for i = 1, 3 do
+        local row = env.Stub({ _shown = true, _height = 22 })
+        row.placedY = (i - 1) * 22
+        rows[i] = row
+    end
+    list.rows = rows
+    list:SetHeight(100)
+    Glass.FitWell(list, 22)
+    local point = well._point
+    check("the well ends at the last row shown", point and point[1] == "BOTTOMRIGHT"
+        and point[5] == (100 - 66) % 22, point and point[5])
+
+    -- A tab strip's line goes out while a band shows right under it. The
+    -- fake game runs no OnHide, so the test tidies by hand there.
+    frame:Show()
+    local strip = CreateFrame("Frame", nil, frame)
+    strip:Show()
+    local base = Faded(env.Stub())
+    strip.base = base
+    base.GetBottom = function() return 250 end
+    base.GetLeft = function() return 0 end
+    base.GetRight = function() return 400 end
+    local filters = CreateFrame("Frame", nil, frame)
+    filters:Show()
+    local filterBand = Glass.Raise(filters, { height = 22 })
+    filterBand.GetTop = function() return 250 end
+    filterBand.GetLeft = function() return 10 end
+    filterBand.GetRight = function() return 390 end
+    Glass.strips[strip] = true
+    Glass.TidyRules()
+    check("the tab line is out while a band shows under it", base:GetAlpha() == 0)
+    Glass.RaiseShown(filters, false)
+    check("and back when the band is put out", base:GetAlpha() == 1)
+    Glass.RaiseShown(filters, true)
+    filters:Hide()
+    Glass.TidyRules()
+    check("and back when the band hides", base:GetAlpha() == 1)
+    filters:Show()
+    Glass.TidyRules()
+    check("and out again when it shows", base:GetAlpha() == 0)
+    Glass.strips[strip] = nil
+    Glass.bands[filters], Glass.bands[headings] = nil, nil
+
+    -- A list's well drawn on its parent, under words the parent shows over
+    -- the list (the "working it out" line), there only while the list is.
+    -- The fake game runs no OnShow or OnHide, so the test runs them.
+    local page = CreateFrame("Frame", nil, frame)
+    page.CreateTexture = function(self)
+        local tex = env.Stub()
+        tex._host = self
+        return tex
+    end
+    local inner = CreateFrame("Frame", nil, page)
+    inner:Show()
+    local under = Glass.Sink(inner, { host = page })
+    check("a list's well can be drawn on its parent", under ~= nil and rawget(under, "_host") == page)
+    inner:Hide()
+    inner:GetScript("OnHide")(inner)
+    check("and goes with the list", under:IsShown() == false)
+    inner:Show()
+    inner:GetScript("OnShow")(inner)
+    check("and comes back with it", under:IsShown() == true)
+
+    -- Found in review (FILE_VERSION 18): inside the one window the rim is
+    -- put out, and its light must go with it.
+    body:SetShown(true)
+    body:SetHosted(true)
+    local lit = 0
+    for _, tex in ipairs(body.rimGlow) do if tex:IsShown() then lit = lit + 1 end end
+    check("inside the one window the rim light goes out with the rim", lit == 0)
+    body:SetHosted(false)
+
+    -- A window's own SetScript drops hooks on it; the top fade must still
+    -- follow its size. The fake game runs no OnSizeChanged, so the test does.
+    local hook = rawget(_G, "hooksecurefunc")
+    _G.hooksecurefunc = function(object, method, fn)
+        local real = object[method]
+        object[method] = function(...)
+            local a, b, c = real(...)
+            fn(...)
+            return a, b, c
+        end
+    end
+    local tall = Window(ns)
+    tall:SetHeight(600)
+    Theme.Fill(tall, "window", 0.88)
+    local fade = rawget(tall, "glassBody").fade
+    tall:SetScript("OnSizeChanged", function() end)
+    tall:SetHeight(60)
+    tall:GetScript("OnSizeChanged")(tall, 400, 60)
+    check("a short window's top fade fits it after its own size script",
+        fade and fade:GetHeight() < 20, fade and fade:GetHeight())
+
+    -- A list's well on its parent goes with the list's own Hide, even while
+    -- the parent is hidden (no OnHide then), and moves with the list.
+    local holder = CreateFrame("Frame", nil, frame)
+    holder.CreateTexture = function(self)
+        local tex = env.Stub()
+        tex._host = self
+        tex.SetParent = function(s, p) s._host = p end
+        return tex
+    end
+    local moving = CreateFrame("Frame", nil, holder)
+    moving:Show()
+    local held = Glass.Sink(moving, { host = holder })
+    moving:Hide()
+    check("hidden while its parent is hidden, the well goes too", held and held:IsShown() == false)
+    moving:Show()
+    local other = CreateFrame("Frame", nil, frame)
+    moving:SetParent(other)
+    check("moved to another frame, the well goes with it",
+        held and rawget(held, "_host") == other and held:IsShown() == true)
+    local glassy = CreateFrame("Frame", nil, frame)
+    glassy.glassBody = { paints = {} }
+    moving:SetParent(glassy)
+    check("moved onto a window's own glass, the well sits on the list itself",
+        held and rawget(held, "_host") == moving and held:IsShown() == true)
+    moving:SetParent(other)
+    check("moved back off the glass, the well comes back under the words",
+        held and rawget(held, "_host") == other and held:IsShown() == true)
+    _G.hooksecurefunc = hook
+
+    ns = Load("missing")
+    Glass, Theme = ns.GlassLook, ns.Theme
+    local plain = Theme.CreateLabel(Labels(Window(ns)), "normal", "text")
+    check("without glass a word keeps the house's shadow", rawget(plain, "_shadow") == nil)
+    local loose = Labels(Window(ns)).CreateFontString()
+    Glass.ShadeWords(loose)
+    check("and words made their own way too", rawget(loose, "_shadow") == nil)
+    local flat = CreateFrame("Frame", nil, Window(ns))
+    check("without glass nothing sinks or rises",
+        Glass.Sink(flat) == nil and Glass.Raise(flat) == nil
+        and rawget(flat, "glassWell") == nil)
 end
 
 for _, name in ipairs(NAMES) do _G[name] = saved[name] end
