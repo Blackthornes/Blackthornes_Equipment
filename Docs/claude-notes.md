@@ -5364,8 +5364,10 @@ glass look. No new file, so `/reload` is enough.
   wearable at the new level was announced, and with Put on upgrades on,
   put on. `tools/test_upgradechat_levelup.lua`.
 - A banner that waited in the Toast queue is judged again before it shows
-  (`Toast.Stale`): a "put it on" banner whose piece left the bags or is no
-  longer a wearable upgrade is skipped. `tools/test_toaststale.lua`.
+  (`Toast.Stale`): a "put it on" banner whose piece left the bags is
+  skipped, and an upgrade banner (`gain`) no longer a wearable upgrade
+  too. A tracked hunt's banner may be gear for a later level, so only the
+  bags count for it. `tools/test_toaststale.lua`.
 - A quest page (QUEST_DETAIL) from the giver whose list showed within
   `UpgradeQuest.PICKED_FROM_LIST` (now 600 s, was 10) is read together with
   that list's quests, so a player who reads the list a while before picking

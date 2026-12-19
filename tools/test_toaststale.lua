@@ -65,4 +65,13 @@ Toast:Show({ title = "Upgrade", link = "item:12", wear = true, gain = true, text
 Toast:Dismiss()
 suite.check("a waiting upgrade still shows", Toast.frame:IsShown() and Toast.link == "item:12", Toast.link)
 
+-- A tracked hunt's banner (no gain line) may be gear for a later level:
+-- only leaving the bags makes it out of date.
+Toast:Dismiss()
+env.worn[7] = "item:13"
+Toast:Show({ title = "x", link = "item:500", text = "x" })
+Toast:Show({ title = "Tracked", link = "item:12", wear = true, text = "Put it on to finish the hunt." })
+Toast:Dismiss()
+suite.check("a tracked hunt's banner still shows", Toast.frame:IsShown() and Toast.link == "item:12", Toast.link)
+
 suite.done()
