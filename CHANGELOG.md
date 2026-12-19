@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.14.4
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** After you level up or change spec, gear already in your bags no longer pops up as a new upgrade, and Put on upgrades no longer puts it on by itself.
+- **Fix.** An upgrade banner that waited its turn no longer shows for gear you already put on, sold or beat.
+- **Fix.** The quest tab no longer drops a quest the giver showed you because you read the list for a while before picking.
+
 ## 2.14.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
