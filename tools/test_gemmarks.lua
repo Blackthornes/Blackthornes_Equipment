@@ -62,6 +62,8 @@ local function Recording()
             function t:SetAllPoints(to) self._all = to or true end
             function t:SetDrawLayer(l, s) self._layer, self._sub = l, s end
             function t:SetSize(w, h) self._w, self._h = w, h end
+            function t:SetAlpha(a) self._alpha = a end
+            function t:GetAlpha() return self._alpha or 1 end
             return t
         end
         return frame
