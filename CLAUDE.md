@@ -42,7 +42,7 @@ repos together. UI overlap and Settings ideas waiting on the owner are in
 Before every PR, follow `.claude/skills/verify/SKILL.md`: a bug fix starts
 with a test that fails the way the game failed; act the steps out in the
 fake game; run `python tools/check_house_rules.py` (player words, labels, dots,
-dark glass, colors, Settings switches, muted sounds and German lines, on
+dark glass, colors, Settings switches, muted sounds and translations, on
 lines this change adds) and `python tools/checklist_for_change.py`
 (the items in `Docs/change-checklist.md` this change touches). A fresh reviewer then reads the diff
 (step 5). Every PR body ends with `Checked:`, `Not checked:` and
