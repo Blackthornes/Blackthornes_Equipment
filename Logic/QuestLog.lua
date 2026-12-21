@@ -277,7 +277,7 @@ function QuestLog.Difficulty(level)
 end
 
 -- The tick the log's done objectives wear.
-QuestLog.DONE_MARK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:11|t "
+QuestLog.DONE_MARK = "|TInterface\\AddOns\\Blackthornes_Equipment\\Media\\Arrow\\Check:11|t "
 
 --- A quest's lines under its title, as the game's tracker words them:
 --- "Failed", "Ready to hand in" once done, else each objective with its

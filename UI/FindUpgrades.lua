@@ -62,7 +62,7 @@ local WHEEL = 3
 local TRIP_STEPS = 8
 local TRIP_ROW = 24
 local TRIP_TEXT_X = 26
-local TRIP_DONE = [[Interface\RaidFrame\ReadyCheck-Ready]]
+local TRIP_DONE = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
 
 -- The sheet lists this many places at most, then "and N more".
 local SHEET_SOURCES = 12

@@ -19,7 +19,11 @@
 --      eyes for each state; a bigger eye takes those too.
 --   6. The See-Through gem lights under the mouse as the other gold gems
 --      do, and the glass look quiets it.
---   7. Nothing else moves: the sizes and spots of the drop-down, the gems
+--   7. Open and shut is the bar, with the same bar across it while shut. A
+--      typed +, - or x, the search glass, the better gear arrow, a picked
+--      menu line, Show More's arrow and Butler's bag marks wear our own
+--      marks. Without the art, each keeps the mark it had.
+--   8. Nothing else moves: the sizes and spots of the drop-down, the gems
 --      and the eye are the ones they had.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
@@ -50,7 +54,7 @@ local function Recording()
                 rawset(tex, key, noop)
                 return noop
             end })
-            t._layer, t._sub = layer, sub
+            t._layer, t._sub, t._shown = layer, sub, true
             function t:SetTexture(path) self._tex, self._color = path, nil return true end
             function t:GetTexture() return self._tex end
             function t:SetColorTexture(r, g, b, a) self._tex, self._color = nil, { r, g, b, a } end
@@ -341,6 +345,134 @@ do
             local lock = ns.PanelLock:Gem(Window(), "zoneboard", 22)
             check("in glass the lock gem is small and has no keyhole", lock:GetWidth() > 16
                 and lock:GetWidth() < 17 and Art(lock.glyph.art, "MarkLockOpenSmall"))
+        end
+    end
+end
+
+-- 7. The small marks where a letter or one of the game's marks stood: open
+--    and shut, plus and minus, the X, search, better gear and a picked line.
+do
+    for _, name in ipairs({ "MarkClose", "MarkSearch", "MarkCheck", "UpgradeBadge" }) do
+        local w, h = Size(name)
+        check(name .. " is drawn, 64 across", w == 64 and h == 64)
+    end
+    local ns = Load(false)
+    local Kit = ns.HouseKit
+    local gold, grey = Color(ns, "accent"), Color(ns, "muted")
+
+    Kit.HasArt = function() return true end
+    local mark = Kit.FoldMark(Window())
+    check("open, only the bar shows", Art(mark.bar, "MarkFold") and mark.bar:IsShown() ~= false
+        and not mark.stem:IsShown())
+    mark:SetFolded(true)
+    check("shut, the same bar stands across it", mark.stem:IsShown() and Art(mark.stem, "MarkFold")
+        and #(mark.stem._coord or {}) == 8)
+    mark:SetFolded(nil)
+    check("open again, it is gone", not mark.stem:IsShown())
+    check("gold, 14 across", Same(mark.bar._vc, gold) and Same(mark.stem._vc, gold) and mark:GetWidth() == 14
+        and mark.bar:GetWidth() == 14)
+    mark:SetColor("muted")
+    check("or the color it is given", Same(mark.bar._vc, grey) and Same(mark.stem._vc, grey))
+
+    -- A label that types a plus, a minus or an x.
+    local function Label()
+        local label = { said = nil }
+        function label:SetText(value) self.said = value end
+        function label:GetText() return self.said end
+        function label:SetTextColor(r, g, b) self.color = { r, g, b } end
+        function label:GetTextColor() return 0.1, 0.2, 0.3, 1 end
+        return label
+    end
+    local function Signs(label)
+        local out = {}
+        for _, part in ipairs({ "bar", "stem", "cross" }) do
+            local sign = label.signs and label.signs[part]
+            if sign and sign:IsShown() ~= false then out[#out + 1] = part end
+        end
+        return table.concat(out, " ")
+    end
+    local label = Label()
+    label:SetText("+")
+    Kit.Sign(Window(), label, "+")
+    check("a typed + is drawn", label.said == " " and Signs(label) == "bar stem", Signs(label))
+    check("and the label still says + when asked", label:GetText() == "+")
+    check("in the label's own color", Same(label.signs.bar._vc, { 0.1, 0.2, 0.3 }))
+    check("in the label's place", label.signs.bar._point[1] == "CENTER" and label.signs.bar._point[2] == label)
+    label:SetText("-")
+    check("then a -", label.said == " " and Signs(label) == "bar", Signs(label))
+    label:SetText("x")
+    check("then an x", Signs(label) == "cross" and Art(label.signs.cross, "MarkClose"), Signs(label))
+    label:SetText("Buy")
+    check("any other word shows as before", label.said == "Buy" and label:GetText() == "Buy" and Signs(label) == "", Signs(label))
+    label:SetText("+")
+    label:SetTextColor(1, 0.5, 0)
+    check("a new color colors the mark too", Same(label.color, { 1, 0.5, 0 })
+        and Same(label.signs.bar._vc, label.color) and Same(label.signs.stem._vc, label.color))
+    local word = Label()
+    word:SetText("Buy")
+    Kit.Sign(Window(), word, "Buy")
+    check("a button with a word is left alone", word.signs == nil and word.said == "Buy")
+
+    local glass, badge = Window():CreateTexture(), Window():CreateTexture()
+    Kit.SearchArt(glass)
+    check("the search box has our magnifying glass", Art(glass, "MarkSearch"))
+    check("better gear has our arrow in its color", Kit.UpgradeBadge(badge, "accent") and Art(badge, "UpgradeBadge")
+        and Same(badge._vc, gold))
+
+    -- A client not restarted since the art came.
+    Kit.HasArt = function() return false end
+    check("without the art, no open and shut mark", Kit.FoldMark(Window()) == nil)
+    local typed = Label()
+    typed:SetText("+")
+    Kit.Sign(Window(), typed, "+")
+    check("a + stays typed", typed.signs == nil and typed.said == "+")
+    Kit.SearchArt(glass)
+    check("the game's magnifying glass stays", (glass:GetTexture() or ""):find("Searchbox", 1, true) ~= nil)
+    check("and better gear says so", Kit.UpgradeBadge(badge, "accent") == false)
+end
+
+-- 8. The check before a picked line in a right-click menu.
+do
+    local ns = Load(false)
+    for _, has in ipairs({ true, false }) do
+        ns.HouseKit.HasArt = function() return has end
+        local menu = ns.RowMenu:Open({ { text = "Keep", checked = true, run = function() end },
+            { text = "Sell", run = function() end } })
+        local said = menu and menu.lines[1].label:GetText() or ""
+        check(has and "a picked line has our check" or "or the game's without the art",
+            said:find(has and "MarkCheck" or "UI-CheckBox-Check", 1, true) ~= nil and said:find("Keep", 1, true) ~= nil, said)
+        check("the other line has none", menu and menu.lines[2].label:GetText() == "Sell")
+    end
+end
+
+-- 9. The arrow after Show More, on the Zone Board and the Grind to 60 panel.
+do
+    local ns = Load(false)
+    local Board = ns.ZoneBoardUI
+    if Board and Board.DressStripArrow then
+        for _, has in ipairs({ true, false }) do
+            ns.HouseKit.HasArt = function() return has end
+            local strip = Window()
+            strip.label, strip.arrow = strip:CreateTexture(), strip:CreateTexture()
+            Board.DressStripArrow(strip)
+            check(has and "Show More has the drop-down's arrow" or "or the small triangle without the art",
+                Art(strip.arrow, "ChevronDown") == has and strip.arrow:GetWidth() == (has and 12 or 8))
+            check("its middle 8 past the words", strip.arrow._point[1] == "CENTER" and strip.arrow._point[2] == strip.label
+                and strip.arrow._point[4] == 8)
+        end
+    end
+end
+
+-- 10. Butler's bag marks and the bank's lock are cells of its own sheet.
+do
+    local ns = Load(false)
+    if ns.BagWindow and ns.BagWindow.OWN_MARKS and ns.Marks then
+        for kind, own in pairs(ns.BagWindow.OWN_MARKS) do
+            local texture = Window():CreateTexture()
+            ns.BagWindow.ShowMark(texture, kind)
+            local want = { ns.Marks.Coords(ns.Marks.KINDS[own][1]) }
+            check(kind .. " wears its own mark", texture:GetTexture() == ns.Marks.TEXTURE and #want == 4
+                and texture._coord[1] == want[1] and texture._coord[3] == want[3])
         end
     end
 end

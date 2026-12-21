@@ -56,7 +56,28 @@ suite.check("UpdateItems is hooked", ns.BagIcons.hooked[1] == "UpdateItems", ns.
 _G.ContainerFrameCombinedBags:UpdateItems()
 suite.check("the game's own update still runs", updates == 1)
 suite.check("the upgrade gets an arrow", Arrow(upgrade) and Arrow(upgrade):IsShown())
-suite.check("drawn with the game's upgrade arrow", Arrow(upgrade)._atlas == "bags-greenarrow")
+-- A client not restarted since our own arrow came keeps the game's.
+suite.check("without our art, the game's upgrade arrow", Arrow(upgrade)._atlas == "bags-greenarrow")
+do
+    ns.HouseKit = { UpgradeBadge = function(texture, key)
+        texture:SetTexture("UpgradeBadge")
+        texture._key = key
+        return true
+    end }
+    local ours = Button(0, 1)
+    ns.BagIcons:Arrow(ours)
+    suite.check("with it, our own arrow in green", Arrow(ours)._path == "UpgradeBadge" and Arrow(ours)._key == "good")
+    suite.check("and not the game's", rawget(Arrow(ours), "_atlas") == nil)
+    local tint
+    Arrow(ours).SetVertexColor = function(_, r, g, b) tint = { r, g, b } end
+    local r, g, b = ns.Theme.Unpack("offSpec")
+    ns.BagIcons:Tint(Arrow(ours), true)
+    suite.check("the other spec's color as before", tint and tint[1] == r and tint[2] == g and tint[3] == b)
+    r, g, b = ns.Theme.Unpack("good")
+    ns.BagIcons:Tint(Arrow(ours), false)
+    suite.check("and back to green", tint[1] == r and tint[2] == g and tint[3] == b)
+    ns.HouseKit = nil
+end
 suite.check("the worse item gets none", not Arrow(worse))
 
 suite.check("a refresh counts the arrows", ns.BagIcons:Refresh() == 1)

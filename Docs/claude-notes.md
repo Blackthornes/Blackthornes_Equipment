@@ -5470,6 +5470,21 @@ restarted since the art came.
   20) asks for the padlock again after it sizes the gem.
 - **`UpgradeArrow`:** better gear, or a gain. Never use it for a sorted
   column, and never use the sort triangle for a gain.
+- **Open and shut** is one mark in all five: the family's bar in gold while
+  open, the same bar stood across it while shut (`HouseKit.FoldMark(parent,
+  colorKey)`: a 14 across frame with `:SetFolded(folded)`, nil without the
+  art). Every heading or row that folds uses it. A side panel's or a strip's
+  arrow, which slides something out, is a chevron, not this.
+- **A typed "+", "-" or "x" on a button** is drawn by `HouseKit.Sign`, which
+  `Widgets.CreateButton` and the search box's clear x call. The label stays
+  and holds the spot and color; give it another word and the word shows. So a
+  new button still types the sign, and never measures the label for one.
+- **`MarkSearch`** is every search box's glass (`HouseKit.SearchArt`), from
+  the same numbers as Blackthornes UI's. **`MarkCheck`** marks a picked line
+  in the right-click menu (`UI/RowMenu.lua`). A done check in words is the
+  travel arrow's `Media/Arrow/Check`, never the game's.
+- **`UpgradeBadge`** is `UpgradeArrow` in a dark edge, for an item's icon
+  (`HouseKit.UpgradeBadge(texture, colorKey)`; false without the art).
 - **See-Through in the gold look:** a button beside the gold lock and fold
   gems is a gold gem too (`HouseKit.SeeMark(round, size, { gem = true })`,
   `HouseKit.LightSee` for the mouse), its ring and half in their dark ink.
@@ -5480,5 +5495,6 @@ restarted since the art came.
   and each fallback; `tools/test_gemmarks.lua` the gems.
 - Here a gain's arrow is `Widgets.CreateGainArrow(parent, size)`: My Gear's
   slots, color key and rows, Gear Road, and Find Upgrades' sheet. Sorted
-  headings and the step a list is on keep `SortArrow`; the bags' arrow is
-  still the game's. `tools/test_gainarrow.lua` tells them apart.
+  headings and the step a list is on keep `SortArrow`. The arrow on bag,
+  loot and reward icons is `UpgradeBadge` (`UI/BagIcons.lua`), tinted `good`,
+  or `offSpec` for the other spec. `tools/test_gainarrow.lua` tells them apart.

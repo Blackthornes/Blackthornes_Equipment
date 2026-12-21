@@ -44,7 +44,7 @@ local COST_WIDTH = 150
 local LEVEL_WIDTH = 60
 local GAP = 8
 
-local DONE_ICON = [[Interface\RaidFrame\ReadyCheck-Ready]]
+local DONE_ICON = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
 
 local function Shown(frame)
     if not frame then return false end
