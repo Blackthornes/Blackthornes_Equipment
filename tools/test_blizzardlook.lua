@@ -277,6 +277,23 @@ check("and kept so when the box is disabled", house.alpha, 0)
 box:SetChecked(false)
 check("unticked again", stock.shown, false)
 
+-- Greyed and unlit while disabled: it looked like a box that would click.
+box:SetDisabled(true)
+local well, glow
+for _, region in ipairs(box.children[1].regions) do
+    if region.texture == ART.check then well = region end
+    if region.texture == ART.checkHighlight then glow = region end
+end
+check("a disabled box is dimmed", well.alpha, 0.5)
+check("and its tick with it", stock.alpha, 0.5)
+box.scripts.OnEnter(box)
+check("and does not light under the mouse", glow.shown, false)
+box:SetDisabled(false)
+check("bright again once it can be clicked", well.alpha, 1)
+box.scripts.OnEnter(box)
+check("and lights again", glow.shown, true)
+box.scripts.OnLeave(box)
+
 local thumb = Region()
 check("the thumb is the game's knob", ns.BlizzardLook.Thumb(thumb) and thumb.texture, ART.knob)
 ns.BlizzardLook.LightThumb(thumb, true)
