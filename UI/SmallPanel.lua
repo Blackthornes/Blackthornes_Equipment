@@ -62,7 +62,7 @@ local SCALE_MIN, SCALE_MAX = 50, 150
 Panel.WIDTH = WIDTH
 Panel.MARKS = MARKS
 
-local DONE_ICON = [[Interface\RaidFrame\ReadyCheck-Ready]]
+local DONE_ICON = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
 local TURN_IN_ICON = [[Interface\GossipFrame\ActiveQuestIcon]]
 
 local VIEWS = { "quest", "tracking", "log" }
@@ -392,8 +392,10 @@ end
 --- The magnifying glass right of the scroll: Equipment looks for upgrades
 --- again. Dimmed while a search runs.
 function Panel:BuildSearchButton()
-    return BarButton(self.bar, SEARCH_ICON, false, L["Search Again"], nil,
+    local button = BarButton(self.bar, SEARCH_ICON, false, L["Search Again"], nil,
         function() Panel:SearchAgain() end)
+    if ns.HouseKit and ns.HouseKit.SearchArt then ns.HouseKit.SearchArt(button.icon) end
+    return button
 end
 
 --- Look for upgrades again now (the glass on the bar).

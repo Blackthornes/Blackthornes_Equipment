@@ -201,8 +201,12 @@ function BagIcons:Arrow(button)
     texture:SetSize(16, 16)
     texture:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
 
-    local usedAtlas = HasAtlas(ATLAS) and pcall(texture.SetAtlas, texture, ATLAS)
-    if not usedAtlas then
+    -- Our own arrow in a dark edge, or the game's on a client that lacks it.
+    local kit = ns.HouseKit
+    local badge = kit and kit.UpgradeBadge and kit.UpgradeBadge(texture, "good")
+    if badge then texture.badge = true end
+    local drawn = badge or HasAtlas(ATLAS) and pcall(texture.SetAtlas, texture, ATLAS)
+    if not drawn then
         texture:SetTexture(FALLBACK_TEXTURE)
         -- The stream arrow points down; flipped, it points up.
         texture:SetTexCoord(0, 1, 1, 0)
@@ -237,7 +241,9 @@ end
 --- (Logic/OffSpec.lua), else back to its own green.
 function BagIcons:Tint(arrow, off)
     if not arrow then return end
-    if off then
+    if rawget(arrow, "badge") then
+        pcall(arrow.SetVertexColor, arrow, ns.Theme.Unpack(off and "offSpec" or "good"))
+    elseif off then
         pcall(arrow.SetDesaturated, arrow, true)
         pcall(arrow.SetVertexColor, arrow, ns.Theme.Unpack("offSpec"))
     else

@@ -66,7 +66,7 @@ local BAR_ROW = 28
 local NOTE_ROW = 22
 
 local BOSS_ICON = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
-local DONE_ICON = [[Interface\RaidFrame\ReadyCheck-Ready]]
+local DONE_ICON = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
 
 local function Shown(frame)
     if not frame then return false end

@@ -354,6 +354,8 @@ function Widgets.CreateButton(parent, text, onClick, opts)
     button.label = Theme.CreateLabel(button, "small", labelKey, "CENTER")
     button.label:SetPoint("CENTER")
     button.label:SetText(text)
+    -- A "+", "-" or "x" is drawn in our own marks, in the label's place.
+    if ns.HouseKit and ns.HouseKit.Sign then ns.HouseKit.Sign(button, button.label, text) end
     Theme.PlateLabel(button.label)
 
     -- Never narrower than its text: the game's font runs wider than a width
@@ -1141,11 +1143,15 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange, onAccept, opts)
     if Theme.Recess then Theme.Recess(holder) end
     if Theme.Halo then Theme.Halo(holder, 6, 0) end
 
-    -- The game's own magnifier, so the box reads as search at a glance.
+    -- The magnifying glass, so the box reads as search at a glance.
     local icon = holder:CreateTexture(nil, "ARTWORK")
     icon:SetSize(14, 14)
     icon:SetPoint("LEFT", 7, 0)
-    icon:SetTexture([[Interface\Common\UI-Searchbox-Icon]])
+    if ns.HouseKit and ns.HouseKit.SearchArt then
+        ns.HouseKit.SearchArt(icon)
+    else
+        icon:SetTexture([[Interface\Common\UI-Searchbox-Icon]])
+    end
     icon:SetVertexColor(Theme.Unpack("muted"))
     icon:SetShown(not opts.plain)
     holder.icon = icon
@@ -1171,6 +1177,7 @@ function Widgets.CreateSearchBox(parent, placeholder, onChange, onAccept, opts)
     local cross = Theme.CreateLabel(clear, "normal", "muted", "CENTER")
     cross:SetPoint("CENTER", 0, 0)
     cross:SetText("x")
+    if ns.HouseKit and ns.HouseKit.Sign then ns.HouseKit.Sign(clear, cross, "x") end
     clear:Hide()
     holder.clear = clear
 

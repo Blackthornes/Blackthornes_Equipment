@@ -46,7 +46,7 @@ local MOST_ROWS = 16
 local MOST_ALSO = 2
 local WHEEL = 3
 
-local DONE_ICON = [[Interface\RaidFrame\ReadyCheck-Ready]]
+local DONE_ICON = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
 local TURN_IN_ICON = [[Interface\GossipFrame\ActiveQuestIcon]]
 
 local VIEWS = { "quest", "tracking", "done", "ignored" }
