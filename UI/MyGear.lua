@@ -646,8 +646,9 @@ end
 -- The figure
 --------------------------------------------------------------------------------
 
---- An upgrade arrow: the house's small triangle, pointing up.
-local function UpArrow(parent, size)
+--- A sorted heading's arrow: the house's small triangle, pointing up. A
+--- gain's arrow is Widgets.CreateGainArrow.
+local function SortMark(parent, size)
     local arrow = parent:CreateTexture(nil, "OVERLAY")
     if ns.Titanforged then arrow:SetTexture(ns.Titanforged.MEDIA .. "SortArrow") end
     arrow:SetSize(size, size)
@@ -696,7 +697,7 @@ function MyGear:BuildSlot(parent, slot, mirror)
     gain:SetPoint("CENTER", 0, 0)
     button.strip, button.gain = strip, gain
 
-    local arrow = UpArrow(strip, 12)
+    local arrow = Widgets.CreateGainArrow(strip, 12)
     arrow:SetPoint("CENTER", well, "TOPRIGHT", -2, -2)
     button.arrow = arrow
 
@@ -869,7 +870,7 @@ function MyGear:BuildFigure()
         local words = Theme.CreateLabel(middle, "tiny", "muted", "CENTER")
         words:SetPoint("TOP", anchor, "BOTTOM", 6, index == 1 and -16 or -6)
         words:SetText(key[2])
-        local arrow = UpArrow(middle, 10)
+        local arrow = Widgets.CreateGainArrow(middle, 10)
         arrow:SetPoint("RIGHT", words, "LEFT", -4, 0)
         Tint(arrow, key[1])
         self.keyWords[key[1]] = { words = words, arrow = arrow }
@@ -1216,7 +1217,7 @@ function MyGear:BuildList()
         label:SetPoint("LEFT", 0, 0)
         label:SetText(head.text)
         button.label = label
-        local arrow = UpArrow(button, 8)
+        local arrow = SortMark(button, 8)
         arrow:SetPoint("LEFT", label, "RIGHT", 4, 0)
         arrow:Hide()
         button.arrow = arrow
@@ -1444,7 +1445,7 @@ function MyGear:BuildRow(index)
     gain:SetWidth(GAIN_WIDTH)
     gain:SetWordWrap(true)
     row.gain = gain
-    local arrow = UpArrow(row, 10)
+    local arrow = Widgets.CreateGainArrow(row, 10)
     row.arrow = arrow
 
     -- The row's one button: Put It On, Queue It or Show the Way.

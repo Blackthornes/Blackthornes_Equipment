@@ -1688,6 +1688,24 @@ local function HangingEdges(button)
     end
 end
 
+--- An upgrade arrow, for better gear and what it gains: the family's block
+--- arrow (tools/make_gem_marks.py), white, for the caller to color. A
+--- sorted heading keeps the small triangle, SortArrow. A client not
+--- restarted since that art came draws the triangle here too, turned to
+--- point up.
+function Widgets.CreateGainArrow(parent, size)
+    local arrow = parent:CreateTexture(nil, "OVERLAY")
+    local kit = ns.HouseKit
+    if kit and kit.HasArt and kit.HasArt("UpgradeArrow") then
+        arrow:SetTexture(MARK_ART .. "UpgradeArrow")
+    else
+        if ns.Titanforged then arrow:SetTexture(ns.Titanforged.MEDIA .. "SortArrow") end
+        pcall(arrow.SetTexCoord, arrow, 0, 1, 1, 0)
+    end
+    arrow:SetSize(size, size)
+    return arrow
+end
+
 --- A row of tabs, Tradeskills' tab strip. Each tab is { key, text, width };
 --- a tab given no width is as wide as its name needs, and opts.width is the
 --- room all of them have. opts.hanging hangs them below the strip's top

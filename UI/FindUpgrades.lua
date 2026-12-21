@@ -105,7 +105,8 @@ local function TextHeight(label, size, width)
     return lines * ((Theme.sizes[size] or 10) + 2)
 end
 
---- The house's small triangle, for a sorted heading and a gain.
+--- The house's small triangle, for a sorted heading and the row a step is
+--- on. A gain's arrow is Widgets.CreateGainArrow.
 local function Arrow(parent, size)
     local arrow = parent:CreateTexture(nil, "OVERLAY")
     if ns.Titanforged then arrow:SetTexture(ns.Titanforged.MEDIA .. "SortArrow") end
@@ -1476,7 +1477,7 @@ function Find:BuildSheet(left, width)
 
     local gain = Theme.CreateLabel(hold, "title", "good")
     self.sheetGain = gain
-    local arrow = Arrow(hold, 12)
+    local arrow = Widgets.CreateGainArrow(hold, 12)
     arrow:SetPoint("RIGHT", gain, "LEFT", -4, 0)
     self.sheetArrow = arrow
     -- The Off Spec's gain under it, when the row helps both specs.
