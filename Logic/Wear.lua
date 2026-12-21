@@ -212,6 +212,15 @@ function Wear:CanAuto(link)
         end)
         if ok and offOn then return false, "offspec" end
     end
+    -- A weapon waits while a fishing pole is really in hand, so it never
+    -- takes the pole off mid cast (bug pass, 2026-12-21). Armor goes on.
+    local held = Items:WornNow(16)
+    if held and Items:IsFishingPole(held) then
+        local ok, judged = pcall(ns.Compare.JudgeCarried, ns.Compare, link)
+        if not ok or type(judged) ~= "table" or judged.slot == 16 or judged.slot == 17 then
+            return false, "pole"
+        end
+    end
     local why = self:HoldBack(link)
     if why then return false, why end
     return true

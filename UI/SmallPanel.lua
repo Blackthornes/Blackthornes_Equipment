@@ -1529,7 +1529,15 @@ end
 --- Open the panel full: out of its round button and its one line.
 function Panel:Unfold()
     self.closed = nil
-    if ns.db then ns.db.questPanelLine = nil end
+    if ns.db then
+        ns.db.questPanelLine = nil
+        -- Asked back, so "Panel: Show" is on again: with it off the quest
+        -- said to follow the panel and no panel showed (bug pass, 2026-12-21).
+        if ns.db.questPanelOff then
+            ns.db.questPanelOff = nil
+            if ns.QuestTab and ns.QuestTab.Sync then pcall(ns.QuestTab.Sync, ns.QuestTab) end
+        end
+    end
     if self.frame and ns.FoldWindow and ns.FoldWindow:IsFolded(self.frame) then
         ns.FoldWindow:Unfold(self.frame)
     end
