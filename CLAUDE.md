@@ -111,7 +111,8 @@ that touches one.
   house frame names a window in plain gold words inside its top left
   corner, never on a pointed plate over the top edge.
 - **Clear to post.** Nothing is published or uploaded without the owner's
-  go-ahead. He tags releases himself.
+  go-ahead. Merging a release PR tags and
+  uploads it, so it waits for his word.
 - **Never shorten a character's last name.** Show first and last, made to
   fit by growing or wrapping.
 - **Keep his data safe.** Never commit saved variables, tokens or anything
