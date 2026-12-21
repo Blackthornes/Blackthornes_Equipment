@@ -23,6 +23,16 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.14.5
+
+Fixes and changes:
+- The quest panel comes back when the upgrade quest does, after you turned off Panel: Show.
+- How You Gear Up shows the right style after you turn off Solo Quests Only.
+- With Put On Upgrades on, a fishing pole stays in your hand. A better weapon waits for your click.
+- The Dungeons tab remembers Upgrades Only.
+- Switches have the same names in Settings, on the welcome card and on the quest tab, in every language.
+- What's New: Open in Settings only opens the window. A second click no longer closes it.
+
 ## 2.14.4
 
 Fixes and changes:

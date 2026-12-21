@@ -4,6 +4,17 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.14.5
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The quest panel comes back when the upgrade quest does, after you turned off Panel: Show.
+- **Fix.** How You Gear Up shows the right style after you turn off Solo Quests Only.
+- **Fix.** With Put On Upgrades on, a fishing pole stays in your hand. A better weapon waits for your click.
+- **Fix.** The Dungeons tab remembers Upgrades Only.
+- **Fix.** Switches have the same names in Settings, on the welcome card and on the quest tab, in every language.
+- **Fix.** What's New: Open in Settings only opens the window. A second click no longer closes it.
+
 ## 2.14.4
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
