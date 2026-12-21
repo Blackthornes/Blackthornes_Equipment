@@ -247,7 +247,6 @@ do
         local big = ns.PanelLock:Gem(Window(), "zoneboard", 22)
         check("a 22 gem's padlock has its keyhole", Art(big.glyph.art, "MarkLockOpen"))
         ns.HouseKit.HasArt = function(name) return not name:find("Small", 1, true) end
-        ns.HouseKit.HasArt = ns.HouseKit.HasArt
         local plain = ns.PanelLock:Gem(Window(), "levelupmini", 16)
         check("without the small art, the padlock as before", Art(plain.glyph.art, "MarkLockOpen"))
     end

@@ -192,7 +192,10 @@ do
         end
         Paint(false)
         check("off, the ring is empty", round.half:IsShown() == false)
-        check("the half sits inside the ring", round.half._w and math.abs(round.half._w - size * 4.4 / 24) < 1e-6)
+        -- In the ring's own ink it reaches under the ring, so no light line
+        -- shows between the two; the gold one stops at the ring's inside.
+        check("the half fills the ring", round.half._w
+            and math.abs(round.half._w - size * (gem and 5 or 4.4) / 24) < 1e-6)
     end
 
     local Board = ns.ZoneBoardUI
