@@ -217,8 +217,18 @@ for _, locale in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
     local panel = page.frame
     page.reset:Show()
     local resetLeft, resetTop = Spot(page.reset, panel)
+    -- "Every Stat:" is named first, then its switch (bug pass, 2026-12-21:
+    -- the name came after the switch).
+    do
+        local nameLeft, nameTop = Spot(page.allStatsLabel, panel)
+        local switchLeft, switchTop = Spot(page.allStats, panel)
+        suite.check(locale .. ": Every Stat is named before its switch",
+            nameLeft + Width(page.allStatsLabel) <= switchLeft and math.abs(nameTop - switchTop) < 14
+            and rawget(page.allStats, "label") == nil,
+            nameLeft .. " then " .. switchLeft)
+    end
     local widest, lowest = 0, 0
-    for _, piece in ipairs({ page.classPicker, page.specPicker, page.allStats }) do
+    for _, piece in ipairs({ page.classPicker, page.specPicker, page.allStatsLabel, page.allStats }) do
         local left, top = Spot(piece, panel)
         local right = left + Width(piece)
         widest = math.max(widest, right)

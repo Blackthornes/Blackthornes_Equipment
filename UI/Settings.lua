@@ -159,7 +159,7 @@ SettingsUI.SETTING_KEYS = {
     "classTraining", "enchantTooltip", "finderAhead",
     "finderGetNow", "finderScale", "finderShow", "finderZoneOnly",
     "hideQuestTracker", "huntsSeeThrough", "levelUpCard", "mapPins", "otherPlayersGear", "questArrow", "questArrowSize",
-    "questLevelsAbove", "questLogTrackedOnly", "questPanelSeeThrough", "questScale", "rewardButton",
+    "questLevelsAbove", "questLogTrackedOnly", "questPanelOff", "questPanelSeeThrough", "questScale", "rewardButton",
     "settingsDescriptions", "showMyCharacter", "showTracker", "slotUpgrades", "soloQuestsOnly",
     "suffixLine", "swapAtDoors", "tooltipLine", "tooltipShift", "upgradeChat",
     "upgradeQuest", "upgradeQuestBiggest", "upgradeQuestStepOnly",

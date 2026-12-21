@@ -71,8 +71,19 @@ end
 suite.check("Upgrade Quest starts unticked", not Row("upgradeQuest").box:GetChecked())
 suite.check("Quest Arrow starts unticked", not Row("questArrow").box:GetChecked())
 suite.check("Put On Upgrades starts unticked", not Row("autoEquip").box:GetChecked())
-suite.check("Green Arrows starts ticked", Row("bagArrows").box:GetChecked())
-suite.check("Tooltip Lines starts ticked", Row("tooltipLine").box:GetChecked())
+suite.check("Upgrade Arrows starts on", Row("bagArrows").box:GetChecked())
+suite.check("Tooltip Line starts on", Row("tooltipLine").box:GetChecked())
+-- The names Settings uses for the same switches (bug pass, 2026-12-21).
+suite.check("the arrows and the tooltip line are named as in Settings",
+    Row("bagArrows").name:GetText() == "Upgrade Arrows:" and Row("tooltipLine").name:GetText() == "Tooltip Line:",
+    Row("bagArrows").name:GetText() .. " / " .. Row("tooltipLine").name:GetText())
+do
+    local row = Row("bagArrows")
+    row:GetScript("OnEnter")(row)
+    suite.check("a hover's heading has no colon", GameTooltip._lines[1] == "Upgrade Arrows",
+        tostring(GameTooltip._lines[1]))
+    row:GetScript("OnLeave")(row)
+end
 suite.check("the Main Spec drop-down is there", Welcome.mainChoice ~= nil)
 suite.check("the card's words", Welcome.title:GetText() == "Welcome to Equipment")
 

@@ -1832,8 +1832,8 @@ function MyGear:PaintBackup()
 
     local most = math.max(set.score, set.against, 1)
     for _, entry in ipairs({ { card.wornBar, set.against, "accent",
-        set.mode == "pair" and L["Your two-hander:"] or L["Your pair:"] },
-        { card.backupBar, set.score, "good", L["Backup set:"] } }) do
+        set.mode == "pair" and L["Your Two-Hander:"] or L["Your Pair:"] },
+        { card.backupBar, set.score, "good", L["Backup Set:"] } }) do
         local bar, value = entry[1], entry[2]
         bar.label:SetText(entry[4])
         bar.number:SetText(tostring(math.floor(value + 0.5)))
@@ -2014,8 +2014,8 @@ function MyGear:PaintStrip()
     if putOn then
         strip.scores:SetText("")
     else
-        strip.scores:SetText(("%s %d   %s %d"):format(pair and L["Your two-hander:"] or L["Your pair:"],
-            math.floor(set.against + 0.5), L["Backup set:"], math.floor(set.score + 0.5)))
+        strip.scores:SetText(("%s %d   %s %d"):format(pair and L["Your Two-Hander:"] or L["Your Pair:"],
+            math.floor(set.against + 0.5), L["Backup Set:"], math.floor(set.score + 0.5)))
     end
     local pieces = pair and { set.main, set.off } or { set.two }
     for index, frame in ipairs(strip.pieces) do

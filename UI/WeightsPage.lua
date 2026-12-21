@@ -289,9 +289,13 @@ function WeightsPage:BuildPickers()
         page:PickSpec(spec)
     end, { width = specWidth })
 
-    self.allStats = Widgets.CreateSwitch(panel, L["Every Stat:"], function()
+    -- Named first, like Class and Spec beside it; the switch has no words.
+    local allLabel = Theme.CreateLabel(panel, "small", "text")
+    allLabel:SetText(L["Every Stat:"])
+    self.allStats = Widgets.CreateSwitch(panel, nil, function()
         page:Refresh()
     end, false)
+    self.allStatsLabel = allLabel
 
     -- Shown only while something differs from the built-in weights.
     local resetText = L["Use the Built-in Weights"]
@@ -320,13 +324,18 @@ function WeightsPage:BuildPickers()
     local groups = {
         Pair(classLabel, self.classPicker, classWidth),
         Pair(specLabel, self.specPicker, specWidth),
-        {
-            width = math.ceil(tonumber(switch:GetWidth()) or 0),
-            place = function(x, y)
-                switch:ClearAllPoints()
-                switch:SetPoint("LEFT", panel, "TOPLEFT", x, y - 11)
-            end,
-        },
+        (function()
+            local labelWidth = math.ceil(Theme.TextWidth("small", allLabel:GetText()))
+            return {
+                width = labelWidth + 10 + math.ceil(tonumber(switch:GetWidth()) or 0),
+                place = function(x, y)
+                    allLabel:ClearAllPoints()
+                    allLabel:SetPoint("TOPLEFT", x, y - 3)
+                    switch:ClearAllPoints()
+                    switch:SetPoint("LEFT", panel, "TOPLEFT", x + labelWidth + 10, y - 11)
+                end,
+            }
+        end)(),
     }
     local x, y = MARK, -2
     local room = self.width - self.reset:GetWidth() - 12

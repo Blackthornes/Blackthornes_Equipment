@@ -175,7 +175,7 @@ MyGear:PickSlot(16)
 local card = MyGear.backupCard
 suite.check("the card shows on My Gear with a hand picked", card and card:IsShown())
 suite.check("its bars are the two-hander and the backup set", card
-    and card.wornBar.label:GetText() == "Your two-hander:" and card.backupBar.label:GetText() == "Backup set:")
+    and card.wornBar.label:GetText() == "Your Two-Hander:" and card.backupBar.label:GetText() == "Backup Set:")
 suite.check("no Put Them On while the two-hander wins", card and not card.button:IsShown())
 MyGear:PickSlot(5)
 suite.check("not on another slot", not card:IsShown())
@@ -240,7 +240,7 @@ suite.check("the set's key names the two-hander",
 suite.check("a two-hander in the bank is not carried",
     not Backup.Carried({ mode = "two", two = { key = set.two.key, link = "item:7", where = "bank" } }))
 MyGear:PickSlot(16)
-suite.check("the card's bars say your pair", card.wornBar.label:GetText() == "Your pair:")
+suite.check("the card's bars say your pair", card.wornBar.label:GetText() == "Your Pair:")
 
 -- The switch off again: no card.
 Backup:SetOn(false)

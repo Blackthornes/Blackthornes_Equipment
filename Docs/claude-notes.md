@@ -3795,8 +3795,8 @@ player opens the Equipment window, a card lies over its page area
 tab and inside the one window too). Three parts: the Main Spec and Off Spec
 drop-downs every page shows (`FinderUI.MainSpecChoice`, they set the spec at
 once), then Upgrade Quest, Quest Arrow and Put On Upgrades (unticked, as they
-start), then Green Arrows (`bagArrows`) and Tooltip Lines (`tooltipLine`,
-ticked, as they start). The boxes change nothing until Done; Done sets each
+start), then Upgrade Arrows (`bagArrows`) and Tooltip Line (`tooltipLine`,
+on, as they start; Settings' own names since 2026-12-21). The boxes change nothing until Done; Done sets each
 box that moved through the same calls Settings uses (`UpgradeQuest:TurnOn`
 or `SetEnabled`, `QuestArrow:SetOn`, `SettingsUI.RedrawArrows`,
 `TooltipShift:Apply`, which keeps the Shift or Always choice). Skip changes
@@ -5372,3 +5372,36 @@ glass look. No new file, so `/reload` is enough.
   `UpgradeQuest.PICKED_FROM_LIST` (now 600 s, was 10) is read together with
   that list's quests, so a player who reads the list a while before picking
   no longer has the upgrade's quest noted as not offered.
+
+## Bug pass (2026-12-21)
+
+Three bugs and the switch names that missed the standard.
+
+- **The quest panel comes back.** `Panel:Unfold` (every way that asks the
+  upgrade quest back) clears `questPanelOff`, the Upgrade Quest tab's
+  "Panel: Show". With it off the quest said to follow the panel and no
+  panel showed. `questPanelOff` is in `SETTING_KEYS`, so Set Default turns
+  the panel's switch on again. `tools/test_panelback.lua`.
+- **How You Gear Up and Solo Quests Only.** `Finder:SetSoloOnly(false)`
+  calls `UpgradeQuest:BoxChanged("solo", false)` itself, so Settings' chip
+  and Find Upgrades' switch take a style's name off as the quest tab and
+  the panel's menu do. `SetStyle` writes `soloQuestsOnly` directly and
+  never goes through it.
+- **A fishing pole in hand.** `Wear:CanAuto` holds a main hand or off hand
+  piece back ("pole") while `Items:WornNow(16)` is a fishing pole, so Put
+  On Upgrades never takes the pole off. It is offered the usual way; armor
+  still goes on. Nothing puts it on when the pole comes off: a pole swap
+  passes no event on (`ns.NothingChanged`). `tools/test_polewaits.lua`.
+- **One switch, one name.** Settings' Quest Filters chips are "Solo Quests
+  Only" and "Change on a New Zone", as on the quest tab. The welcome card's
+  rows use Settings' own keys with their ":" ("Upgrade Arrows:", "Tooltip
+  Line:"), so each language writes its own colon; a hover's heading drops
+  it. Stat Weights' "Every Stat:" is a label before a switch with no words
+  (`allStatsLabel`). The backup card's labels are Title Case. "Upgrade
+  Hunts:" is no longer in capitals in German, French, Spanish and Russian.
+  `tools/test_switchnames.lua`.
+- **Dungeons, "Upgrades Only"** is kept as `dungeonsUpgradesOnly` (never
+  rename it), true or nil, as Hide Finished Quests is kept.
+- Gold Frame and Game keep their square check boxes on Find Upgrades, the
+  Upgrade Quest tab and the Dungeons tab; only Glass draws them as
+  switches (the owner's pick, 2026-12-21).

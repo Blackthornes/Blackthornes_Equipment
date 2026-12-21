@@ -507,6 +507,10 @@ end
 function Finder:SetSoloOnly(on)
     if not ns.db then return end
     ns.db.soloQuestsOnly = on and true or false
+    -- Switched off by hand, from any screen: a How You Gear Up style that
+    -- needs it reads Anything again (bug pass, 2026-12-21).
+    local quest = ns.UpgradeQuest
+    if not on and quest and quest.BoxChanged then quest:BoxChanged("solo", false) end
     self:QuestFilterChanged()
 end
 
