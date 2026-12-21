@@ -71,6 +71,7 @@ ns.FOREVER_DUNGEON_QUESTS = {
     [3982] = { "230", "What Is Going On?", 54, 54, "H", 0, "", "", 0, 0, 0, 0 },
     [4001] = { "230", "What Is Going On?", 54, 54, "H", 0, "", "", 0, 0, 0, 0 },
     [4002] = { "230", "The Eastern Kingdoms", 54, 54, "H", 0, "", "", 0, 0, 0, 0 },
+    [4004] = { "230", "The Princess Saved?", 58, 60, "H", 0, "", "", 0, 0, 12544, 0 },
     [4024] = { "230", "A Taste of Flame", 58, 58, "H", 0, "", "", 0, 0, 0, 0 },
     [4123] = { "230", "The Heart of the Mountain", 55, 55, "H", 0, "Maxwort Uberglint", "Burning Steppes", 65.3, 23.8, 0, 0 },
     [4133] = { "230", "Vivian Lagrave", 55, 55, "H", 0, "", "", 0, 0, 0, 0 },
