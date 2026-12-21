@@ -23,6 +23,14 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.14.6
+
+Fixes and changes:
+- The marks on the round window buttons (close, fold, swap) are drawn in one matching style, and read better over a bright world.
+- Better gear has its own up arrow in My Gear, Gear Road, Find Upgrades and on your bags.
+- Drop-down arrows, the search box, right-click menus and done checks have new marks to match.
+- In the Blizzard window style, a check box you can't use is greyed out.
+
 ## 2.14.5
 
 Fixes and changes:

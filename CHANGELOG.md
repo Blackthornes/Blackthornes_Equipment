@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.14.6
+
+For WoW: Forever (interface 16001). Restart the game fully after updating.
+
+- **Look.** The marks on the round window buttons (close, fold, swap) are drawn in one matching style, and read better over a bright world.
+- **Look.** Better gear has its own up arrow in My Gear, Gear Road, Find Upgrades and on your bags.
+- **Look.** Drop-down arrows, the search box, right-click menus and done checks have new marks to match.
+- **Fix.** In the Blizzard window style, a check box you can't use is greyed out.
+
 ## 2.14.5
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
