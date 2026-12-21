@@ -264,16 +264,19 @@ function Page.quest(kit)
         end
     end)
 
-    -- Solo Only and Zone Swap, as on the quest panel, each with its hover.
+    -- Solo Quests Only and Change on a New Zone, named as on the quest tab,
+    -- each with its hover.
     local filterRow = kit:Row(L["Quest Filters:"], nil)
-    local solo = Widgets.CreateToggleChip(filterRow, L["Solo Only"], function(checked)
+    local solo = Widgets.CreateToggleChip(filterRow, L["Solo Quests Only"], function(checked)
         if ns.Finder then ns.Finder:SetSoloOnly(checked) end
+        -- A style that set it reads Anything again on the row below.
+        kit:Sync()
     end, false)
-    local swap = Widgets.CreateToggleChip(filterRow, L["Zone Swap"], function(checked)
+    local swap = Widgets.CreateToggleChip(filterRow, L["Change on a New Zone"], function(checked)
         if ns.UpgradeQuest then ns.UpgradeQuest:SetZoneSwap(checked) end
     end, true)
-    Hover(solo, L["Solo Only"], L["Skips group quests."])
-    Hover(swap, L["Zone Swap"], L["Picks new quests in each new zone while This Zone Only is ticked."])
+    Hover(solo, L["Solo Quests Only"], L["Skips group quests."])
+    Hover(swap, L["Change on a New Zone"], L["Picks new quests in each new zone while This Zone Only is on."])
     Holder(kit, filterRow, { solo, swap })
     kit:OnSync(function()
         solo:SetChecked(db().soloQuestsOnly == true)

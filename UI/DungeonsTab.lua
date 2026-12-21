@@ -527,6 +527,10 @@ function Dungeons:BuildBar(page)
     off:SetPoint("LEFT", offLabel, "RIGHT", 8, 0)
     self.offChoice = off
 
+    -- "Upgrades Only" as it was left (`dungeonsUpgradesOnly`, never rename it).
+    if Dungeons.upgradesOnly == nil then
+        Dungeons.upgradesOnly = type(ns.db) == "table" and ns.db.dungeonsUpgradesOnly == true
+    end
     local hide = Widgets.CreateCheckbox(page, L["Hide Finished Quests"], function(checked)
         ns.DungeonQuests:SetHideDone(checked)
     end, ns.DungeonQuests.HideDone())
@@ -534,9 +538,11 @@ function Dungeons:BuildBar(page)
 
     local only = Widgets.CreateCheckbox(page, L["Upgrades Only"], function(checked)
         Dungeons.upgradesOnly = checked == true
+        -- Kept between sessions, as Hide Finished Quests is.
+        if type(ns.db) == "table" then ns.db.dungeonsUpgradesOnly = checked == true or nil end
         Dungeons.offset = 0
         Dungeons:Draw()
-    end, false)
+    end, Dungeons.upgradesOnly == true)
     Tip(only, L["Upgrades Only"], L["Shows only the drops that are better than what you wear."])
     self.onlyBox = only
 

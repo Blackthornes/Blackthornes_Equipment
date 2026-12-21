@@ -96,8 +96,8 @@ suite.check("it names the sword and the shield", strip.pieces[1]:IsShown()
     and strip.pieces[2].name:GetText():find("item:4", 1, true) ~= nil,
     strip.pieces[1].name:GetText())
 suite.check("with both scores and no Put Them On", not strip.button:IsShown()
-    and strip.scores:GetText():find("Your two-hander:", 1, true) ~= nil
-    and strip.scores:GetText():find("Backup set:", 1, true) ~= nil, strip.scores:GetText())
+    and strip.scores:GetText():find("Your Two-Hander:", 1, true) ~= nil
+    and strip.scores:GetText():find("Backup Set:", 1, true) ~= nil, strip.scores:GetText())
 suite.check("it sits under the figure", select(5, strip:GetPoint(1)) ~= nil)
 strip:GetScript("OnClick")(strip)
 suite.check("a click picks the main hand", MyGear.slot == 16)

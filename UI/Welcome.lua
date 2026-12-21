@@ -37,11 +37,12 @@ local LINE = 1
 -- Kept above every page in the window's area.
 local LIFT = 60
 
--- The five boxes: their key here, name, what each does, and how to read
+-- The five boxes: their key here, name (the one Settings uses, with its
+-- ":" as each language writes it), what each does, and how to read
 -- and set the saved setting behind it. `get` answers the box's start;
 -- `set` runs only on Done, and only when the box moved.
 local BOXES = {
-    { section = 2, key = "upgradeQuest", name = L["Upgrade Quest"],
+    { section = 2, key = "upgradeQuest", name = L["Upgrade Quest:"],
         what = L["Picks your next upgrade and walks you to it, one step at a time."],
         get = function() return ns.UpgradeQuest ~= nil and ns.UpgradeQuest:IsEnabled() end,
         set = function(on)
@@ -49,17 +50,17 @@ local BOXES = {
             if not quest then return end
             if on and quest.TurnOn then quest:TurnOn() else quest:SetEnabled(on) end
         end },
-    { section = 2, key = "questArrow", name = L["Quest Arrow"],
+    { section = 2, key = "questArrow", name = L["Quest Arrow:"],
         what = L["An arrow on your screen that points to the next step."],
         get = function() return ns.db.questArrow == true end,
         set = function(on)
             if ns.QuestArrow then ns.QuestArrow:SetOn(on) else ns.db.questArrow = on end
         end },
-    { section = 2, key = "autoEquip", name = L["Put On Upgrades"],
+    { section = 2, key = "autoEquip", name = L["Put On Upgrades:"],
         what = L["Puts on better gear from your bags, never gear that would bind."],
         get = function() return ns.db.autoEquip == true end,
         set = function(on) ns.db.autoEquip = on end },
-    { section = 3, key = "bagArrows", name = L["Green Arrows"],
+    { section = 3, key = "bagArrows", name = L["Upgrade Arrows:"],
         what = L["On bags, vendors, loot and quest rewards."],
         get = function() return ns.db.bagArrows ~= false end,
         set = function(on)
@@ -67,7 +68,7 @@ local BOXES = {
             local settings = ns.SettingsUI
             if settings and settings.RedrawArrows then settings.RedrawArrows() end
         end },
-    { section = 3, key = "tooltipLine", name = L["Tooltip Lines"],
+    { section = 3, key = "tooltipLine", name = L["Tooltip Line:"],
         what = L["A line on each item that says how much better it is."],
         get = function() return ns.db.tooltipLine ~= false end,
         set = function(on)
@@ -161,7 +162,7 @@ local function BoxRow(parent, entry, place, y, width)
 
     local name = Theme.CreateLabel(row, "normal", "text")
     name:SetPoint("LEFT", 14, 0)
-    name:SetText(entry.name .. ":")
+    name:SetText(entry.name)
     row.name = name
     local box = Widgets.CreateSwitch(row, nil, nil, false)
     box:SetPoint("LEFT", name, "RIGHT", 10, 0)
@@ -176,7 +177,7 @@ local function BoxRow(parent, entry, place, y, width)
         Paint(row)
         if on then
             GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(entry.name, Theme.Unpack("accent"))
+            GameTooltip:AddLine((entry.name:gsub("%s*[:：]%s*$", "")), Theme.Unpack("accent"))
             GameTooltip:AddLine(entry.what, 1, 1, 1, true)
             GameTooltip:Show()
         else
