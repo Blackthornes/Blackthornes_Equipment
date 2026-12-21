@@ -5434,13 +5434,51 @@ in the house look, the close X's white (`gemMark`) in the glass look.
   draws a mark or answers nil.
 - **State, not the click.** The lock shows how it is now (shut while
   locked). The See-Through button is an empty ring while off and the ring
-  with its left half in `accent` (never `accentHi`) while on
+  with its left half in `accent` (never `accentHi`; dark ink on the gold
+  gem, see the next section) while on
   (`HouseKit.SeeMark` and `HouseKit.PaintSee`; the ring is
   `round.seeRing`, never `round.ring`, which is the glass gem's own edge).
-- **In glass** (`UI/GlassLook.lua` FILE_VERSION 19) every grey gem gets a
+- **In glass** (`UI/GlassLook.lua` FILE_VERSION 19 on) every grey gem gets a
   smoky dark disc just under it (`foldBacking`, black at 0.45, 1 px wider
   each side) so it reads over bright ground; the red close gem has none.
   Old See-Through buttons without `seeRing` keep the thin glass ring.
 - **Tests:** `tools/test_gemmarks.lua` (with the art, without it, and in
   glass). The test runner shares one Lua state: a suite that stops halfway
   leaves its fakes behind and others fail after it.
+
+## The next marks in the family (2026-12-21)
+
+Look only: every mark keeps its box, its spot, its clicks and its colors,
+unless a line here says otherwise. The art is written by
+`tools/make_gem_marks.py` (the same file in all five) into `Media/Frame/`.
+Every caller asks `HouseKit.HasArt` and draws the old mark on a client not
+restarted since the art came.
+
+- **`ChevronDown`, `ChevronRight`:** an open V at the family's stroke. The
+  down one is every drop-down's arrow (`Widgets.CreateDropdown`, 12 across,
+  its middle where the four bars' middle was). Sort and trend triangles stay
+  triangles.
+- **`MarkSwapJoin`, `MarkSwapSplit`:** the swap gem (`UI/SharedWindow.lua`
+  FILE_VERSION 21): one window with its rail filled in, two tall windows.
+  Their edges are 2 squares, not 3: at 3 the insides close up at the
+  smallest size and the pair reads as 00. No corner is more than 8.5 squares
+  from the middle: the mark is 22 across, and the glass gem under it only
+  16.3.
+- **`MarkLockShutSmall`, `MarkLockOpenSmall`:** the padlock with no keyhole,
+  for a gem 17 across or less (Farmer's `PanelLock.SMALL`): the gold gem 16
+  across, and every glass gem, 16.3 across. `UI/GlassLook.lua` (FILE_VERSION
+  20) asks for the padlock again after it sizes the gem.
+- **`UpgradeArrow`:** better gear, or a gain. Never use it for a sorted
+  column, and never use the sort triangle for a gain.
+- **See-Through in the gold look:** a button beside the gold lock and fold
+  gems is a gold gem too (`HouseKit.SeeMark(round, size, { gem = true })`,
+  `HouseKit.LightSee` for the mouse), its ring and half in their dark ink.
+  The half reaches a little under the ring so no light line shows between
+  them. The glass look draws its own gem and quiets this one
+  (`round.seeGem`).
+- **Tests:** `tools/test_iconfixes.lua` pins the new pictures, the old names
+  and each fallback; `tools/test_gemmarks.lua` the gems.
+- Here a gain's arrow is `Widgets.CreateGainArrow(parent, size)`: My Gear's
+  slots, color key and rows, Gear Road, and Find Upgrades' sheet. Sorted
+  headings and the step a list is on keep `SortArrow`; the bags' arrow is
+  still the game's. `tools/test_gainarrow.lua` tells them apart.

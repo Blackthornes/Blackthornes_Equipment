@@ -362,14 +362,6 @@ end
 -- Building
 --------------------------------------------------------------------------------
 
-local function UpArrow(parent, size)
-    local arrow = parent:CreateTexture(nil, "OVERLAY")
-    if ns.Titanforged then arrow:SetTexture(ns.Titanforged.MEDIA .. "SortArrow") end
-    arrow:SetSize(size, size)
-    pcall(arrow.SetTexCoord, arrow, 0, 1, 1, 0)
-    return arrow
-end
-
 local function Tint(texture, key)
     pcall(texture.SetVertexColor, texture, Theme.Unpack(key))
 end
@@ -380,7 +372,7 @@ local function BuildPiece(card)
     local piece = {}
     piece.name = Theme.CreateLabel(card, "small", "text")
     piece.name:SetWordWrap(true)
-    piece.arrow = UpArrow(card, 9)
+    piece.arrow = Widgets.CreateGainArrow(card, 9)
     piece.gain = Theme.CreateLabel(card, "small", "good")
     piece.under = Theme.CreateLabel(card, "tiny", "muted")
     piece.under:SetWordWrap(true)
@@ -480,7 +472,7 @@ function Road:BuildRow(index)
     row.gain = Theme.CreateLabel(row, "normal", "good", "RIGHT")
     row.gain:SetPoint("RIGHT", row.button, "LEFT", -10, 0)
     row.gain:SetWidth(GAIN)
-    row.arrow = UpArrow(row, 10)
+    row.arrow = Widgets.CreateGainArrow(row, 10)
     row.bar = CreateFrame("Frame", nil, row)
     row.bar:SetSize(BAR, 6)
     row.bar:SetPoint("RIGHT", row.gain, "LEFT", -10, 0)

@@ -174,15 +174,28 @@ do
 
     local round, Paint, size = SeeThroughButton(ns)
     if round then
+        -- Beside the gold lock and fold gems (Farmer's panels, Goblin Gold)
+        -- it is a gold gem like them, its marks in their dark ink
+        -- (2026-12-21); the Pets shard bar's, alone, keeps its dark disc.
+        local gem = rawget(round, "seeGem") ~= nil
+        local INK = { 0.12, 0.08, 0.03 }
+        check("a gold gem where gold gems sit beside it", gem == (ns.SeeThrough ~= nil or ns.GoldGoalUI ~= nil))
         check("the See-Through button has its ring", Art(round.seeRing, "MarkRing")
-            and Same(round.seeRing._vc, Color(ns, "text")))
+            and Same(round.seeRing._vc, gem and INK or Color(ns, "text")))
         Paint(true)
         check("on, the left half is filled", round.half:IsShown() == true)
-        check("in gold, not the bright gold", Same(round.half._vc, Color(ns, "accent"))
-            and not Same(round.half._vc, Color(ns, "accentHi")))
+        if gem then
+            check("in the gem's dark ink", Same(round.half._vc, INK))
+        else
+            check("in gold, not the bright gold", Same(round.half._vc, Color(ns, "accent"))
+                and not Same(round.half._vc, Color(ns, "accentHi")))
+        end
         Paint(false)
         check("off, the ring is empty", round.half:IsShown() == false)
-        check("the half sits inside the ring", round.half._w and math.abs(round.half._w - size * 4.4 / 24) < 1e-6)
+        -- In the ring's own ink it reaches under the ring, so no light line
+        -- shows between the two; the gold one stops at the ring's inside.
+        check("the half fills the ring", round.half._w
+            and math.abs(round.half._w - size * (gem and 5 or 4.4) / 24) < 1e-6)
     end
 
     local Board = ns.ZoneBoardUI
