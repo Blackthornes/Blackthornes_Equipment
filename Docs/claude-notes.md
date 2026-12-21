@@ -2546,14 +2546,15 @@ same.
 - **Check that it's clear to post.** Anything that goes public (a
   release, a CurseForge page, a post) is checked for private or unexpected
   content first, and nothing is published or uploaded without the owner's
-  go-ahead. He tags releases himself.
+  go-ahead. Merging a release PR tags and
+  uploads it, so it waits for his word.
 - **Keep his data safe.** Never commit saved variables, tokens or anything
   from his machine; the upload keys are repository secrets he sets himself,
   so never ask him to paste one anywhere.
 - **Changelogs come from git history.** Work out what changed since the last
   tag from the merged PRs and commits (`git log vX.Y.Z..origin/main --merges`);
   never ask the owner what went in. Claude drafts the CHANGELOG section in a PR;
-  The owner merges, pulls `main`, tags and pushes.
+  On the owner's word the PR merges, and GitHub tags and uploads it.
 - **A checkout shows the real version number** (the owner,
   2026-10-12). `ns.RELEASED_VERSION` in `Core/Init.lua` is the newest
   `## X.Y.Z` in CHANGELOG.md, shown when the packager has not filled in the
