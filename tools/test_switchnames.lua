@@ -66,6 +66,30 @@ do
         and here.L["Your Two-Hander:"] ~= "Your Two-Hander:")
 end
 
+-- A hover's heading on the welcome card loses its colon whole in every
+-- language (the wide colon is three bytes; a byte set cut it in two).
+for _, locale in ipairs({ "zhCN", "frFR" }) do
+    local here = env.Load(locale)
+    _G.UnitClass = function() return "Hunter", "HUNTER" end
+    for _, module in ipairs(here.moduleOrder) do
+        if module.OnEnable then pcall(module.OnEnable, module) end
+    end
+    here.db.oneWindow = false
+    here.db.welcomeSeen = false
+    here.GearWindow:Open()
+    local row = here.Welcome.rows and here.Welcome.rows[1]
+    suite.check(locale .. ": the welcome card shows a row", row ~= nil)
+    if row then
+        local name = row.name:GetText()
+        local bare = here.L["Upgrade Quest"]
+        row:GetScript("OnEnter")(row)
+        suite.check(locale .. ": the row keeps its colon", name == here.L["Upgrade Quest:"], name)
+        suite.check(locale .. ": the hover's heading is the name with no colon", GameTooltip._lines[1] == bare,
+            tostring(GameTooltip._lines[1]) .. " vs " .. tostring(bare))
+        row:GetScript("OnLeave")(row)
+    end
+end
+
 -- 4.
 ns = env.Load()
 _G.UnitClass = function() return "Hunter", "HUNTER" end

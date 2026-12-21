@@ -177,7 +177,9 @@ local function BoxRow(parent, entry, place, y, width)
         Paint(row)
         if on then
             GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-            GameTooltip:AddLine((entry.name:gsub("%s*[:：]%s*$", "")), Theme.Unpack("accent"))
+            -- The heading has no colon. The wide colon is three bytes, so it
+            -- is taken off whole, never by a set of single bytes.
+            GameTooltip:AddLine((entry.name:gsub("：%s*$", ""):gsub("%s*:%s*$", "")), Theme.Unpack("accent"))
             GameTooltip:AddLine(entry.what, 1, 1, 1, true)
             GameTooltip:Show()
         else
