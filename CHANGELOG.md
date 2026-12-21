@@ -10,7 +10,7 @@ For WoW: Forever (interface 16001). Restart the game fully after updating.
 
 - **Look.** The marks on the round window buttons (close, fold, swap) are drawn in one matching style, and read better over a bright world.
 - **Look.** Better gear has its own up arrow in My Gear, Gear Road, Find Upgrades and on your bags.
-- **Look.** Drop-down arrows, the search box and done checks have new marks to match.
+- **Look.** Drop-down arrows, the search box, right-click menus and done checks have new marks to match.
 - **Fix.** In the Blizzard window style, a check box you can't use is greyed out.
 
 ## 2.14.5
