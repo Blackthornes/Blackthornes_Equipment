@@ -5,6 +5,9 @@
 
 local _, ns = ...
 
+-- The family of small marks (tools/make_gem_marks.py).
+local MARK_ART = ([[Interface\AddOns\%s\Media\Frame\]]):format(tostring((...) or ""))
+
 local Widgets = {}
 ns.Widgets = Widgets
 
@@ -1318,15 +1321,28 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
     dropdown.label = label
     dropdown.text = label
 
-    -- A small solid arrow pointing down, four rows of plain colour (7, 5, 3
-    -- and 1 pixels wide), so it needs no texture file.
+    -- The arrow: the family's down chevron (tools/make_gem_marks.py),
+    -- drawn where the solid arrow of four bars stood (7 wide, 4 tall, its
+    -- middle 9.5 in from the box's right edge). A client not restarted
+    -- since that art came keeps the bars.
     local arrow = {}
-    for row = 0, 3 do
-        local bar = dropdown:CreateTexture(nil, "ARTWORK")
-        bar:SetSize(7 - row * 2, 1)
-        bar:SetPoint("TOPLEFT", dropdown, "RIGHT", -13 + row, 2 - row)
-        bar:SetColorTexture(Theme.Unpack("muted"))
-        arrow[#arrow + 1] = bar
+    local kit = ns.HouseKit
+    if kit and kit.HasArt and kit.HasArt("ChevronDown") then
+        local chevron = dropdown:CreateTexture(nil, "ARTWORK")
+        chevron:SetSize(12, 12)
+        chevron:SetPoint("CENTER", dropdown, "RIGHT", -9.5, 0)
+        chevron:SetTexture(MARK_ART .. "ChevronDown")
+        chevron:SetVertexColor(Theme.Unpack("muted"))
+        chevron.isChevron = true
+        arrow[1] = chevron
+    else
+        for row = 0, 3 do
+            local bar = dropdown:CreateTexture(nil, "ARTWORK")
+            bar:SetSize(7 - row * 2, 1)
+            bar:SetPoint("TOPLEFT", dropdown, "RIGHT", -13 + row, 2 - row)
+            bar:SetColorTexture(Theme.Unpack("muted"))
+            arrow[#arrow + 1] = bar
+        end
     end
 
     local menu = Theme.CreatePanel(parent, "panel", "borderLit")
@@ -1534,7 +1550,9 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
         local r, g, b = Motion.Mix("border", "borderLit", p)
         for _, edge in ipairs(dropdown.borderTextures or {}) do edge:SetColorTexture(r, g, b, 1) end
         local ar, ag, ab = Motion.Mix("muted", "accent", p)
-        for _, bar in ipairs(arrow) do bar:SetColorTexture(ar, ag, ab, 1) end
+        for _, bar in ipairs(arrow) do
+            if rawget(bar, "isChevron") then bar:SetVertexColor(ar, ag, ab, 1) else bar:SetColorTexture(ar, ag, ab, 1) end
+        end
     end
     dropdown:SetScript("OnEnter", function(self) Motion:Blend(self, "hover", 1, 0.12, Light) end)
     dropdown:SetScript("OnLeave", function(self) Motion:Blend(self, "hover", 0, 0.18, Light) end)
