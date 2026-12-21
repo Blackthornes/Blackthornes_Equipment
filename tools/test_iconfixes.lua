@@ -10,11 +10,11 @@
 --      four bars' middle was, grey, gold under the mouse. Without the art,
 --      the four bars as before.
 --   3. The swap gem's panes are MarkSwapJoin or MarkSwapSplit, the gem's
---      own size, in the middle, in its dark ink. Without the art, the thin
---      lines as before.
---   4. A lock gem 16 across or less has the padlock with no keyhole; a
---      bigger one has the keyhole; the glass look's gem, bigger, has the
---      keyhole again. Without the small art, the padlock as before.
+--      own size, in the middle, in its dark ink, and stay inside the
+--      smaller glass gem. Without the art, the thin lines as before.
+--   4. A small lock gem (16 across, and the glass look's) has the padlock
+--      with no keyhole; a bigger one has the keyhole. Without the small
+--      art, the padlock as before.
 --   5. A row's eye (16 across) takes the small eyes; without them, the
 --      eyes for each state; a bigger eye takes those too.
 --   6. The See-Through gem lights under the mouse as the other gold gems
@@ -123,6 +123,25 @@ local function Size(name)
     if not head or #head < 18 then return nil end
     return head:byte(13) + head:byte(14) * 256, head:byte(15) + head:byte(16) * 256
 end
+-- How far a mark reaches from its middle, in the 24 squares it is drawn on:
+-- its farthest pixel that is more than half painted.
+local function Reach(name)
+    local file = io.open(lfs_cwd .. "/Media/Frame/" .. name .. ".tga", "rb")
+    if not file then return nil end
+    local data = file:read("*a")
+    file:close()
+    local w, h = data:byte(13) + data:byte(14) * 256, data:byte(15) + data:byte(16) * 256
+    local far = 0
+    for y = 0, h - 1 do
+        for x = 0, w - 1 do
+            if data:byte(18 + (y * w + x) * 4 + 4) > 127 then
+                local u, v = (x + 0.5) * 24 / w - 12, (y + 0.5) * 24 / h - 12
+                far = math.max(far, math.sqrt(u * u + v * v))
+            end
+        end
+    end
+    return far
+end
 do
     for _, name in ipairs({ "ChevronDown", "ChevronRight", "MarkSwapJoin", "MarkSwapSplit",
         "MarkLockShutSmall", "MarkLockOpenSmall", "UpgradeArrow" }) do
@@ -132,6 +151,12 @@ do
     for _, name in ipairs({ "MarkFold", "MarkRing", "MarkLockShut", "MarkLockOpen", "FoldGem", "Glow",
         "SortArrow" }) do
         check(name .. " is still there", Size(name) ~= nil)
+    end
+    -- The swap mark is drawn 22 across, and the glass gem under it is only
+    -- 16.3 across: its face ends 8.9 squares from the middle.
+    for _, name in ipairs({ "MarkSwapJoin", "MarkSwapSplit" }) do
+        local reach = Reach(name)
+        check(name .. " stays inside the glass gem", reach and reach > 7 and reach <= 8.6)
     end
     if io.open(lfs_cwd .. "/UI/ZoneBoard.lua", "r") then
         for _, name in ipairs({ "EyeOnSmall", "EyeOffSmall", "EyeEmptySmall" }) do
@@ -227,6 +252,9 @@ do
     check("in the gem's dark ink, laid over it", mark and mark.vc and mark.vc[1] < 0.2 and mark.vc[3] < 0.1
         and mark.layer == "OVERLAY")
     check("the gem keeps its size", button and button.w == SW.SWAP_GEM)
+    local split = SwapGlyph(true, false)
+    check("the one window's gem has the two windows", split and #split.glyph == 1
+        and split.glyph[1].tex:sub(-14) == "\\MarkSwapSplit")
     local old = SwapGlyph(false, true)
     check("without the art, the thin lines as before", old and #old.glyph == 5 and old.glyph[1].color ~= nil)
     check("the file is version 21 or newer", SW.FILE_VERSION >= 21)
@@ -309,9 +337,10 @@ do
         check("the glass look quiets the gold gem", parts.glow:GetAlpha() == 0 and parts.face:GetAlpha() == 0
             and parts.lit:GetAlpha() == 0)
         if ns.PanelLock then
-            local lock = ns.PanelLock:Gem(Window(), "tracker", 16)
-            check("in glass the lock gem is bigger and has its keyhole", lock:GetWidth() > 16
-                and Art(lock.glyph.art, "MarkLockOpen"))
+            -- Asked for at 22, the glass look makes it a hair over 16.
+            local lock = ns.PanelLock:Gem(Window(), "zoneboard", 22)
+            check("in glass the lock gem is small and has no keyhole", lock:GetWidth() > 16
+                and lock:GetWidth() < 17 and Art(lock.glyph.art, "MarkLockOpenSmall"))
         end
     end
 end

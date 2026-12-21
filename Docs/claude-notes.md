@@ -5459,12 +5459,14 @@ restarted since the art came.
   triangles.
 - **`MarkSwapJoin`, `MarkSwapSplit`:** the swap gem (`UI/SharedWindow.lua`
   FILE_VERSION 21): one window with its rail filled in, two tall windows.
-  Their edges are 2.25 squares, not 3: at 3 the insides close up at the
-  smallest size and the pair reads as 00.
+  Their edges are 2 squares, not 3: at 3 the insides close up at the
+  smallest size and the pair reads as 00. No corner is more than 8.5 squares
+  from the middle: the mark is 22 across, and the glass gem under it only
+  16.3.
 - **`MarkLockShutSmall`, `MarkLockOpenSmall`:** the padlock with no keyhole,
-  for a gem 16 across or less (Farmer's `PanelLock.SMALL`). The glass gem is
-  bigger, so `UI/GlassLook.lua` (FILE_VERSION 20) asks for the padlock again
-  after it sizes the gem, and the keyhole is back.
+  for a gem 17 across or less (Farmer's `PanelLock.SMALL`): the gold gem 16
+  across, and every glass gem, 16.3 across. `UI/GlassLook.lua` (FILE_VERSION
+  20) asks for the padlock again after it sizes the gem.
 - **`UpgradeArrow`:** better gear, or a gain. Never use it for a sorted
   column, and never use the sort triangle for a gain.
 - **See-Through in the gold look:** a button beside the gold lock and fold
