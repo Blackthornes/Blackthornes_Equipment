@@ -11,7 +11,7 @@ for _, module in ipairs(ns.moduleOrder) do
 end
 
 local One = ns.OneSettings
-suite.check("the shared file loaded", One ~= nil and One.FILE_VERSION == 8)
+suite.check("the shared file loaded", One ~= nil and One.FILE_VERSION == 9)
 suite.check("Equipment joined", One.hub.entries["equipment"] ~= nil and One.hub.entries["equipment"].name == "Equipment")
 suite.check("this copy draws the window", One.Drawer().api == One)
 
@@ -212,5 +212,24 @@ Window:ShowPage("equipment", "quest")
 local tracked = Control("equipment", "quest", "Tracked Only:")
 tracked:GetScript("OnClick")(tracked)
 suite.check("Tracked Only writes questLogTrackedOnly", ns.db.questLogTrackedOnly == true)
+
+-- What's New: Open only opens; a second click leaves the window up.
+Window:ShowPage("all", "whatsnew")
+local newsButton
+for _, row in ipairs(Window:Content("all", "whatsnew").kit.rows) do
+    if row.label == "What's New:" then newsButton = row.frame.control end
+end
+local newsOwner = ns.WhatsNew.Owner()
+if newsOwner.frame then newsOwner.frame:Hide() end
+newsOwner.closing = nil
+if newsButton then
+    newsButton:GetScript("OnClick")(newsButton)
+    newsButton:GetScript("OnClick")(newsButton)
+    suite.check("What's New: Open opens the window", newsOwner.frame and newsOwner.frame:IsShown())
+    newsButton:GetScript("OnClick")(newsButton)
+    suite.check("a second click leaves it open", newsOwner.frame:IsShown() == true and not newsOwner.closing)
+else
+    suite.check("the What's New Open button was found", false)
+end
 
 suite.done()
