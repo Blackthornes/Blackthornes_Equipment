@@ -522,7 +522,7 @@ local function Against(note, link, info, weights)
     if slots[1] == 17 and Kind(16) == "INVTYPE_2HWEAPON" then
         empty = false
         weakest = (Score(16)) + Compare:OffHandCut(link, weights)
-    elseif OFF_WEAPONS[Kind(17) or ""] then
+    elseif slots[#slots] == 17 and OFF_WEAPONS[Kind(17) or ""] then
         -- In the off hand's place both count at half their damage (the cut
         -- is 0 for a shield or a held item).
         weakest = nil
