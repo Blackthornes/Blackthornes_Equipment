@@ -65,7 +65,6 @@ local FIND_WIDTH = 150
 local BAR_ROW = 28
 local NOTE_ROW = 22
 
-local BOSS_ICON = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
 local DONE_ICON = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
 
 local function Shown(frame)
@@ -287,9 +286,14 @@ function Dungeons.ChanceText(chance)
     return ("%d%%"):format(math.floor(chance + 0.5))
 end
 
+-- How far the rows under Other Mobs step in: past its own words.
+local INSIDE = 30
+
 --- The lines of the right side for a dungeon, top to bottom: a boss's
---- heading then its drops, bosses nobody has seen drop gear, then QUESTS
---- INSIDE and its quests. Returns the lines, the upgrades among the drops
+--- heading then its drops; the bosses nobody has seen drop gear, on one
+--- line; what every other mob drops, folded into Other Mobs until it is
+--- clicked or something is typed in Find; then QUESTS INSIDE and its
+--- quests. Returns the lines, the upgrades among the drops
 --- and how many items the client has yet to send.
 function Dungeons:Lines(dungeon)
     local lines = {}
@@ -314,21 +318,50 @@ function Dungeons:Lines(dungeon)
     if not self.upgradesOnly then
         for _, name in ipairs(DL:Bosses(dungeon.key)) do Boss(name) end
     end
+    -- The game's own boss list says who is a boss, never how often a thing
+    -- drops: a few kills read as 100%. A dungeon with no list folds nothing.
+    local known, names = {}, DL:Bosses(dungeon.key)
+    for _, name in ipairs(names) do known[DL.BossKey(name) or ""] = true end
     for _, row in ipairs(data.rows) do
         local boss = Boss(row.boss)
-        if not row.bossOnly then boss.rows[#boss.rows + 1] = row end
-    end
-    for _, boss in ipairs(order) do
-        lines[#lines + 1] = { kind = "boss", text = boss.name }
-        if #boss.rows == 0 then
-            lines[#lines + 1] = { kind = "unseen" }
+        if not row.bossOnly then
+            boss.rows[#boss.rows + 1] = row
+            if row.upgrade then boss.upgrades = (boss.upgrades or 0) + 1 end
         end
+    end
+    local function Add(boss, inside)
+        lines[#lines + 1] = { kind = "boss", text = boss.name, inside = inside }
         for _, row in ipairs(boss.rows) do
             local gain, color = Dungeons.GainText(row)
             lines[#lines + 1] = { kind = "drop", itemID = row.itemID, link = row.link,
                 name = row.name ~= "" and row.name or DL.NameOf(row.itemID), slot = row.slot,
-                chance = Dungeons.ChanceText(row.chance), gain = gain, gainColor = color, upgrade = row.upgrade }
+                chance = Dungeons.ChanceText(row.chance), gain = gain, gainColor = color, upgrade = row.upgrade,
+                inside = inside }
         end
+    end
+    local others, unseen = {}, {}
+    local otherDrops, otherUpgrades = 0, 0
+    for _, boss in ipairs(order) do
+        if #boss.rows == 0 then
+            unseen[#unseen + 1] = boss.name
+        elseif #names > 0 and not self.upgradesOnly and not known[DL.BossKey(boss.name) or ""] then
+            others[#others + 1] = boss
+            otherDrops = otherDrops + #boss.rows
+            otherUpgrades = otherUpgrades + (boss.upgrades or 0)
+        else
+            Add(boss)
+        end
+    end
+    if #unseen > 0 then
+        lines[#lines + 1] = { kind = "boss", text = L["Loot Not Seen Yet"] }
+        lines[#lines + 1] = { kind = "note", text = table.concat(unseen, ", ") }
+    end
+    if #others > 0 then
+        local searching = type(self.find) == "string" and self.find ~= ""
+        local open = self.othersOpen == true or searching
+        lines[#lines + 1] = { kind = "others", text = L["Other Mobs"], open = open,
+            drops = otherDrops, upgrades = otherUpgrades }
+        if open then for _, boss in ipairs(others) do Add(boss, true) end end
     end
     if #order == 0 then
         lines[#lines + 1] = { kind = "note", text = self.upgradesOnly
@@ -998,11 +1031,11 @@ function Dungeons:PaintLine(row, line, index)
     local columns = self.rightColumns
     row.line = line
     row.headed = line.kind == "boss" or line.kind == "section"
-    row.plain = line.kind ~= "drop" and line.kind ~= "quest"
+    row.plain = line.kind ~= "drop" and line.kind ~= "quest" and line.kind ~= "others"
     row.picked = false
     row.restKey = index % 2 == 0 and "glassAlt" or "glass"
     local drop, quest = line.kind == "drop", line.kind == "quest"
-    row.icon:SetShown(drop or line.kind == "unseen")
+    row.icon:SetShown(drop)
     row.mark:SetShown(quest and line.status == "done")
     row.ring:SetShown(quest and line.status ~= "done")
     row.slot:SetText(drop and line.slot or "")
@@ -1011,7 +1044,36 @@ function Dungeons:PaintLine(row, line, index)
     row.sub:SetText("")
     row.way:SetShown(quest and line.way == true)
     row.name:ClearAllPoints()
-    row.icon:SetAlpha(1)
+    local fold = rawget(row, "fold")
+    if fold then fold:Hide() end
+    -- What is under Other Mobs steps in, so its mobs never read as bosses.
+    local inset = line.inside and INSIDE or 0
+    row.icon:SetPoint("TOPLEFT", 8 + inset, -3)
+    if line.kind == "others" then
+        local up = line.upgrades or 0
+        local count = up == 1 and L["1 upgrade"] or up > 1 and L.Format("%d upgrades", up)
+            or line.drops == 1 and L["1 drop"] or L.Format("%d drops", line.drops or 0)
+        row.icon:SetShown(false)
+        row.name:SetFont(Theme.FONT, Theme.sizes.normal, "")
+        row.name:SetPoint("TOPLEFT", ICON + 18, -6)
+        row.name:SetWidth(columns.name)
+        row.name:SetTextColor(Theme.Unpack("accent"))
+        row.name:SetText(line.text)
+        row.gain:ClearAllPoints()
+        row.gain:SetPoint("TOPRIGHT", -columns.gain, -6)
+        row.gain:SetText(count)
+        row.gain:SetTextColor(Theme.Unpack(up > 0 and "good" or "muted"))
+        if not fold then
+            fold = ns.HouseKit and ns.HouseKit.FoldMark(row)
+            row.fold = fold
+            if fold then fold:SetPoint("CENTER", row, "LEFT", 20, 0) end
+        end
+        if fold then
+            fold:SetFolded(not line.open)
+            fold:Show()
+        end
+        return ROW
+    end
     if line.kind == "section" then
         -- "Quests Inside": a section name, Title Case one size up.
         row.name:SetPoint("TOPLEFT", 12, -5)
@@ -1022,38 +1084,32 @@ function Dungeons:PaintLine(row, line, index)
         return math.max(HEAD, 5 + TextHeight(row.name, "small", self.rightWidth - 24) + 5)
     end
     if line.kind == "boss" then
-        row.name:SetPoint("TOPLEFT", 12, -5)
-        row.name:SetWidth(self.rightWidth - 24)
+        row.name:SetPoint("TOPLEFT", 12 + inset, -5)
+        row.name:SetWidth(self.rightWidth - 24 - inset)
         row.name:SetFont(Theme.FONT, Theme.sizes.tiny, "")
         row.name:SetTextColor(Theme.Unpack("accent"))
         row.name:SetText(line.text)
         return HEAD
     end
     row.name:SetFont(Theme.FONT, Theme.sizes.normal, "")
-    if line.kind == "note" or line.kind == "unseen" then
-        local unseen = line.kind == "unseen"
-        if unseen then
-            row.icon.icon:SetTexture(BOSS_ICON)
-            Theme.SetBorderColor(row.icon, "border")
-            row.icon:SetAlpha(0.55)
-        end
-        row.name:SetPoint("TOPLEFT", unseen and ICON + 18 or 12, -6)
-        row.name:SetWidth(self.rightWidth - (unseen and ICON + 30 or 24))
+    if line.kind == "note" then
+        row.name:SetPoint("TOPLEFT", 12, -6)
+        row.name:SetWidth(self.rightWidth - 24)
         row.name:SetTextColor(Theme.Unpack("muted"))
-        row.name:SetText(unseen and L["Loot not seen yet"] or line.text)
+        row.name:SetText(line.text)
         return math.max(ROW, 6 + TextHeight(row.name, "normal", self.rightWidth - 24) + 6)
     end
-    row.name:SetPoint("TOPLEFT", ICON + 18, -6)
+    row.name:SetPoint("TOPLEFT", ICON + 18 + inset, -6)
     if drop then
         Theme.SetItemIcon(row.icon, line.link)
-        row.name:SetWidth(columns.name)
+        row.name:SetWidth(columns.name - inset)
         local r, g, b = Theme.QualityColor(line.link)
         if r then row.name:SetTextColor(r, g, b) else row.name:SetTextColor(Theme.Unpack("text")) end
         row.name:SetText(line.name ~= "" and line.name or ns.Items.ShowLink(line.link) or "?")
         row.gain:SetPoint("TOPRIGHT", -columns.gain, -6)
         row.gain:SetText(line.gain)
         row.gain:SetTextColor(Theme.Unpack(line.gainColor or "good"))
-        return math.max(ROW, 6 + math.max(TextHeight(row.name, "normal", columns.name),
+        return math.max(ROW, 6 + math.max(TextHeight(row.name, "normal", columns.name - inset),
             TextHeight(row.gain, "normal", GAIN_WIDTH), TextHeight(row.slot, "small", SLOT_WIDTH)) + 6)
     end
     -- A quest: one line, its name and the reward's gain in the GAIN
@@ -1220,6 +1276,10 @@ end
 --- the menu the upgrade lists give it (make it the quest, track it). A
 --- drop the finder holds no line for has nothing to offer.
 function Dungeons:ClickLine(line)
+    if line and line.kind == "others" then
+        self.othersOpen = not self.othersOpen
+        return self:PaintLines()
+    end
     if not line or line.kind ~= "drop" then return end
     if Widgets.ItemClick(line.itemID, line.link) then return end
     local pick = Dungeons.PickFor(line.itemID)

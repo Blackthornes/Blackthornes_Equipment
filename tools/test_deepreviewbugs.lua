@@ -222,7 +222,7 @@ for key, items in pairs(DL:Index()) do
         if boss == "Handler Ashka" or boss == "Overseer Mugg" then
             found = found + 1
             for _, drop in pairs(items) do
-                if DL.BossKey(drop.boss) == DL.BossKey(boss) then seen[boss] = true end
+                if DL.BossKey(drop[1]) == DL.BossKey(boss) then seen[boss] = true end
             end
         end
     end

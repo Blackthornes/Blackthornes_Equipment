@@ -496,6 +496,8 @@ function Gear:SetTabText(key, text)
     for _, button in ipairs(self.strip and self.strip.tabs or {}) do
         if button.key == key and button.label then button.label:SetText(text) end
     end
+    -- The gold line is as long as the words: laid again when they change.
+    if self.strip and self.tab == key then self.strip:Select(key) end
 end
 
 --- Open the window on a tab (My Gear when none is named), in the one
