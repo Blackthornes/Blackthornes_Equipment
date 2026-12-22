@@ -301,7 +301,7 @@ local function Capped(self, weights, score, hit, hitValue, against, wornHit, wor
     local lose = self:HitCapFor(weights, wornHit)
     if not lose then return score, against, false end
     local off, wornOff = lose(hit, hitValue), lose(wornHit, wornValue)
-    return score - off, math.max(0, (against or 0) - wornOff), off > 0 or wornOff > 0
+    return score - off, math.max(0, (against or 0) - wornOff), off > 0 or wornOff > 0, off - wornOff
 end
 Compare.Capped = Capped
 
@@ -654,7 +654,7 @@ function Compare:Judge(link, only)
     end
 
     -- Hit past the cap counts for less, on this item and on what it replaces.
-    score, against, result.hitCapped = Capped(self, weights, score, hit, hitValue, against, wornHit, wornValue)
+    score, against, result.hitCapped, result.hitLost = Capped(self, weights, score, hit, hitValue, against, wornHit, wornValue)
     -- A set bonus the swap would finish counts for it, one it would break
     -- counts against it.
     local replaced = ReplacedSlots(info.equipLoc, slot, shieldTank)
@@ -1027,6 +1027,11 @@ function Compare:Why(link, result)
         local stats = StatsOf(worn)
         if not stats then return nil end
         Add(stats, -1)
+    end
+    -- Hit past the cap is worth less, and an off-hand weapon deals half.
+    if by.hit and result.hitLost then by.hit.worth = by.hit.worth - result.hitLost end
+    if by.dps and result.slot == 17 and info and OFF_HAND_WEAPONS[info.equipLoc] then
+        by.dps.amount, by.dps.worth = by.dps.amount / 2, by.dps.worth / 2
     end
     local changes = {}
     for key, change in pairs(by) do

@@ -78,8 +78,11 @@ end
 --- A boss's name to match on: lower case, a leading "The " left off.
 function DL.BossKey(name)
     if type(name) ~= "string" then return nil end
-    return (name:lower():gsub("^the%s+", ""))
+    local key = (name:lower():gsub("^the%s+", ""))
+    return DL.SAME_BOSS[key] or key
 end
+-- Bosses whose drops are noted under another name than the game's list has.
+DL.SAME_BOSS = { ["handler ashka"] = "war handler ashka", ["overseer mugg"] = "overlord mugg" }
 
 --- The dungeons with drops for this side: { key, name, low, high, door,
 --- raid, forever, count }, by level, raids after.

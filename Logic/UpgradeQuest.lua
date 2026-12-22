@@ -938,11 +938,12 @@ function UpgradeQuest.Count(itemID)
     return count
 end
 
---- Is the item worn?
+--- Is the item worn? Asks for what is really on too: with the Off Spec's gear
+--- on, Equipped answers with the Main Spec's own pieces.
 function UpgradeQuest.Worn(itemID)
+    local function Is(link) return link and tonumber(link:match("item:(%d+)")) == itemID end
     for slot = 1, 19 do
-        local link = Items:Equipped(slot)
-        if link and tonumber(link:match("item:(%d+)")) == itemID then return true end
+        if Is(Items:Equipped(slot)) or Is(Items:WornNow(slot)) then return true end
     end
     return false
 end
@@ -2887,7 +2888,9 @@ function UpgradeQuest:AlsoGood(quest)
     local finder = ns.Finder
     local found = finder and finder.latest
     if type(quest) ~= "table" or type(found) ~= "table" or type(found.all) ~= "table" then return {} end
-    local key = tostring(quest.itemID) .. "|" .. tostring(quest.slot)
+    local hidden = 0
+    for _ in pairs(self:Skipped()) do hidden = hidden + 1 end
+    local key = tostring(quest.itemID) .. "|" .. tostring(quest.slot) .. "|" .. hidden
     if alsoKept.found == found and alsoKept.key == key then return alsoKept.list end
     local list, skipped = {}, self:Skipped()
     local zone = found.player and found.player.zone
