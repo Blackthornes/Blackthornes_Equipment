@@ -841,36 +841,58 @@ end
 
 local OFFER_WIDTH = 660
 
+--- How many of a tab's picks First Up looks through for one that holds.
+local FIRST_UP_TRIES = 10
+
 --- What Turn It On would show, from the last scan (never a new one): the
---- quest kept from last time while it is still worth it, else the pick for
---- the tab it was left on, or the first tab that has one.
+--- quest kept from last time on the tab it was left on, else that tab's
+--- pick, else the first tab that has one. The scan may be from before a
+--- gear change, so each is asked again and a worn or beaten one passed over.
 -- @return { pick, source }, its gain and the gain's color key; or nil
 function Tab.FirstUp()
     local logic, finder = Logic(), ns.Finder
-    local kept = logic:Current()
-    if kept and not logic.Worn(kept.itemID) and logic:StillWanted(kept) then
-        return { pick = kept, source = kept.source }, kept.howMuch, logic:OffWanted(kept) and "offSpec" or "good"
-    end
     local found = finder and finder.latest
-    if not found then return nil end
-    local okPast, past = pcall(logic.LetGoNow, logic)
-    past = okPast and past or nil
-    local first
-    local function Try(tab)
-        local ok, chosen = pcall(logic.Choose, logic, found, past, tab)
-        first = first or ok and chosen or nil
-    end
-    if logic.IsTab(ns.charDB and ns.charDB.upgradeQuestTab) then
-        Try(logic:Tab())
-        for _, each in ipairs(logic.TABS) do
-            if not first and logic:TabShown(each.key) then Try(each.key) end
+    local except = {}
+    for itemID in pairs(logic:LetGoNow() or {}) do except[itemID] = true end
+
+    local function Kept(tab)
+        local quest = logic:QuestOn(tab)
+        if not quest then return nil end
+        if logic:Keeps(quest) then
+            return { pick = quest, source = quest.source }, quest.howMuch, logic:OffWanted(quest) and "offSpec" or "good"
         end
-    else
-        Try(nil)
+        except[quest.itemID] = true
     end
-    if not first then return nil end
-    return first, first.pick.result and ns.MyGear.Badge(first.pick.result),
-        ns.MyGear.Later(first.pick) and "warn" or "good"
+    local function Chosen(tab)
+        for _ = 1, found and FIRST_UP_TRIES or 0 do
+            local best = logic:Choose(found, except, tab)
+            if not best then return nil end
+            local pick = best.pick
+            local quest = { itemID = pick.itemID, link = pick.link, source = best.source }
+            if logic:Keeps(quest) then
+                return best, quest.howMuch or pick.result and ns.MyGear.Badge(pick.result),
+                    ns.MyGear.Later(pick) and "warn" or "good"
+            end
+            except[pick.itemID] = true
+        end
+    end
+    local function On(tab)
+        local first, gain, tone = Kept(tab)
+        if first then return first, gain, tone end
+        return Chosen(tab)
+    end
+
+    if not logic.IsTab(ns.charDB and ns.charDB.upgradeQuestTab) then return Chosen(nil) end
+    local picked = logic:PickedTab()
+    local first, gain, tone = On(picked)
+    -- A tab picked by hand shows, empty or not (UpgradeQuest:Tab).
+    if first or logic.handPicked == picked then return first, gain, tone end
+    for _, each in ipairs(logic.TABS) do
+        if each.key ~= picked and logic:TabShown(each.key) then
+            first, gain, tone = On(each.key)
+            if first then return first, gain, tone end
+        end
+    end
 end
 
 --- While the quest is off: its first upgrade, with Turn It On under it.

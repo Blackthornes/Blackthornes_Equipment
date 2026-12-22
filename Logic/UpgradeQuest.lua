@@ -1715,6 +1715,14 @@ function UpgradeQuest:HiddenWeapon(quest)
     return ok and type(result) == "table" and result.ignoredSkill ~= nil
 end
 
+--- Would a look now keep this quest on its tab? The same questions as
+--- Check, asked without changing anything.
+function UpgradeQuest:Keeps(quest)
+    return not (self.Worn(quest.itemID) or self:NotOffered(quest) or self:NotForMe(quest)
+        or self:LighterArmor(quest) or self:HiddenWeapon(quest) or self:TankTwoHand(quest)
+        or not self:StillWanted(quest) or self:HandedInWithout(quest))
+end
+
 --- Was the quest that gives this upgrade handed in, with the upgrade
 --- neither carried nor worn? Only after a few seconds of it missing, since
 --- the reward can reach the bags a moment after the hand-in.

@@ -5510,9 +5510,12 @@ restarted since the art came.
   in slot 17. That enchants are halved there like the weapon is assumed for
   Forever, not seen.
 - `Compare:Why` takes off what the hit cap took (`result.hitLost`) and halves
-  the damage of the weapon going into the off hand (`result.goesOff`) and the
-  one coming out of it (`comesOff`), so the words add up to the verdict's
-  gain. A verdict made from another (`Backup:WithPartner`) sets all three.
+  the damage of the weapon going into the off hand (`result.goesOff`, "item"
+  or its "partner") and the one coming out of it (`comesOff`), so the words
+  add up to the verdict's gain. A verdict made from another
+  (`Backup:WithPartner`) sets all three.
+- A shield or held item in place of an off-hand weapon has that weapon's half
+  damage to beat, not all of it (`Compare:Against`, `Alts`).
 - `UpgradeQuest.Worn` asks `Items:WornNow` as well as `Equipped`, which
   answers with the Main Spec's pieces while the Off Spec's gear is on.
 - Also Good is kept by the count of ignored pieces too.
@@ -5561,6 +5564,7 @@ Tested in `tools/test_swapweapons.lua`.
 
 **Find Upgrades** in glass: `LineUp` puts the rail's switches in one column
 with the counts left of them. **Upgrade Quest** while off: `Tab:PaintOffer`
-shows `Tab.FirstUp()`: the kept quest while it is still worth it, else what
-`UpgradeQuest:Choose` picks from the last scan for the tab it was left on. It
-starts no scan.
+shows `Tab.FirstUp()`: the quest kept on the tab it was left on, else what
+`UpgradeQuest:Choose` picks for it from the last scan, else the next tab's.
+Each is asked `UpgradeQuest:Keeps` first, the questions `Check` asks, so a
+new reason to drop a quest goes in both. It starts no scan.

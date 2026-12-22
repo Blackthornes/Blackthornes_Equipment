@@ -176,12 +176,26 @@ do
     Quest:TurnOff()
     local wore = env.worn[5]
     env.worn[5] = "item:1001"
+    local function Named(id)
+        return Up(Tab.offer) and Tab.offer.name:GetText():find("item:" .. id, 1, true) ~= nil
+    end
+    Quiet()
+    Tab:Refresh()
+    suite.check("worn meanwhile, First Up is another piece, with no new scan",
+        not Named(1001) and not Named(1004) and scans == 0, Tab.offer.name:GetText())
     Finder:MarkStale()
     Finder:Scan()
     Tab:Refresh()
-    suite.check("worn meanwhile, First Up is another piece", not Up(Tab.offer)
-        or Tab.offer.name:GetText():find("item:1001", 1, true) == nil, Tab.offer.name:GetText())
+    suite.check("nor after one", not Named(1001), Tab.offer.name:GetText())
     env.worn[5] = wore
+    Finder:MarkStale()
+    Finder:Scan()
+    -- What Turn It On would drop is passed over, and what it picks is named.
+    local lighter = Quest.LighterArmor
+    Quest.LighterArmor = function(_, quest) return quest.itemID == 1001 end
+    Tab:Refresh()
+    suite.check("a kept piece Turn It On would drop is not First Up", Named(1004), Tab.offer.name:GetText())
+    Quest.LighterArmor = lighter
     Finder:MarkStale()
     Finder:Scan()
     Quest:TurnOn()

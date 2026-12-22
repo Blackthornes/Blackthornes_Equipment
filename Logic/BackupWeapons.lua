@@ -371,7 +371,7 @@ function Backup:WithPartner(link, result)
     out.replaced = { worn.main }
     -- Weighed with no hit cap, and one of the two is the off hand's.
     out.hitLost, out.comesOff = nil, nil
-    out.goesOff = asPair == "main" and partner.link or link
+    out.goesOff = asPair == "main" and "partner" or "item"
     out.weights = weights
     if worn.score > 0 then
         out.percent = (out.score - worn.score) / worn.score * 100

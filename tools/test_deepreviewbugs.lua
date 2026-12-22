@@ -141,6 +141,34 @@ for _, off in ipairs({ "item:7", "item:1" }) do
     Same("a two-hander against a pair with " .. off, "item:5")
 end
 
+-- The finder judges one text for an item and shows another: the hand it goes
+-- in is what counts, never the text. And a held item in place of an off-hand
+-- weapon has only that weapon's half damage to beat.
+do
+    local FULL = "|cff0070dd|Hitem:3::::::::60|h[Sample Sword]|h|r"
+    local sword = Weapon("INVTYPE_WEAPONOFFHAND", { ITEM_MOD_AGILITY_SHORT = 1 }, 45)
+    class, classFile = "Rogue", "ROGUE"
+    ns = Load({ [16] = "item:1", [17] = "item:2" }, { "item:3", "item:8" }, {
+        ["item:1"] = Weapon("INVTYPE_WEAPON", { ITEM_MOD_AGILITY_SHORT = 40 }, 60),
+        ["item:2"] = Weapon("INVTYPE_WEAPON", { ITEM_MOD_AGILITY_SHORT = 10 }, 40),
+        ["item:3"] = sword, [FULL] = sword,
+        ["item:8"] = { loc = "INVTYPE_HOLDABLE", class = ARMOR, subclass = 0, bind = 0,
+            stats = { ITEM_MOD_AGILITY_SHORT = 60 } },
+    })
+    ns.charDB.spec = "combat"
+    ns.Weights:Changed()
+    local judged = ns.Compare:Judge("item:3")
+    local sum = Sum(ns.Compare:Why(FULL, judged))
+    suite.check("shown by its full link, the words still add up",
+        math.abs(sum - (judged.score - judged.against)) < 1e-6, sum)
+    local held = Same("a held item against an off-hand weapon", "item:8")
+    local weights = held.weights
+    local worn = ns.Compare:ScoreOf("item:2", weights)
+    suite.check("the weapon it replaces counts at half its damage",
+        math.abs(held.against - (worn - ns.Compare:OffHandCut("item:2", weights))) < 1e-6
+        and ns.Compare:OffHandCut("item:2", weights) > 0, held.against)
+end
+
 class, classFile = "Hunter", "HUNTER"
 local function Head(agility, hit)
     return { loc = "INVTYPE_HEAD", class = ARMOR, subclass = 2, bind = 0,

@@ -361,11 +361,14 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
             -- damage, so the held item has that half to beat as well.
             if slot == 17 and heldInOffHand then
                 score = score + self:OffHandCut(link, weights)
-            elseif slot == 17 and OFF_HAND_WEAPONS[equipLoc] then
-                -- Weapon for weapon in the off hand: both deal half their
-                -- damage there. At full damage a weapon that hits harder
-                -- but has fewer stats read as an upgrade, and the pair was
-                -- worse once it went on (bug hunt, 2026-12-15).
+            elseif slot == 17 then
+                -- A weapon in the off hand deals half its damage there, the
+                -- one worn and the new one alike. At full damage a weapon
+                -- that hits harder but has fewer stats read as an upgrade,
+                -- and the pair was worse once it went on (bug hunt,
+                -- 2026-12-15); a better shield or held item read as a
+                -- downgrade (fresh review, 2026-12-22). OffHandCut is 0 for
+                -- anything but a weapon.
                 score = score - self:OffHandCut(worn, weights) + self:OffHandCut(link, weights)
             end
         end
@@ -663,7 +666,7 @@ function Compare:Judge(link, only)
     -- Kept for Why It's Better (Compare:Why), worked out only when shown.
     -- Which of them is the off hand's, going on and coming off.
     result.weights, result.replaced = weights, Compare.WornLinks(replaced)
-    result.goesOff = slot == 17 and link or nil
+    result.goesOff = slot == 17 and "item" or nil
     result.comesOff = (slot == 17 or replaced[2] == 17) and Items:Equipped(17) or nil
 
     if empty then
@@ -1027,13 +1030,13 @@ function Compare:Why(link, result)
             end
         end
     end
-    local off = result.goesOff
-    Add(mine, 1, off == link and IsOffWeapon(link))
+    -- Never by its link: the finder judges one text and shows another.
+    Add(mine, 1, result.goesOff == "item" and IsOffWeapon(link))
     -- A partner it is weighed with goes on too (Logic/BackupWeapons.lua).
     for _, other in ipairs(result.added or {}) do
         local stats = StatsOf(other)
         if not stats then return nil end
-        Add(stats, 1, off == other and off ~= link and IsOffWeapon(other))
+        Add(stats, 1, result.goesOff == "partner" and IsOffWeapon(other))
     end
     local comesOff = result.comesOff
     for _, worn in ipairs(result.replaced or {}) do
