@@ -51,6 +51,25 @@ local judged = Alts:Judge(note, "item:6")
 suite.check("the off-hand axe is no upgrade over the worn pair's off hand", judged == nil,
     judged and tostring(judged.gain))
 
+-- A shield worth more than that axe at half its damage, and less than it at
+-- full, is an upgrade there (fresh review, 2026-12-22).
+note.worn = { [16] = "item:5", [17] = "item:2" }
+local perStr = ns.Weights.WeightOf("strength", weights, false)
+ITEMS["item:7"] = { loc = "INVTYPE_SHIELD", class = 4, subclass = 6,
+    stats = { ITEM_MOD_STRENGTH_SHORT = Compare:ScoreOf("item:2", weights) * 0.75 / perStr } }
+judged = Alts:Judge(note, "item:7")
+suite.check("a shield beats the worn off-hand axe at half its damage", judged ~= nil and judged.gain == 50,
+    judged and tostring(judged.gain))
+
+-- A two-hander has the whole pair to beat, the off hand's half too.
+note.worn = { [16] = "item:5", [17] = "item:4" }
+local mainScore = Compare:ScoreOf("item:5", weights)
+local offScore = Compare:ScoreOf("item:4", weights) - Compare:OffHandCut("item:4", weights)
+ITEMS["item:8"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = AXE2H,
+    stats = W((mainScore + offScore * 0.9) / perStr, 0) }
+judged = Alts:Judge(note, "item:8")
+suite.check("a two-hander worse than the worn pair is no upgrade", judged == nil, judged and tostring(judged.gain))
+
 -- Played on the warrior, the same axe reads the same.
 class, guid, worn = "WARRIOR", "Player-1-0000000B", { [16] = "item:1" }
 ns.charDB.spec = "arms"

@@ -276,7 +276,25 @@ function QuestLearn:LayAll()
         end
     end
     if added and ns.Finder and ns.Finder.MarkStale then pcall(ns.Finder.MarkStale, ns.Finder) end
+    QuestLearn.LetGo(ns.ForeverQuests)
     return added
+end
+
+--- The shipped quests are in Sources once laid. All that is asked of their
+--- own records after that is who may take them (ShippedToBoth,
+--- DungeonQuests' OfferedToBoth), so quests with the same answer share one
+--- small record and the rest is let go.
+function QuestLearn.LetGo(shipped)
+    if type(shipped) ~= "table" then return end
+    local shared = {}
+    for questID, rec in pairs(shipped) do
+        if type(rec) == "table" then
+            local zone = type(rec.zone) == "string" and QuestLearn.HOME_SIDES[rec.zone] and rec.zone or nil
+            local key = tostring(rec.side) .. "|" .. tostring(rec.races) .. "|" .. tostring(zone)
+            shared[key] = shared[key] or { side = rec.side, races = rec.races, zone = zone }
+            shipped[questID] = shared[key]
+        end
+    end
 end
 
 --- How many quests this account has learned.

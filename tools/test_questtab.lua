@@ -105,6 +105,18 @@ suite.check("off, it says what the upgrade quest is", Up(Tab.empty)
 suite.check("and offers to turn it on", Up(Tab.turnOn) and not Up(Tab.pickOne))
 suite.check("the On box is unticked", Tab.onBox:GetChecked() ~= true)
 suite.check("nothing was judged to show that", Worked() == 0, Worked())
+-- What it would start with, and none of the bar that picks from it (2026-12-22).
+suite.check("with no scan yet there is no First Up", not Up(Tab.offer))
+local short = Tab.detail:GetHeight()
+Finder:Scan()
+Quiet()
+Tab:Refresh()
+suite.check("First Up names its first pick", Up(Tab.offer)
+    and Tab.offer.name:GetText():find("First Up: item:1002", 1, true) == 1, Tab.offer.name:GetText())
+suite.check("in a taller box, with no new scan", Tab.detail:GetHeight() > short and scans == 0, scans)
+suite.check("and where it comes from", Tab.offer.under:GetText() ~= "", Tab.offer.under:GetText())
+suite.check("the quest's own switches wait", not Tab.panelLabel:IsShown() and not Tab.sources:IsShown()
+    and not Tab.barRule:IsShown() and not Tab.questBar[1]:IsShown())
 
 --------------------------------------------------------------------------------
 -- 3. On: each source's pick, and the one being worked on
@@ -149,6 +161,46 @@ suite.check("each source kept its own pick", questRow.item:GetText() == "item:10
 -- The quest looks at its kept picks again, as it always has on a change
 -- of source: a judge for each, never a scan.
 suite.check("the click started no scan", scans == 0 and judges <= #Quest.TABS, judges .. " " .. scans)
+suite.check("on, the switches and the sources are back and First Up is gone", Tab.panelLabel:IsShown()
+    and Tab.sources:IsShown() and Tab.questBar[1]:IsShown() and not Up(Tab.offer))
+Quest:TurnOff()
+Tab:Refresh()
+suite.check("off again, First Up names the quest kept, with its gain", Up(Tab.offer)
+    and Tab.offer.name:GetText():find("item:1001", 1, true) ~= nil
+    and Tab.offer.name:GetText():find("+100%", 1, true) ~= nil, Tab.offer.name:GetText())
+Quest:TurnOn()
+Tab:Refresh()
+suite.check("and Turn It On shows that one", Quest:Current().itemID == 1001, Quest:Current().itemID)
+do
+    -- Put on while the quest is off: First Up never names it again.
+    Quest:TurnOff()
+    local wore = env.worn[5]
+    env.worn[5] = "item:1001"
+    local function Named(id)
+        return Up(Tab.offer) and Tab.offer.name:GetText():find("item:" .. id, 1, true) ~= nil
+    end
+    Quiet()
+    Tab:Refresh()
+    suite.check("worn meanwhile, First Up is another piece, with no new scan",
+        not Named(1001) and not Named(1004) and scans == 0, Tab.offer.name:GetText())
+    Finder:MarkStale()
+    Finder:Scan()
+    Tab:Refresh()
+    suite.check("nor after one", not Named(1001), Tab.offer.name:GetText())
+    env.worn[5] = wore
+    Finder:MarkStale()
+    Finder:Scan()
+    -- What Turn It On would drop is passed over, and what it picks is named.
+    local lighter = Quest.LighterArmor
+    Quest.LighterArmor = function(_, quest) return quest.itemID == 1001 end
+    Tab:Refresh()
+    suite.check("a kept piece Turn It On would drop is not First Up", Named(1004), Tab.offer.name:GetText())
+    Quest.LighterArmor = lighter
+    Finder:MarkStale()
+    Finder:Scan()
+    Quest:TurnOn()
+    Tab:Refresh()
+end
 
 do
     local also = Quest:AlsoGood(Quest:Current())

@@ -123,7 +123,18 @@ end
 --- A page built here joins under its tab's key.
 function Gear:AddPage(key, module)
     self.pages[key] = module
-    if self.frame and module.Build then module:Build(self.area) end
+    if self.frame and self.tab == key then self:BuildPage(key) end
+end
+
+--- Build a tab's page the first time it is asked for: the others wait, so
+--- the window's first open makes one page's frames and not every page's.
+function Gear:BuildPage(key)
+    local module = self.pages[key]
+    if not (self.frame and module and module.Build) then return end
+    self.built = self.built or {}
+    if self.built[module] then return end
+    self.built[module] = true
+    module:Build(self.area)
 end
 
 --------------------------------------------------------------------------------
@@ -274,10 +285,6 @@ function Gear:Build()
         Gear:ShowTab(key)
     end, { width = width - Clear() - 12, spread = true })
     self:Lay()
-
-    for _, module in pairs(self.pages) do
-        if module.Build then module:Build(area) end
-    end
 
     frame:Hide()
     return frame
@@ -471,6 +478,7 @@ function Gear:ShowTab(key)
     self.tab = key
     if self.strip then self.strip:Select(key) end
     self:HidePages(key)
+    self:BuildPage(key)
     local module = self.pages[key]
     if not (module and module.Show) then return end
     local was = self.driving
@@ -488,6 +496,8 @@ function Gear:SetTabText(key, text)
     for _, button in ipairs(self.strip and self.strip.tabs or {}) do
         if button.key == key and button.label then button.label:SetText(text) end
     end
+    -- The gold line is as long as the words: laid again when they change.
+    if self.strip and self.tab == key then self.strip:Select(key) end
 end
 
 --- Open the window on a tab (My Gear when none is named), in the one

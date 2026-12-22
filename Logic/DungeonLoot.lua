@@ -34,21 +34,23 @@ local function Sources()
     return ns.Sources
 end
 
---- Every dungeon's drops: [key] = { [itemID] = { boss, chance, forever } }.
---- Laid out once.
+--- Every dungeon's drops: [key] = { [itemID] = { boss, dungeon, chance } }.
+--- A drop seen in game is the data's own row, not a copy of it. Laid out
+--- once.
 function DL:Index()
     if self.index then return self.index end
     local S = Sources()
     local index = {}
     if not S then return index end
-    local function Add(key, itemID, boss, chance, forever)
+    local function Add(key, itemID, boss, chance, row)
         if not (key and itemID and boss) then return end
         local list = index[key] or {}
         index[key] = list
         local kept = list[itemID]
         chance = tonumber(chance) or 0
-        if not kept or forever and not kept.forever or (forever == kept.forever and chance > kept.chance) then
-            list[itemID] = { boss = boss, chance = chance, forever = forever == true }
+        local better = kept and chance > (tonumber(kept[3]) or 0)
+        if not kept or (row and kept.classic) or (better and (row == nil) == (kept.classic == true)) then
+            list[itemID] = row or { boss, key, chance, classic = true }
         end
     end
     for itemID, item in pairs(S.ITEMS or {}) do
@@ -56,13 +58,13 @@ function DL:Index()
         if type(drops) == "table" then
             for i = 1, #drops, 2 do
                 local boss = S.BOSSES and S.BOSSES[drops[i]]
-                if type(boss) == "table" then Add(boss[2], itemID, boss[1], drops[i + 1], false) end
+                if type(boss) == "table" then Add(boss[2], itemID, boss[1], drops[i + 1]) end
             end
         end
     end
     for itemID, seen in pairs(S.FOREVER or {}) do
         for _, drop in ipairs(type(seen) == "table" and seen or {}) do
-            if type(drop) == "table" then Add(drop[2], itemID, drop[1], drop[3], true) end
+            if type(drop) == "table" then Add(drop[2], itemID, drop[1], drop[3], drop) end
         end
     end
     self.index = index
@@ -78,8 +80,11 @@ end
 --- A boss's name to match on: lower case, a leading "The " left off.
 function DL.BossKey(name)
     if type(name) ~= "string" then return nil end
-    return (name:lower():gsub("^the%s+", ""))
+    local key = (name:lower():gsub("^the%s+", ""))
+    return DL.SAME_BOSS[key] or key
 end
+-- Bosses whose drops are noted under another name than the game's list has.
+DL.SAME_BOSS = { ["handler ashka"] = "war handler ashka", ["overseer mugg"] = "overlord mugg" }
 
 --- The dungeons with drops for this side: { key, name, low, high, door,
 --- raid, forever, count }, by level, raids after.
@@ -172,7 +177,7 @@ function DL:Rows(key, armor, stat, upgradesOnly)
     local rows, waiting, upgrades, asked = {}, 0, 0, 0
     local dropped = {}
     for _, drop in pairs(items) do
-        local bossKey = DL.BossKey(drop.boss)
+        local bossKey = DL.BossKey(drop[1])
         if bossKey then dropped[bossKey] = true end
     end
     for itemID, drop in pairs(items) do
@@ -207,7 +212,7 @@ function DL:Rows(key, armor, stat, upgradesOnly)
                 end
                 if upgrade or offUpgrade or not upgradesOnly then
                     rows[#rows + 1] = {
-                        itemID = itemID, link = link, boss = drop.boss, chance = drop.chance,
+                        itemID = itemID, link = link, boss = drop[1], chance = tonumber(drop[3]) or 0,
                         slot = DL.SlotText(link, info), upgrade = upgrade,
                         gain = upgrade and Finder.Shown(result) or nil, result = result,
                         offUpgrade = offUpgrade or nil, offGain = offGain, owned = where,

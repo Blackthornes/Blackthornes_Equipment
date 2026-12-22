@@ -535,6 +535,27 @@ local function LeftWidth()
     return math.max(LEFT_MIN, math.min(LEFT_MAX, math.ceil(widest) + 24))
 end
 
+-- The room a switch takes at the rail's right edge, and a count beside it.
+local RAIL_SWITCH, RAIL_COUNT = 36, 26
+
+--- A rail switch in glass: its name on the left, the switch against the
+--- rail's right edge, so every switch stands in one column.
+-- @return the height its name takes past one line
+local function LineUp(box, inner, room)
+    if not rawget(box, "glassCheckbox") then return 0 end
+    local track, label = rawget(box, "box"), box.label
+    box:SetWidth(inner)
+    local width = inner - (Widgets.SWITCH_WIDTH or RAIL_SWITCH) - 6 - (room or 0) + 4
+    label:SetWidth(width)
+    pcall(label.SetWordWrap, label, true)
+    track:ClearAllPoints()
+    track:SetPoint("RIGHT", box, "RIGHT", 0, 0)
+    local tall = TextHeight(label, "small", width)
+    local over = tall > 16 and tall - 12 or 0
+    if over > 0 then box:SetHeight(18 + over) end
+    return over
+end
+
 function Find:BuildFilters(width)
     local FinderUI = ns.FinderUI
     local panel = Theme.CreatePanel(self.body, "panel", "border")
@@ -563,8 +584,9 @@ function Find:BuildFilters(width)
         end, FinderUI:SourceOn(kind), inner - 24)
         box.kind = kind
         box:SetPoint("TOPLEFT", 12, y)
+        LineUp(box, inner, RAIL_COUNT)
         local count = Theme.CreateLabel(panel, "small", "muted", "RIGHT")
-        count:SetPoint("TOPRIGHT", -12, y - 3)
+        count:SetPoint("TOPRIGHT", rawget(box, "glassCheckbox") and -(12 + RAIL_SWITCH + 8) or -12, y - 3)
         self.sourceBoxes[#self.sourceBoxes + 1] = box
         self.sourceCounts[kind] = count
         y = y - 22
@@ -580,8 +602,9 @@ function Find:BuildFilters(width)
     end, FinderUI:SourceOn(REP), inner - 24)
     rep.kind = REP
     rep:SetPoint("TOPLEFT", 12, y)
+    LineUp(rep, inner, RAIL_COUNT)
     local repCount = Theme.CreateLabel(panel, "small", "muted", "RIGHT")
-    repCount:SetPoint("TOPRIGHT", -12, y - 3)
+    repCount:SetPoint("TOPRIGHT", rawget(rep, "glassCheckbox") and -(12 + RAIL_SWITCH + 8) or -12, y - 3)
     self.sourceBoxes[#self.sourceBoxes + 1] = rep
     self.sourceCounts[REP] = repCount
     y = y - 22
@@ -641,7 +664,7 @@ function Find:BuildFilters(width)
     zone:SetPoint("TOPLEFT", 12, y)
     Tip(zone, L["This Zone Only"], L["Only upgrades from the zone you're in, plus dungeon drops and gear you can make."])
     self.zoneBox = zone
-    y = y - 22
+    y = y - 22 - LineUp(zone, inner)
     -- Solo Quests Only and Quest Level are the upgrade quest's too
     -- (Finder:QuestFilterChanged tells this page, and it looks again).
     local solo = Widgets.CreateCheckbox(panel, L["Solo Quests Only"], function(checked)
@@ -650,7 +673,7 @@ function Find:BuildFilters(width)
     solo:SetPoint("TOPLEFT", 12, y)
     Tip(solo, L["Solo Quests Only"], L["Hides quests that need a group, and the quests after them. Elite kills count as group quests."])
     self.soloBox = solo
-    y = y - 22
+    y = y - 22 - LineUp(solo, inner)
     local now = Widgets.CreateCheckbox(panel, L["Only What I Can Get Now"], function(checked)
         FinderUI:SetGetNowOnly(checked)
         Find.offset = 0
@@ -658,7 +681,7 @@ function Find:BuildFilters(width)
     end, FinderUI:GetNowOnly(), width - 16)
     now:SetPoint("TOPLEFT", 12, y)
     self.nowBox = now
-    y = y - 28
+    y = y - 28 - LineUp(now, inner)
 
     local levelLabel = Theme.CreateLabel(panel, "small", "muted")
     levelLabel:SetPoint("TOPLEFT", 12, y)
@@ -2279,7 +2302,7 @@ function Find:Present(found, why)
     state.why = why
     self.state = state
     self:SyncSpec()
-    self.note:SetText(found and L["Updated when your gear changed"] or "")
+    self.note:SetText("")
     self:Narrow()
     return state
 end
@@ -2313,6 +2336,13 @@ function Find:LookOff(ahead)
         if off then Find.offFound, Find.offFor = off, ahead end
         if Find.lastFound then Find:Present(Find.lastFound, Find.lastWhy) end
     end)
+end
+
+--- A new scan is in while the page is out of sight: the old one goes.
+function Find:LetGo()
+    if self:IsShown() then return end
+    self.state, self.lastFound, self.lastWhy = nil, nil, nil
+    self.shown, self.aheadFound, self.aheadKey = {}, nil, nil
 end
 
 function Find:Refresh()

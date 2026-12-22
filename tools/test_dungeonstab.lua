@@ -234,6 +234,55 @@ suite.check("the quests stay", text:find("Leaders of the Fang", 1, true) ~= nil,
 Click(Tab.onlyBox)
 suite.check("unticked, they come back", Lines():find("item:1003", 1, true) ~= nil)
 
+--------------------------------------------------------------------------------
+-- 4b. Other mobs fold into one row (2026-12-22)
+--------------------------------------------------------------------------------
+
+ns.FOREVER_BOSSES = { ["43"] = { "Lord Test", "Silent Test", "Hidden Test" } }
+Tab:Refresh()
+text = Lines()
+suite.check("a boss on the game's list keeps its own drops", text:find("boss:Lord Test||\ndrop:item:1001", 1, true) ~= nil, text)
+suite.check("the bosses nobody saw drop gear share one line",
+    text:find("boss:Loot Not Seen Yet||\nnote:Silent Test, Hidden Test||", 1, true) ~= nil, text)
+suite.check("everyone else is one row with its upgrades", text:find("others:Other Mobs||1 upgrade", 1, true) ~= nil
+    and text:find("Lady Test", 1, true) == nil and text:find("item:1002", 1, true) == nil, text)
+suite.check("in that order, the quests last", text:find("Lord Test", 1, true) < text:find("Loot Not Seen Yet", 1, true)
+    and text:find("Loot Not Seen Yet", 1, true) < text:find("Other Mobs", 1, true)
+    and text:find("Other Mobs", 1, true) < text:find("Quests Inside", 1, true), text)
+Quiet()
+Click(LineRow("Other Mobs"), "LeftButton")
+text = Lines()
+suite.check("a click opens it under itself", text:find("others:Other Mobs||1 upgrade\nboss:Lady Test||\ndrop:item:1002", 1, true) ~= nil
+    and text:find("item:1003", 1, true) ~= nil, text)
+suite.check("with no new scan", scans == 0, scans)
+local mob = LineRow("Lady Test")
+local function At(name) return rawget(LineRow(name).name, "_point")[2] end
+suite.check("its mobs step in past its words", At("Lady Test") > At("Other Mobs"), At("Lady Test"))
+suite.check("a boss's row does not", At("Lord Test") == 12, At("Lord Test"))
+Click(LineRow("Other Mobs"), "LeftButton")
+suite.check("a second click shuts it", LineRow("Lady Test") == nil)
+local function Type(text)
+    local edit = Tab.findBox.editBox
+    edit:SetText(text)
+    edit:GetScript("OnTextChanged")(edit, true)
+end
+Type("lady")
+text = Lines()
+suite.check("typing in Find reaches inside it, so a find is never hidden",
+    text:find("others:Other Mobs", 1, true) ~= nil and LineRow("Lady Test") ~= nil
+    and LineRow("item:1002") ~= nil and LineRow("Lord Test") == nil, text)
+suite.check("and the count is of every drop", Tab.foot:GetText():find("2 of 5 shown", 1, true) ~= nil, Tab.foot:GetText())
+Type("lord")
+suite.check("with nothing in it that matches the row is gone", LineRow("Other Mobs") == nil and LineRow("Lord Test") ~= nil, Lines())
+Type("")
+suite.check("and it shuts again after", LineRow("Lady Test") == nil and LineRow("Other Mobs") ~= nil, Lines())
+Click(Tab.onlyBox)
+suite.check("Upgrades Only folds nothing", LineRow("Other Mobs") == nil and LineRow("Lady Test") ~= nil, Lines())
+Click(Tab.onlyBox)
+ns.FOREVER_BOSSES = {}
+Tab:Refresh()
+suite.check("a dungeon with no boss list folds nothing", LineRow("Other Mobs") == nil and LineRow("Lady Test") ~= nil)
+
 Click(Tab.hideBox)
 suite.check("Hide Finished Quests is the old tab's saved choice", ns.db.dungeonQuestsHideDone == true)
 suite.check("the finished quest goes", LineRow("Serpentbloom") == nil and LineRow("Leaders of the Fang") ~= nil)

@@ -301,7 +301,7 @@ local function Capped(self, weights, score, hit, hitValue, against, wornHit, wor
     local lose = self:HitCapFor(weights, wornHit)
     if not lose then return score, against, false end
     local off, wornOff = lose(hit, hitValue), lose(wornHit, wornValue)
-    return score - off, math.max(0, (against or 0) - wornOff), off > 0 or wornOff > 0
+    return score - off, math.max(0, (against or 0) - wornOff), off > 0 or wornOff > 0, off - wornOff
 end
 Compare.Capped = Capped
 
@@ -361,11 +361,14 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
             -- damage, so the held item has that half to beat as well.
             if slot == 17 and heldInOffHand then
                 score = score + self:OffHandCut(link, weights)
-            elseif slot == 17 and OFF_HAND_WEAPONS[equipLoc] then
-                -- Weapon for weapon in the off hand: both deal half their
-                -- damage there. At full damage a weapon that hits harder
-                -- but has fewer stats read as an upgrade, and the pair was
-                -- worse once it went on (bug hunt, 2026-12-15).
+            elseif slot == 17 then
+                -- A weapon in the off hand deals half its damage there, the
+                -- one worn and the new one alike. At full damage a weapon
+                -- that hits harder but has fewer stats read as an upgrade,
+                -- and the pair was worse once it went on (bug hunt,
+                -- 2026-12-15); a better shield or held item read as a
+                -- downgrade (fresh review, 2026-12-22). OffHandCut is 0 for
+                -- anything but a weapon.
                 score = score - self:OffHandCut(worn, weights) + self:OffHandCut(link, weights)
             end
         end
@@ -654,14 +657,17 @@ function Compare:Judge(link, only)
     end
 
     -- Hit past the cap counts for less, on this item and on what it replaces.
-    score, against, result.hitCapped = Capped(self, weights, score, hit, hitValue, against, wornHit, wornValue)
+    score, against, result.hitCapped, result.hitLost = Capped(self, weights, score, hit, hitValue, against, wornHit, wornValue)
     -- A set bonus the swap would finish counts for it, one it would break
     -- counts against it.
     local replaced = ReplacedSlots(info.equipLoc, slot, shieldTank)
     score, against = WithSets(link, replaced, weights, score, against, result)
     result.score, result.against, result.empty = score, against, empty
     -- Kept for Why It's Better (Compare:Why), worked out only when shown.
+    -- Which of them is the off hand's, going on and coming off.
     result.weights, result.replaced = weights, Compare.WornLinks(replaced)
+    result.goesOff = slot == 17 and "item" or nil
+    result.comesOff = (slot == 17 or replaced[2] == 17) and Items:Equipped(17) or nil
 
     if empty then
         result.verdict = "upgrade"
@@ -990,6 +996,12 @@ local function StatsOf(link)
     return stats
 end
 
+-- A weapon that can be held in the off hand (not a shield or a book).
+local function IsOffWeapon(link)
+    local info = Items:Info(link)
+    return info ~= nil and OFF_HAND_WEAPONS[info.equipLoc] == true
+end
+
 --- What changes when the item goes on, for the spec it was judged for:
 --- each stat that spec weighs and that goes up or down, with what the
 --- change is worth to it. Gains first, then losses, each biggest first.
@@ -1004,9 +1016,11 @@ function Compare:Why(link, result)
     local ranged = info and RANGED[info.equipLoc] or false
     local weights = result.weights
     local by = {}
-    local function Add(stats, sign)
+    -- `held` is true for a weapon in the off hand, which deals half its damage.
+    local function Add(stats, sign, held)
         for name, value in pairs(stats) do
             local weight = type(value) == "number" and Weights.WeightOf(name, weights, ranged)
+            if held and name == "dps" and weight then value = value * Compare.OFF_HAND_DAMAGE end
             if type(weight) == "number" and weight > 0 then
                 local key = WHY_SAME[name] or name
                 local change = by[key] or { key = key, amount = 0, worth = 0 }
@@ -1016,18 +1030,24 @@ function Compare:Why(link, result)
             end
         end
     end
-    Add(mine, 1)
+    -- Never by its link: the finder judges one text and shows another.
+    Add(mine, 1, result.goesOff == "item" and IsOffWeapon(link))
     -- A partner it is weighed with goes on too (Logic/BackupWeapons.lua).
     for _, other in ipairs(result.added or {}) do
         local stats = StatsOf(other)
         if not stats then return nil end
-        Add(stats, 1)
+        Add(stats, 1, result.goesOff == "partner" and IsOffWeapon(other))
     end
+    local comesOff = result.comesOff
     for _, worn in ipairs(result.replaced or {}) do
         local stats = StatsOf(worn)
         if not stats then return nil end
-        Add(stats, -1)
+        Add(stats, -1, comesOff == worn and IsOffWeapon(worn))
+        -- The same weapon in both hands: only one of them is in the off hand.
+        if comesOff == worn then comesOff = nil end
     end
+    -- Hit past the cap is worth less.
+    if by.hit and result.hitLost then by.hit.worth = by.hit.worth - result.hitLost end
     local changes = {}
     for key, change in pairs(by) do
         if math.abs(change.amount) > 1e-6 and math.abs(change.worth) > 1e-6 then

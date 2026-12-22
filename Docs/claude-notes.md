@@ -5498,3 +5498,73 @@ restarted since the art came.
   headings and the step a list is on keep `SortArrow`. The arrow on bag,
   loot and reward icons is `UpgradeBadge` (`UI/BagIcons.lua`), tinted `good`,
   or `offSpec` for the other spec. `tools/test_gainarrow.lua` tells them apart.
+
+## Deep review: fixes, speed, screens (2026-12-22)
+
+**Fixes**, each in `tools/test_deepreviewbugs.lua`:
+
+- `MakeOutfit` (`Logic/OffSpec.lua`) tries every main hand with its best
+  partner and keeps the best pair. The best main hand alone could take the
+  one weapon the off hand needed.
+- `Enchants:StatsOf` and `ScoreOf` take the slot: weapon damage counts half
+  in slot 17. That enchants are halved there like the weapon is assumed for
+  Forever, not seen.
+- `Compare:Why` takes off what the hit cap took (`result.hitLost`) and halves
+  the damage of the weapon going into the off hand (`result.goesOff`, "item"
+  or its "partner") and the one coming out of it (`comesOff`), so the words
+  add up to the verdict's gain. A verdict made from another
+  (`Backup:WithPartner`) sets all three.
+- A shield or held item in place of an off-hand weapon has that weapon's half
+  damage to beat, not all of it (`Compare:Against`, `Alts`).
+- `UpgradeQuest.Worn` asks `Items:WornNow` as well as `Equipped`, which
+  answers with the Main Spec's pieces while the Off Spec's gear is on.
+- Also Good is kept by the count of ignored pieces too.
+- `Alts.GearIn` passes over a soulbound copy without calling the piece seen.
+- `DungeonLoot.SAME_BOSS`: a boss whose drops are noted under another name
+  than the game's list has. A new such pair is one line there.
+
+**Speed and memory**, in `tools/test_firstopen.lua`:
+
+- `Gear:BuildPage(key)` builds a tab's page when it is first shown. Code that
+  reaches into another tab's frames must allow for a page not built yet.
+- `Data/ForeverDrops.lua` leaves out what nobody can wear. Always run
+  `tools/forever_drops.py` with `--tables`, or those rows come back.
+- `QuestLearn.LetGo`: after `LayAll`, `ns.ForeverQuests` says only `side`,
+  `races` and a home `zone` for each quest, one record shared by many. Read
+  anything else from `Sources.QUESTS`, and never write to a record.
+- `DungeonLoot:Index()` rows are `Sources.FOREVER`'s own: `{ mob, dungeon,
+  chance }`, with `classic = true` on one made from Classic's data. Never
+  write to them.
+- `MyGear:LetGo()` and `Find:LetGo()` drop a page's old scan when a new one
+  is in and the page is out of sight (`Finder:Build`).
+- In the fake game: first open 696 frames and 73 ms, now 226 and 25 ms; held
+  after load 19.8 MB, now 17.7; after the first open 52.5, now 34.8; after
+  every tab, a swap and a level 59.0, now 53.8.
+
+**Dungeons.** `Dungeons:Lines` shows the bosses on the game's list
+(`ns.FOREVER_BOSSES`) first, then "Loot Not Seen Yet" with their names on one
+line, then one "Other Mobs" row that opens on a click (`othersOpen`, not
+saved), then the quests. What is inside it is always read, marked `inside`;
+`Dungeons.Match` leaves it out while folded and looks through it for Find. Never tell a boss by its
+drop rate: a few kills read as 100%. Upgrades Only and a dungeon with no
+list fold nothing.
+
+**My Gear.** The list's gains are three columns (`MyGear.ListGains`), each as
+wide as its heading with the sort mark in the player's language. Best Upgrade
+names the bigger of the bags' piece and the one to get (`ListBest`). The
+figure's color key is one line along the top (`PlaceKeys`). The hint is Gear
+Road's only.
+
+**Swap Your Weapons.** `MyGear.SwapGain()` is the gain, in percent, of
+holding the two worn weapons the other way round: both fit either hand, 1% or
+more, never when the off hand's is the faster. Its card stands where Ready
+Now does when nothing is ready. `MyGear:SwapHands()` picks up slot 17 and
+then 16; the button is grey in a fight. Not yet tried in the real game.
+Tested in `tools/test_swapweapons.lua`.
+
+**Find Upgrades** in glass: `LineUp` puts the rail's switches in one column
+with the counts left of them. **Upgrade Quest** while off: `Tab:PaintOffer`
+shows `Tab.FirstUp()`: the quest kept on the tab it was left on, else what
+`UpgradeQuest:Choose` picks for it from the last scan, else the next tab's.
+Each is asked `UpgradeQuest:Keeps` first, the questions `Check` asks, so a
+new reason to drop a quest goes in both. It starts no scan.

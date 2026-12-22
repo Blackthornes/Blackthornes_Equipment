@@ -248,6 +248,55 @@ suite.check("slots with nothing sort last", MyGear.state.slots[last].mark == nil
 MyGear:SortBy("best")
 suite.check("a second click turns it round", MyGear.state.slots[MyGear.listRows[1].slot].mark ~= nil
     and MyGear.listRows[1].slot ~= 1, MyGear.listRows[1].slot)
+-- In Bags, To Get and Enchant each say their own gain (2026-12-22).
+do
+    local function RowOf(slot)
+        for _, row in ipairs(MyGear.listRows) do if row:IsShown() and row.slot == slot then return row end end
+    end
+    for slot, info in pairs(MyGear.state.slots) do
+        local row = RowOf(slot)
+        if row then
+            local bags, get = MyGear.ListGains(info)
+            suite.check("slot " .. slot .. " says what is in the bags", row.gains.bags:GetText() == MyGear.Badge(bags))
+            suite.check("slot " .. slot .. " says what is to get", row.gains.get:GetText() == MyGear.Badge(get))
+        end
+    end
+    local chest = RowOf(5)
+    suite.check("the chest has one in the bags", chest.gains.bags:GetText():find("+", 1, true) == 1, chest.gains.bags:GetText())
+    local best, result = MyGear.ListBest(MyGear.state.slots[5])
+    for _, one in ipairs({ MyGear.state.slots[5].owned[1] or false, MyGear.state.slots[5].now or false }) do
+        if one then
+            suite.check("Best Upgrade names the bigger of the two", Finder.Shown(result) >= Finder.Shown(one.result),
+                best)
+        end
+    end
+    for _, key in ipairs({ "bags", "get", "enchant" }) do
+        MyGear.sortKey, MyGear.sortFlip = nil, false
+        MyGear:SortBy(key)
+        local before
+        for _, row in ipairs(MyGear.listRows) do
+            local value = MyGear.SortValue(MyGear.state.slots[row.slot], key, 0)
+            suite.check(key .. " sorts the biggest first, nothing last",
+                before == nil or value == nil or (before ~= false and before >= value), row.slot)
+            before = value or false
+        end
+    end
+    local function Head(key) for _, head in ipairs(MyGear.heads) do if head.key == key then return head end end end
+    for _, key in ipairs({ "bags", "get", "enchant" }) do
+        local head = Head(key)
+        suite.check(key .. " has room for its heading and the sort mark",
+            head:GetWidth() >= ns.Theme.TextWidth("tiny", head.label:GetText()) + 12, head:GetWidth())
+    end
+    local offOnly = { owned = {}, offNow = { link = "item:1", result = { percent = 5, verdict = "upgrade" } } }
+    local _, get, _, tone = MyGear.ListGains(offOnly)
+    suite.check("a gain for the Off Spec alone is blue", get == offOnly.offNow.result and tone == "offSpec", tone)
+    offOnly.later = { link = "item:2", result = { percent = 9, verdict = "upgrade" } }
+    _, get, _, tone = MyGear.ListGains(offOnly)
+    suite.check("one for later is amber", get == offOnly.later.result and tone == "warn", tone)
+    suite.check("an enchant someone else makes is amber", MyGear.EnchantTone({ source = { state = "other" } }) == "warn"
+        and MyGear.EnchantTone({ source = { state = "can" } }) == "good")
+end
+
 judges = 0
 MyGear:SortBy("worn")
 MyGear.listRows[1]:GetScript("OnClick")(MyGear.listRows[1], "LeftButton")
@@ -381,7 +430,9 @@ do
     box:GetScript("OnClick")(box)
     suite.check("unticking Show My Character saves it", ns.db.showMyCharacter == false)
     suite.check("and brings the ring back", not model:IsShown() and MyGear.dots[1]:IsShown()
-        and MyGear.ratingLabel:IsShown() and MyGear.hint:IsShown())
+        and MyGear.ratingLabel:IsShown())
+    suite.check("the color key stays along the top", rawget(MyGear.keyWords.warn.words, "_point")[1] == "TOPRIGHT"
+        and not MyGear.hint:IsShown())
     local back = rawget(MyGear.offLabel, "_point")
     suite.check("and the spec choices back under the ring", back and back[1] == "TOP" and back[2] == MyGear.specChoice)
     count = #calls

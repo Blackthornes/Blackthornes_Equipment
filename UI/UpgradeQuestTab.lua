@@ -157,6 +157,15 @@ end
 function Tab.OverText(quest)
     local slotName = ns.Enchants and ns.Enchants.SlotName and ns.Enchants.SlotName(quest.slot) or ""
     local worn = quest.slot and ns.Items.Equipped and ns.Items:Equipped(quest.slot)
+    -- Followed for the Off Spec: named against the Off Spec's own piece.
+    local OffSpec, logic = ns.OffSpec, Logic()
+    if quest.slot and OffSpec and OffSpec:On() and logic and logic:OffWanted(quest) then
+        local okMain, main = pcall(ns.Compare.Judge, ns.Compare, quest.link)
+        local okOff, outfit = pcall(OffSpec.Outfit, OffSpec)
+        if okMain and type(main) == "table" and main.verdict ~= "upgrade" and okOff and outfit then
+            worn = outfit[quest.slot] or nil
+        end
+    end
     if worn then
         local name = ns.Items.ShowLink(worn)
         if slotName ~= "" then return L.Format("over %s, %s", name, slotName) end
@@ -373,13 +382,17 @@ function Tab:BuildBars(page)
     end, not (ns.SmallPanel and ns.SmallPanel:IsOff()))
     show:SetPoint("TOPRIGHT", -PAD, y)
     self.panelBox = show
+    -- What the quest may pick from has nothing to do while it is off.
+    self.questBar = { zone, swap, solo, levelLabel, levels, show }
     local showLabel = Theme.CreateLabel(page, "small", "muted", "RIGHT")
     showLabel:SetPoint("RIGHT", show, "LEFT", -8, 0)
     showLabel:SetText(L["Panel:"])
+    self.panelLabel = showLabel
 
     local rule = Theme.CreateDivider(page, "border")
     rule:SetPoint("TOPLEFT", PAD, y - 26)
     rule:SetPoint("TOPRIGHT", -PAD, y - 26)
+    self.barRule = rule
     return -(y - 26) + 8
 end
 
@@ -826,12 +839,100 @@ local function StepNote(step, now)
     return table.concat(lines, "\n")
 end
 
+local OFFER_WIDTH = 660
+
+--- How many of a tab's picks First Up looks through for one that holds.
+local FIRST_UP_TRIES = 10
+
+--- What Turn It On would show, from the last scan (never a new one): the
+--- quest kept from last time on the tab it was left on, else that tab's
+--- pick, else the first tab that has one. The scan may be from before a
+--- gear change, so each is asked again and a worn or beaten one passed over.
+-- @return { pick, source }, its gain and the gain's color key; or nil
+function Tab.FirstUp()
+    local logic, finder = Logic(), ns.Finder
+    local found = finder and finder.latest
+    local except = {}
+    for itemID in pairs(logic:LetGoNow() or {}) do except[itemID] = true end
+
+    local function Kept(tab)
+        local quest = logic:QuestOn(tab)
+        if not quest then return nil end
+        if logic:Keeps(quest) then
+            return { pick = quest, source = quest.source }, quest.howMuch, logic:OffWanted(quest) and "offSpec" or "good"
+        end
+        except[quest.itemID] = true
+    end
+    local function Chosen(tab)
+        for _ = 1, found and FIRST_UP_TRIES or 0 do
+            local best = logic:Choose(found, except, tab)
+            if not best then return nil end
+            local pick = best.pick
+            local quest = { itemID = pick.itemID, link = pick.link, source = best.source }
+            if logic:Keeps(quest) then
+                return best, quest.howMuch or pick.result and ns.MyGear.Badge(pick.result),
+                    ns.MyGear.Later(pick) and "warn" or "good"
+            end
+            except[pick.itemID] = true
+        end
+    end
+    local function On(tab)
+        local first, gain, tone = Kept(tab)
+        if first then return first, gain, tone end
+        return Chosen(tab)
+    end
+
+    if not logic.IsTab(ns.charDB and ns.charDB.upgradeQuestTab) then return Chosen(nil) end
+    local picked = logic:PickedTab()
+    local first, gain, tone = On(picked)
+    -- A tab picked by hand shows, empty or not (UpgradeQuest:Tab).
+    if first or logic.handPicked == picked then return first, gain, tone end
+    for _, each in ipairs(logic.TABS) do
+        if each.key ~= picked and logic:TabShown(each.key) then
+            first, gain, tone = On(each.key)
+            if first then return first, gain, tone end
+        end
+    end
+end
+
+--- While the quest is off: its first upgrade, with Turn It On under it.
+function Tab:PaintOffer(y)
+    local first, gain, tone = Tab.FirstUp()
+    local pick = first and first.pick
+    if not self.offer then
+        local offer = CreateFrame("Frame", nil, self.detail)
+        offer:SetHeight(40)
+        offer.icon = Theme.CreateItemIcon(offer, 30)
+        offer.icon:SetPoint("LEFT", 0, 0)
+        offer.name = Theme.CreateLabel(offer, "normal", "text")
+        offer.name:SetPoint("TOPLEFT", 40, -5)
+        offer.under = Theme.CreateLabel(offer, "tiny", "muted")
+        offer.under:SetPoint("TOPLEFT", 40, -21)
+        self.offer = offer
+    end
+    local offer = self.offer
+    offer:SetShown(pick ~= nil)
+    -- The box ends under Turn It On, a First Up line above it or not.
+    self.detail:SetHeight(y + (pick and 50 or 0) + self.turnOn:GetHeight() + 14)
+    if not pick then return end
+    offer:ClearAllPoints()
+    offer:SetPoint("TOPLEFT", 16, -y)
+    offer:SetPoint("RIGHT", self.detail, "RIGHT", -16, 0)
+    Theme.SetItemIcon(offer.icon, pick.link)
+    offer.name:SetText(L["First Up:"] .. " " .. ns.Items.ShowLink(pick.link) .. "  "
+        .. (gain and Colored(tone, gain) or ""))
+    offer.under:SetText(first.source and ns.FinderUI.SourceLine(first.source) or "")
+    self.turnOn:ClearAllPoints()
+    self.turnOn:SetPoint("TOPLEFT", 16, -(y + 50))
+end
+
 function Tab:PaintDetail()
     local logic = Logic()
     local on = QuestOn()
     local quest = on and logic:Current() or nil
     self.turnOn:Hide()
     self.pickOne:Hide()
+    if self.offer then self.offer:Hide() end
     if not quest then
         HideDetail(self)
         local text
@@ -851,6 +952,7 @@ function Tab:PaintDetail()
             button:SetPoint("TOPLEFT", 16, -below)
             button:Show()
         end
+        if not on then self:PaintOffer(below) end
         return
     end
     self.empty:Hide()
@@ -1116,6 +1218,19 @@ function Tab:Refresh()
     self.views:Select(view, true)
     self.questView:SetShown(view == "quest")
     self.listView:SetShown(view ~= "quest")
+    local on = QuestOn()
+    for _, part in ipairs(self.questBar) do part:SetShown(on or view ~= "quest") end
+    self.panelLabel:SetShown(on or view ~= "quest")
+    self.barRule:SetShown(on or view ~= "quest")
+    self.sources:SetShown(on)
+    self.detail:ClearAllPoints()
+    if on then
+        self.detail:SetPoint("TOPLEFT", self.leftWidth + 10, 0)
+        self.detail:SetPoint("BOTTOMRIGHT", 0, 0)
+    else
+        self.detail:SetPoint("TOPLEFT", 0, 34)
+        self.detail:SetWidth(OFFER_WIDTH)
+    end
     if view == "quest" then
         self:PaintSources()
         self:PaintDetail()

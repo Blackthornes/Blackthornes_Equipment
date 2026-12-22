@@ -1977,6 +1977,11 @@ function Finder:Build(only, ahead, pause, wide)
     -- the upgrade quest and the small panel read stays the Main Spec's.
     if not only and reach == level and not self.offPass then
         self.latest, self.latestAt, self.latestKey = found, self.Now(), judgedKey
+        -- A page out of sight lets the scan before this one go; it reads
+        -- this one when it shows again.
+        for _, page in ipairs({ ns.MyGear or false, ns.FindUpgrades or false }) do
+            if page and page.LetGo then pcall(page.LetGo, page) end
+        end
         self.latestAnswers = answersAt
         -- A whole scan with nothing changed meanwhile is up to date, whoever
         -- made it, so the upgrade quest and the character sheet read this

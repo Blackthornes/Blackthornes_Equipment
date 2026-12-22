@@ -2,10 +2,11 @@
 
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lupa import lua51  # noqa: E402
-from forever_drops import FACTS, collect, load_facts, render  # noqa: E402
+from forever_drops import FACTS, collect, load_facts, render, table_not_worn, worn_only  # noqa: E402
 
 checks = 0
 failures = 0
@@ -114,6 +115,15 @@ expect("the facts list no favor gear as a boss drop", not listed.intersection(FA
 shipped = open(os.path.join(os.path.dirname(FACTS), "..", "Data", "ForeverDrops.lua"), encoding="utf-8").read()
 expect("the shipped drops list no favor gear",
        not any(f"[{i}] = {{" in shipped for i in FAVOR_GEAR))
+
+# What nobody wears stays out of the file (2026-12-22): cloth, bags, ammo.
+with tempfile.TemporaryDirectory() as tables:
+    with open(os.path.join(tables, "Item.csv"), "w", encoding="utf-8") as f:
+        f.write("ID,InventoryType\n1,0\n2,5\n3,18\n4,24\n5,27\n6,28\n")
+    not_worn = table_not_worn(tables)
+expect("cloth, bags, ammo and quivers go in no gear slot", not_worn == {1, 3, 4, 5})
+expect("gear, and an item the tables lack, stay",
+       sorted(worn_only({i: {} for i in (1, 2, 3, 4, 5, 6, 7)}, not_worn)) == [2, 6, 7])
 
 nothing, none = collect(sources, lua.execute("return {}"))
 expect("the facts file is in the repo and names no site",

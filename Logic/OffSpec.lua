@@ -284,12 +284,15 @@ local function MakeOutfit(weights, only)
         if (a.worn ~= nil) ~= (b.worn ~= nil) then return a.worn ~= nil end
         return (a.where or a.worn or 0) < (b.where or b.worn or 0)
     end)
-    local main = mains[1]
-    local off
-    for _, piece in ipairs(offs) do
-        if piece ~= main then off = piece break end
+    local main, off, pair = nil, nil, -1
+    for _, first in ipairs(#mains > 0 and mains or { false }) do
+        local partner
+        for _, piece in ipairs(offs) do
+            if piece ~= first then partner = piece break end
+        end
+        local sum = (first and first.score or 0) + (partner and (partner.offScore or partner.score) or 0)
+        if sum > pair then main, off, pair = first or nil, partner, sum end
     end
-    local pair = (main and main.score or 0) + (off and (off.offScore or off.score) or 0)
     local two = twoHands[1]
     if two and (not (main or off) or two.score > pair) then
         slots[16], slots[17] = two.link, false

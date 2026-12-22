@@ -72,8 +72,10 @@ local MODEL_REACH = 24
 -- One line of the list view, and its columns.
 local LIST_HEAD = 22
 local LIST_ROW = 24
-local LIST_SLOT = 96
-local LIST_WORN = 220
+-- A line whose piece needs two lines of words.
+local LIST_TALL = 31
+local LIST_GAIN = 44
+local LIST_GAP = 4
 
 -- The slot's side: its head, then rows that grow to fit.
 local HEAD = 56
@@ -244,6 +246,49 @@ function MyGear.OffWorn()
     return nil
 end
 
+-- A swap worth less than this (percent) is not told.
+MyGear.SWAP_LEAST = 1
+
+--- What the two weapons worn would gain held the other way round, in whole
+--- percent, or nil: both must fit either hand, and the one in the off hand
+--- must not be the faster (a slow main hand is worth more to some classes).
+function MyGear.SwapGain()
+    local Items, Compare = ns.Items, ns.Compare
+    local main, off = Items:WornNow(MAIN_HAND), Items:WornNow(OFF_HAND)
+    if not (main and off) then return nil end
+    local a, b = Items:Info(main), Items:Info(off)
+    if not (a and b and a.equipLoc == "INVTYPE_WEAPON" and b.equipLoc == "INVTYPE_WEAPON") then return nil end
+    -- Inside the pcall to the end: an instance can hand out secret numbers.
+    local read, slower = pcall(function()
+        local mainSpeed, offSpeed = _G.UnitAttackSpeed("player")
+        return offSpeed >= mainSpeed - 0.05
+    end)
+    if not (read and slower) then return nil end
+    local weights = Weights:ForPlayer()
+    if not weights then return nil end
+    local mainScore, offScore = Compare:ScoreOf(main, weights), Compare:ScoreOf(off, weights)
+    if not (mainScore and offScore) then return nil end
+    local now = mainScore + offScore - Compare:OffHandCut(off, weights)
+    local swapped = mainScore + offScore - Compare:OffHandCut(main, weights)
+    if now <= 0 then return nil end
+    local percent = (swapped - now) / now * 100
+    return percent >= MyGear.SWAP_LEAST and math.floor(percent + 0.5) or nil
+end
+
+local function InFight()
+    return type(InCombatLockdown) == "function" and InCombatLockdown() and true or false
+end
+
+--- Swap Them: the two weapons change hands, on a click and never in a fight
+--- (the button is grey through one).
+function MyGear:SwapHands()
+    if InFight() then return end
+    if not (_G.PickupInventoryItem and MyGear.SwapGain()) then return end
+    if GetCursorInfo and GetCursorInfo() then return end
+    pcall(_G.PickupInventoryItem, OFF_HAND)
+    pcall(_G.PickupInventoryItem, MAIN_HAND)
+end
+
 --- The page from a scan. With the Off Spec's gear on (`MyGear.OffWorn`)
 --- the page follows it (a Discord report on 2.1.1): pass the Off Spec's
 --- scan as `found`; slots show what is worn, and Ready Now lists the Off
@@ -334,6 +379,8 @@ function MyGear:Read(found, off)
         local info = Items:Info(main.link)
         if info and info.equipLoc == "INVTYPE_2HWEAPON" then off.held = true end
     end
+
+    if not offWorn then state.swap = MyGear.SwapGain() end
 
     local training = ns.ClassTraining
     if training and training:IsOn() then
@@ -456,6 +503,12 @@ function MyGear:BuildCards()
     }
 end
 
+--- The first card's button: grey in a fight while it offers a swap.
+function MyGear:PaintSwap(fighting)
+    local button = self.cards and self.cards.ready.button
+    if button then button:SetDimmed(self.swapShown and fighting) end
+end
+
 --- The cards as the state has them, left to right, numbered in order.
 -- @return how many show
 function MyGear:PaintCards(state)
@@ -463,10 +516,17 @@ function MyGear:PaintCards(state)
     local shown = {}
 
     local ready = #state.ready
+    self.swapShown = ready == 0 and state.swap ~= nil
+    self:PaintSwap(InFight())
     if ready > 0 then
         SetCard(cards.ready, L["Ready Now"],
             ready == 1 and L["1 upgrade in your bags."] or L.Format("%d upgrades in your bags.", ready),
             ready == 1 and L["Put It On"] or L["Put Them On"], function() MyGear:PutThemOn() end)
+        shown[#shown + 1] = cards.ready
+    elseif state.swap then
+        SetCard(cards.ready, L["Swap Your Weapons"],
+            L["Your harder hitter is in your off hand."] .. "  " .. Colored("good", ("+%d%%"):format(state.swap)),
+            L["Swap Them"], function() MyGear:SwapHands() end)
         shown[#shown + 1] = cards.ready
     end
 
@@ -484,7 +544,7 @@ function MyGear:PaintCards(state)
     if training then
         local words = training.count == 1 and L["1 spell to train."]
             or L.Format("%d spells to train.", training.count)
-        SetCard(cards.trainer, L["At the Trainer"], words .. "  " .. training.cost,
+        SetCard(cards.trainer, L["At the Trainer"], words .. "\n" .. training.cost,
             L["Take Me There"], function()
                 if ns.ClassTraining then ns.ClassTraining:ShowTheWay() end
             end)
@@ -996,26 +1056,27 @@ function MyGear:PlaceMiddle()
         self.offChoice:SetPoint("TOP", self.offLabel, "BOTTOM", 0, -6)
     end
 
-    -- The key: three lines under the spec choices, or one line along the
-    -- top beside View, in place of "Click a slot".
-    local keys, anchor = self.keyOrder, self.offChoice
-    for index = 1, #keys do
-        local key = self.keyWords[keys[on and (#keys - index + 1) or index][1]]
-        key.words:ClearAllPoints()
-        if on then
-            if index == 1 then
-                key.words:SetPoint("TOPRIGHT", self.left, "TOPRIGHT", -4, -7)
-            else
+    self:PlaceKeys(ns.OffSpec and ns.OffSpec:On() or false)
+    self.dressed = nil
+end
+
+--- The key: one line along the top beside View. The Off Spec's word takes
+--- no room while no Off Spec is picked.
+function MyGear:PlaceKeys(offOn)
+    local anchor
+    for index = #self.keyOrder, 1, -1 do
+        local name = self.keyOrder[index][1]
+        local key = self.keyWords[name]
+        if name ~= "offSpec" or offOn then
+            key.words:ClearAllPoints()
+            if anchor then
                 key.words:SetPoint("RIGHT", anchor, "LEFT", -12, 0)
+            else
+                key.words:SetPoint("TOPRIGHT", self.left, "TOPRIGHT", -4, -7)
             end
             anchor = key.arrow
-        else
-            key.words:SetPoint("TOP", anchor, "BOTTOM", 6, index == 1 and -16 or -6)
-            anchor = key.words
         end
     end
-    if self.hint then self.hint:SetShown(not on) end
-    self.dressed = nil
 end
 
 --- The upgrade the figure tries on: the row last clicked on the slot's
@@ -1089,6 +1150,7 @@ function MyGear:SyncSpec()
         local on = ns.OffSpec and ns.OffSpec:On() or false
         key.words:SetText(on and L["Off Spec"] or "")
         key.arrow:SetShown(on)
+        self:PlaceKeys(on)
     end
 end
 
@@ -1143,10 +1205,41 @@ end
 --------------------------------------------------------------------------------
 
 local HEADS = {
-    { key = "slot", text = L["Slot"], x = 10 },
-    { key = "worn", text = L["You Wear"], x = 10 + LIST_SLOT },
-    { key = "best", text = L["Best Upgrade"], x = 10 + LIST_SLOT + LIST_WORN },
+    { key = "slot", text = L["Slot"] },
+    { key = "worn", text = L["You Wear"] },
+    { key = "best", text = L["Best Upgrade"] },
+    { key = "bags", text = L["In Bags"], gain = true },
+    { key = "get", text = L["To Get"], gain = true },
+    { key = "enchant", text = L["Enchant"], gain = true },
 }
+
+--- An enchant's color: amber when someone else has to make it.
+function MyGear.EnchantTone(enchant)
+    local state = enchant.source and enchant.source.state
+    return (state == "skill" or state == "other") and "warn" or "good"
+end
+
+--- The three gains a slot's line shows, each a judged result or nil: the
+--- best piece in the bags, the best to go and get, the best enchant. Then
+--- the colors of the last two, the slot's side's own: green to wear now,
+--- blue for the Off Spec, amber for later or for someone else to make.
+function MyGear.ListGains(info)
+    local get, tone = info.now, "good"
+    if not get then get, tone = info.later, "warn" end
+    if not get and not info.owned[1] then get, tone = info.offNow, "offSpec" end
+    local enchant = info.enchant and info.enchant.pick
+    return info.owned[1] and info.owned[1].result or nil, get and get.result or nil,
+        enchant and enchant.percent or nil, tone, info.enchant and MyGear.EnchantTone(info.enchant) or "good"
+end
+
+--- The piece the Best Upgrade column names and its judged result: the
+--- biggest gain you can wear now, whether it is in the bags or still to get.
+function MyGear.ListBest(info)
+    local mine, get = info.owned[1], info.now
+    local best = mine or get or info.later or info.offNow
+    if mine and get and (Finder.Shown(get.result) or 1000) > (Finder.Shown(mine.result) or 1000) then best = get end
+    if best then return best.link, best.result end
+end
 
 --- What a slot's line sorts by under a heading; nil sorts last.
 function MyGear.SortValue(info, key, order)
@@ -1154,10 +1247,17 @@ function MyGear.SortValue(info, key, order)
         local name = type(info.link) == "string" and info.link:match("%[(.-)%]")
         return name and name:lower() or nil
     end
+    if key == "bags" or key == "get" or key == "enchant" then
+        local bags, get, enchant = MyGear.ListGains(info)
+        if key == "enchant" then return enchant end
+        local result = key == "bags" and bags or key == "get" and get or nil
+        return result and (Finder.Shown(result) or 1000) or nil
+    end
     if key == "best" then
         if not info.mark then return nil end
         -- Wear-it-now before later, each best first.
-        local shown = Finder.Shown(info.mark) or 1000
+        local _, result = MyGear.ListBest(info)
+        local shown = Finder.Shown(result) or 1000
         return (info.tone == "good" and 100000 or 0) + shown
     end
     return order
@@ -1173,7 +1273,7 @@ function MyGear:Sorted(state)
         if info then lines[#lines + 1] = { info = info, order = order, value = MyGear.SortValue(info, key, order) } end
     end
     -- Best Upgrade starts with the biggest; names and slots start at the top.
-    local down = (key == "best") ~= flip
+    local down = (key ~= "slot" and key ~= "worn") ~= flip
     table.sort(lines, function(a, b)
         if (a.value == nil) ~= (b.value == nil) then return a.value ~= nil end
         if a.value ~= b.value and a.value ~= nil then
@@ -1207,18 +1307,45 @@ function MyGear:BuildList()
     well:SetPoint("TOPRIGHT", 0, 0)
     well:SetHeight(LIST_HEAD + #Slots() * LIST_ROW + 4)
     Theme.Recess(well)
+    self.listWell = well
+
+    -- The slot names take what the longest asks; the two name columns share
+    -- the rest.
+    local widest = 0
+    for _, entry in ipairs(Slots()) do widest = math.max(widest, Theme.TextWidth("small", entry[2])) end
+    local slotWidth = math.ceil(widest) + 14
+    -- A gain's column holds its heading with the sort mark beside it, in
+    -- every language.
+    local right, gains = 8, {}
+    for index = #HEADS, 1, -1 do
+        local head = HEADS[index]
+        if head.gain then
+            local width = math.max(LIST_GAIN, math.ceil(Theme.TextWidth("tiny", head.text)) + 12)
+            gains[head.key] = { right = right, width = width }
+            right = right + width + LIST_GAP
+        end
+    end
+    local names = math.floor((LEFT - 4 - 4 - slotWidth - right) / 2)
+    self.listNames = names - 8
+    local across = { slot = 10, worn = 10 + slotWidth, best = 10 + slotWidth + names }
 
     self.heads = {}
     for _, head in ipairs(HEADS) do
         local button = CreateFrame("Button", nil, list)
         button:SetSize(Theme.TextWidth("tiny", head.text) + 20, LIST_HEAD)
-        button:SetPoint("TOPLEFT", head.x, 0)
         local label = Theme.CreateLabel(button, "tiny", "heading")
-        label:SetPoint("LEFT", 0, 0)
+        if head.gain then
+            button:SetWidth(gains[head.key].width)
+            button:SetPoint("TOPRIGHT", -gains[head.key].right, 0)
+            label:SetPoint("RIGHT", 0, 0)
+        else
+            button:SetPoint("TOPLEFT", across[head.key], 0)
+            label:SetPoint("LEFT", 0, 0)
+        end
         label:SetText(head.text)
         button.label = label
         local arrow = SortMark(button, 8)
-        arrow:SetPoint("LEFT", label, "RIGHT", 4, 0)
+        if head.gain then arrow:SetPoint("RIGHT", label, "LEFT", -4, 0) else arrow:SetPoint("LEFT", label, "RIGHT", 4, 0) end
         arrow:Hide()
         button.arrow = arrow
         button.key = head.key
@@ -1254,19 +1381,24 @@ function MyGear:BuildList()
 
         local slot = Theme.CreateLabel(row, "small", "text")
         slot:SetPoint("LEFT", 8, 0)
-        slot:SetWidth(LIST_SLOT - 8)
+        slot:SetWidth(slotWidth - 4)
         row.slotLabel = slot
         local worn = Theme.CreateLabel(row, "small", "text")
-        worn:SetPoint("LEFT", 8 + LIST_SLOT, 0)
-        worn:SetWidth(LIST_WORN - 10)
+        worn:SetPoint("LEFT", 8 + slotWidth, 0)
+        worn:SetWidth(names - 8)
+        pcall(worn.SetWordWrap, worn, true)
         row.worn = worn
-        local gain = Theme.CreateLabel(row, "small", "good", "RIGHT")
-        gain:SetPoint("RIGHT", -8, 0)
-        gain:SetWidth(52)
-        row.gain = gain
+        row.gains = {}
+        for column, at in pairs(gains) do
+            local gain = Theme.CreateLabel(row, "small", "good", "RIGHT")
+            gain:SetPoint("RIGHT", -(at.right - 2), 0)
+            gain:SetWidth(at.width)
+            row.gains[column] = gain
+        end
         local best = Theme.CreateLabel(row, "small", "text")
-        best:SetPoint("LEFT", 8 + LIST_SLOT + LIST_WORN, 0)
-        best:SetPoint("RIGHT", gain, "LEFT", -6, 0)
+        best:SetPoint("LEFT", 8 + slotWidth + names, 0)
+        best:SetWidth(names - 8)
+        pcall(best.SetWordWrap, best, true)
         row.best = best
 
         row:SetScript("OnEnter", function(self)
@@ -1302,14 +1434,6 @@ function MyGear:PaintListRow(row)
     row.edge:SetColorTexture(Theme.Unpack(picked and "accentHi" or "accent"))
 end
 
---- The name of the piece a slot's mark stands for.
-local function BestName(info)
-    local FinderUI = ns.FinderUI
-    local link = (info.owned[1] and info.owned[1].link) or (info.now and info.now.link)
-        or (info.later and info.later.link) or (info.offNow and info.offNow.link)
-    return link and FinderUI and FinderUI.ItemText(link) or ""
-end
-
 function MyGear:PaintList(state)
     local key = self.sortKey or "slot"
     for _, head in ipairs(self.heads) do
@@ -1317,11 +1441,12 @@ function MyGear:PaintList(state)
         head.label:SetTextColor(Theme.Unpack(sorted and "text" or "heading"))
         head.arrow:SetShown(sorted)
         if sorted then
-            local down = (key == "best") ~= (self.sortFlip == true)
+            local down = (key ~= "slot" and key ~= "worn") ~= (self.sortFlip == true)
             pcall(head.arrow.SetTexCoord, head.arrow, 0, 1, down and 0 or 1, down and 1 or 0)
         end
     end
     local lines = self:Sorted(state)
+    local y = LIST_HEAD
     for index, row in ipairs(self.listRows) do
         local line = lines[index]
         local info = line and line.info
@@ -1333,9 +1458,24 @@ function MyGear:PaintList(state)
             else
                 row.worn:SetText(Colored("dim", info.held and L["Held by your two-hander"] or L["Empty"]))
             end
-            row.best:SetText(BestName(info))
-            row.gain:SetText(info.mark and MyGear.Badge(info.mark) or "")
-            row.gain:SetTextColor(Theme.Unpack(info.tone or "good"))
+            local best = MyGear.ListBest(info)
+            row.best:SetText(best and ns.FinderUI.ItemText(best) or "")
+            local bags, get, enchant, getTone, enchantTone = MyGear.ListGains(info)
+            row.gains.bags:SetText(bags and MyGear.Badge(bags) or "")
+            row.gains.get:SetText(get and MyGear.Badge(get) or "")
+            row.gains.get:SetTextColor(Theme.Unpack(getTone))
+            row.gains.enchant:SetText(info.enchant and (enchant and ("+%d%%"):format(math.floor(enchant + 0.5))
+                or L["better"]) or "")
+            row.gains.enchant:SetTextColor(Theme.Unpack(enchantTone))
+            -- A long name takes two lines, never cut.
+            local words = math.max(TextHeight(row.worn, "small", self.listNames),
+                TextHeight(row.best, "small", self.listNames))
+            local height = words > 18 and LIST_TALL or LIST_ROW
+            row:SetHeight(height)
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 2, -y)
+            row:SetPoint("TOPRIGHT", -2, -y)
+            y = y + height
             row:Show()
             self:PaintListRow(row)
         else
@@ -1343,6 +1483,8 @@ function MyGear:PaintList(state)
             row:Hide()
         end
     end
+    self.listTall = y + 4
+    self.listWell:SetHeight(self.listTall)
 end
 
 local VIEWS = { figure = true, list = true, road = true }
@@ -1381,14 +1523,10 @@ function MyGear:PaintView()
     self.list:SetShown(view == "list")
     self.side:SetShown(not road)
     if road and self.strip then self.strip:Hide() end
-    self.hint:SetText(road and L["Click a stop to see every piece it opens."] or L["Click a slot"])
-    self.hint:ClearAllPoints()
+    self.hint:SetShown(road)
     if road then
-        self.hint:SetPoint("TOPRIGHT", self.body, "TOPRIGHT", -4, -7)
         for _, card in pairs(self.cards) do card:Hide() end
         self:PlaceBody(0)
-    else
-        self.hint:SetPoint("TOPRIGHT", self.left, "TOPRIGHT", -4, -7)
     end
     if ns.GearRoad then
         if road then ns.GearRoad.frame:Show() else ns.GearRoad:Hide() end
@@ -1399,8 +1537,6 @@ function MyGear:PaintView()
     self.figureButton:SetLabelColor(view == "figure" and on or off)
     self.listButton:SetLabelColor(view == "list" and on or off)
     if self.roadButton then self.roadButton:SetLabelColor(road and on or off) end
-    -- With the character shown the colour key takes the hint's place.
-    self.hint:SetShown(view ~= "figure" or not self:CharacterOn())
 end
 
 --------------------------------------------------------------------------------
@@ -1619,7 +1755,7 @@ function MyGear:FillRow(row, line, width)
         row.under:SetText(Enchants:Describe(source, Finder.Money) or "")
         row.gain:SetText(pick.percent and ("%+d%%"):format(math.floor(pick.percent + 0.5)) or L["better"])
         local state = source and source.state
-        if state == "skill" or state == "other" then tone = "warn" end
+        tone = MyGear.EnchantTone(enchant)
         if Enchants:CanQueue() then
             row.button:SetText(L["Queue It"])
             row.run = function() Enchants:Queue(pick.recipeID) end
@@ -1951,7 +2087,7 @@ end
 --- How far down the left side the figure or the list reaches.
 function MyGear:StripTop()
     if self:View() == "list" then
-        return VIEW_ROW + LIST_HEAD + #Slots() * LIST_ROW + 4 + 8
+        return VIEW_ROW + (self.listTall or LIST_HEAD + #Slots() * LIST_ROW + 4) + 8
     end
     if self:CharacterOn() then
         -- Main Spec and Off Spec sit under the foot slots.
@@ -2174,9 +2310,11 @@ function MyGear:Build(area)
         roadButton:SetPoint("LEFT", listButton, "RIGHT", 6, 0)
         self.roadButton = roadButton
     end
+    -- Gear Road's one hint; the figure has the color key there.
     local hint = Theme.CreateLabel(left, "tiny", "muted", "RIGHT")
-    hint:SetPoint("TOPRIGHT", -4, -7)
-    hint:SetText(L["Click a slot"])
+    hint:SetPoint("TOPRIGHT", self.body, "TOPRIGHT", -4, -7)
+    hint:SetText(L["Click a stop to see every piece it opens."])
+    hint:Hide()
     self.hint = hint
 
     self:BuildFigure()
@@ -2300,6 +2438,12 @@ function MyGear:Refresh()
     return self.state
 end
 
+--- A new scan is in while the page is out of sight: the old one goes.
+function MyGear:LetGo()
+    if self:IsShown() then return end
+    self.state, self.lastFound = nil, nil
+end
+
 --- Once for a burst of events, and only while the page shows.
 function MyGear:RefreshSoon()
     if not self:IsShown() or self.pending then return end
@@ -2372,6 +2516,8 @@ function MyGear:OnEnable()
     for _, event in ipairs(EVENTS) do
         ns.RegisterEvent(self, event, self.RefreshSoon)
     end
+    ns.RegisterEvent(self, "PLAYER_REGEN_DISABLED", function() MyGear:PaintSwap(true) end)
+    ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", function() MyGear:PaintSwap(false) end)
     -- A stack growing or shrinking changes no upgrade; gear coming or
     -- going does.
     ns.RegisterEvent(self, "BAG_UPDATE_DELAYED", function()

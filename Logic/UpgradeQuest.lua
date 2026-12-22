@@ -243,6 +243,11 @@ function UpgradeQuest:TabShown(key)
     return true
 end
 
+--- Is this one of the tabs' keys?
+function UpgradeQuest.IsTab(key)
+    return type(key) == "string" and IS_TAB[key] ~= nil
+end
+
 --- The tab picked: "vendor" until one is. A picked tab that is left out
 --- gives way to the first tab still shown.
 function UpgradeQuest:PickedTab()
@@ -938,11 +943,13 @@ function UpgradeQuest.Count(itemID)
     return count
 end
 
---- Is the item worn?
+--- Is the item worn? Asks for what is really on too: with the Off Spec's gear
+--- on, Equipped answers with the Main Spec's own pieces.
 function UpgradeQuest.Worn(itemID)
     for slot = 1, 19 do
-        local link = Items:Equipped(slot)
+        local link, now = Items:Equipped(slot), Items:WornNow(slot)
         if link and tonumber(link:match("item:(%d+)")) == itemID then return true end
+        if now and now ~= link and tonumber(now:match("item:(%d+)")) == itemID then return true end
     end
     return false
 end
@@ -1706,6 +1713,14 @@ end
 function UpgradeQuest:HiddenWeapon(quest)
     local ok, result = self:JudgeQuest(quest)
     return ok and type(result) == "table" and result.ignoredSkill ~= nil
+end
+
+--- Would a look now keep this quest on its tab? The same questions as
+--- Check, asked without changing anything.
+function UpgradeQuest:Keeps(quest)
+    return not (self.Worn(quest.itemID) or self:NotOffered(quest) or self:NotForMe(quest)
+        or self:LighterArmor(quest) or self:HiddenWeapon(quest) or self:TankTwoHand(quest)
+        or not self:StillWanted(quest) or self:HandedInWithout(quest))
 end
 
 --- Was the quest that gives this upgrade handed in, with the upgrade
@@ -2887,7 +2902,9 @@ function UpgradeQuest:AlsoGood(quest)
     local finder = ns.Finder
     local found = finder and finder.latest
     if type(quest) ~= "table" or type(found) ~= "table" or type(found.all) ~= "table" then return {} end
-    local key = tostring(quest.itemID) .. "|" .. tostring(quest.slot)
+    local hidden = 0
+    for _ in pairs(self:Skipped()) do hidden = hidden + 1 end
+    local key = tostring(quest.itemID) .. "|" .. tostring(quest.slot) .. "|" .. hidden
     if alsoKept.found == found and alsoKept.key == key then return alsoKept.list end
     local list, skipped = {}, self:Skipped()
     local zone = found.player and found.player.zone

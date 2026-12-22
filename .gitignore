@@ -2,6 +2,8 @@
 # Saved variables hold your characters and what they wear; never commit them.
 WTF/
 *.lua.bak
+*.orig
+*.rej
 BlackthornesEquipmentDB.lua
 BlackthornesEquipmentCharDB.lua
 

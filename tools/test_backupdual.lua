@@ -80,6 +80,13 @@ local paired = Backup:WithPartner("item:4", alone)
 suite.check("a one-hander is weighed in the hand that makes the better pair", paired
     and paired.partner and paired.partner.link == "item:3"
     and math.abs(paired.score - (s3 + s4 - 70)) < 0.01, paired and paired.score)
+-- Why It's Better adds up to that verdict, the off hand at half (2026-12-22).
+for _, link in ipairs({ "item:4", "item:3" }) do
+    local pair, sum = Backup:WithPartner(link, Compare:JudgeCarried(link)), 0
+    for _, change in ipairs(Compare:Why(link, pair)) do sum = sum + change.worth end
+    suite.check("the reasons for " .. link .. " with its partner add up", math.abs(sum - (pair.score - pair.against)) < 0.01,
+        sum .. ", not " .. (pair.score - pair.against))
+end
 
 -- 4.
 suite.check("Backup Weapon Set is off", not Backup.On())
