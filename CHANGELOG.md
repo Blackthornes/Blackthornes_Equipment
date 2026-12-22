@@ -4,6 +4,25 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.15.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Swap Your Weapons:** My Gear tells you when your harder hitter is in your off hand. Swap Them trades the two.
+- **My Gear:** The List view has In Bags, To Get and Enchant columns.
+- **Dungeons:** Drops that are not from bosses sit in one Other Mobs row, and Find looks inside it.
+- **Upgrade Quest:** While it is off, First Up shows the upgrade it would start with.
+- **Speed:** The window opens faster the first time and uses less memory.
+- **Fix.** The Off Spec outfit picks the best pair of weapons.
+- **Fix.** Weapon damage enchants count at half in the off hand.
+- **Fix.** The numbers in Why It's Better add up to the gain shown.
+- **Fix.** An Off Spec Upgrade Quest finishes when its item is on.
+- **Fix.** Two bosses in Krol'dok Stronghold show their loot.
+- **Fix.** Bosses with no known loot share one Loot Not Seen Yet list.
+- **Fix.** An ignored piece leaves Also Good at once.
+- **Fix.** A soulbound copy no longer hides a copy you can mail to an alt.
+- **Fix.** A shield or held item is compared with half of an off-hand weapon's damage.
+
 ## 2.14.6
 
 For WoW: Forever (interface 16001). Restart the game fully after updating.

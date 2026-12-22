@@ -713,6 +713,8 @@ ns.ForeverQuests = {
     [6563] = { title = "The Essence of Aku'Mai", level = 22, min = 21, giver = "Je'neu Sancrea", zone = "Ashenvale", x = 11.7, y = 34.3, side = "H", rewards = {}, money = 1400, xp = 1400 },
     [6564] = { title = "Allegiance to the Old Gods", level = 22, min = 22, side = "H", rewards = {}, money = 1100, xp = 1050 },
     [6565] = { title = "Allegiance to the Old Gods", level = 26, min = 26, giver = "Je'neu Sancrea", zone = "Ashenvale", x = 11.6, y = 34.3, side = "H", rewards = { { 17694, 0, 28, false }, { 17695, 0, 28, false } }, money = 4000, xp = 6300 },
+    [6566] = { title = "What the Wind Carries", level = 60, min = 59, giver = "Thrall", zone = "Orgrimmar", x = 32, y = 38, side = "H", rewards = {}, xp = 670 },
+    [6567] = { title = "The Champion of the Horde", level = 60, min = 59, side = "H", rewards = {}, xp = 3300 },
     [6581] = { title = "Warsong Saw Blades", level = 27, min = 27, side = "H", rewards = {}, items = { { 16742, 1, true } } },
     [6603] = { title = "Trouble in Winterspring!", level = 56, min = 56, side = "H", rewards = {}, xp = 575 },
     [6607] = { title = "Nat Pagle, Angler Extreme", level = 45, min = 37, giver = "Nat Pagle", zone = "Dustwallow Marsh", x = 58.5, y = 59.9, side = "H", rewards = {}, xp = 3900 },

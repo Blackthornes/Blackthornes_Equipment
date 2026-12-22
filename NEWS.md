@@ -23,6 +23,25 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.15.0
+
+- Swap Your Weapons: My Gear tells you when your harder hitter is in your off hand. Swap Them trades the two.
+- My Gear: The List view has In Bags, To Get and Enchant columns.
+- Dungeons: Drops that are not from bosses sit in one Other Mobs row, and Find looks inside it.
+- Upgrade Quest: While it is off, First Up shows the upgrade it would start with.
+- Speed: The window opens faster the first time and uses less memory.
+
+Fixes and changes:
+- The Off Spec outfit picks the best pair of weapons.
+- Weapon damage enchants count at half in the off hand.
+- The numbers in Why It's Better add up to the gain shown.
+- An Off Spec Upgrade Quest finishes when its item is on.
+- Two bosses in Krol'dok Stronghold show their loot.
+- Bosses with no known loot share one Loot Not Seen Yet list.
+- An ignored piece leaves Also Good at once.
+- A soulbound copy no longer hides a copy you can mail to an alt.
+- A shield or held item is compared with half of an off-hand weapon's damage.
+
 ## 2.14.6
 
 Fixes and changes:
