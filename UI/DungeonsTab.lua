@@ -456,11 +456,10 @@ function Dungeons.Match(lines, find, open)
     lines = lines or {}
     local out, matched, total = {}, 0, 0
     if type(find) ~= "string" or find == "" then
-        if open then return lines, nil, nil end
         for _, line in ipairs(lines) do
             if not line.inside then out[#out + 1] = line end
         end
-        return out, nil, nil
+        return (open or #out == #lines) and lines or out, nil, nil
     end
     local others
     local heading, headingShown, bossHit
