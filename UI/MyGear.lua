@@ -2300,6 +2300,12 @@ function MyGear:Refresh()
     return self.state
 end
 
+--- A new scan is in while the page is out of sight: the old one goes.
+function MyGear:LetGo()
+    if self:IsShown() then return end
+    self.state, self.lastFound = nil, nil
+end
+
 --- Once for a burst of events, and only while the page shows.
 function MyGear:RefreshSoon()
     if not self:IsShown() or self.pending then return end

@@ -33,15 +33,19 @@ never a fact's drop: with --tables, any item a recipe in the client's
 tables makes is left out (a player found 2026-11-24 that favor recipes'
 gear was shown as Deadmines loot).
 
-Everything Farmer saw is kept, gear or not: the game itself says what an
-item is, and the finder only judges what can be worn. Item stats are never
+Only things that go on a character are written (2026-12-22): with --tables,
+cloth, potions, recipes, bags and ammo are left out by the client's own
+inventory type (885 of 3,730 rows, 230 KB every player held in memory for
+nothing). An item the tables lack stays in. Without
+--tables everything is kept, so always pass it. Item stats are never
 copied from anywhere: the finder always reads them from the game, so gear
 whose stats Forever changed is judged as it is now.
 
 Options:
     --stdout          print the file instead of writing it
-    --tables <folder> the Forever client's game tables: leave out a fact's
-                      item the tables do not have, or one a recipe makes
+    --tables <folder> the Forever client's game tables: leave out what no one
+                      can wear, a fact's item the tables do not have, and one
+                      a recipe makes
 """
 
 import csv
@@ -132,6 +136,21 @@ def table_items(tables):
     """Every item ID in the client's Item table."""
     with open(os.path.join(tables, "Item.csv"), encoding="utf-8") as f:
         return {int(r["ID"]) for r in csv.DictReader(f)}
+
+
+# The inventory types nobody wears: none, bag, ammo and quiver.
+NOT_WORN = {"0", "18", "24", "27"}
+
+
+def table_not_worn(tables):
+    """Every item ID the client says goes in no gear slot."""
+    with open(os.path.join(tables, "Item.csv"), encoding="utf-8") as f:
+        return {int(r["ID"]) for r in csv.DictReader(f) if r["InventoryType"] in NOT_WORN}
+
+
+def worn_only(drops, not_worn):
+    """The drops without what nobody wears."""
+    return {itemID: seen for itemID, seen in drops.items() if itemID not in not_worn}
 
 
 def table_crafted(tables):
@@ -281,6 +300,10 @@ def main(argv):
     known = table_items(tables) if tables else None
     crafted = table_crafted(tables) if tables else None
     drops, added = collect(sources, load_harvest(lua, farmer), load_facts(), known, crafted)
+    if tables:
+        drops = worn_only(drops, table_not_worn(tables))
+    else:
+        print("no --tables: rows nobody can wear are kept, and the file is bigger", file=sys.stderr)
     text = render(drops, added)
 
     if "--stdout" in argv:

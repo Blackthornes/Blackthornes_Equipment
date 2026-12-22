@@ -941,9 +941,10 @@ end
 --- Is the item worn? Asks for what is really on too: with the Off Spec's gear
 --- on, Equipped answers with the Main Spec's own pieces.
 function UpgradeQuest.Worn(itemID)
-    local function Is(link) return link and tonumber(link:match("item:(%d+)")) == itemID end
     for slot = 1, 19 do
-        if Is(Items:Equipped(slot)) or Is(Items:WornNow(slot)) then return true end
+        local link, now = Items:Equipped(slot), Items:WornNow(slot)
+        if link and tonumber(link:match("item:(%d+)")) == itemID then return true end
+        if now and now ~= link and tonumber(now:match("item:(%d+)")) == itemID then return true end
     end
     return false
 end

@@ -2315,6 +2315,13 @@ function Find:LookOff(ahead)
     end)
 end
 
+--- A new scan is in while the page is out of sight: the old one goes.
+function Find:LetGo()
+    if self:IsShown() then return end
+    self.state, self.lastFound, self.lastWhy = nil, nil, nil
+    self.shown, self.aheadFound, self.aheadKey = {}, nil, nil
+end
+
 function Find:Refresh()
     if not self:IsShown() then return nil end
     local ahead = self:Ahead()
