@@ -243,6 +243,11 @@ function UpgradeQuest:TabShown(key)
     return true
 end
 
+--- Is this one of the tabs' keys?
+function UpgradeQuest.IsTab(key)
+    return type(key) == "string" and IS_TAB[key] ~= nil
+end
+
 --- The tab picked: "vendor" until one is. A picked tab that is left out
 --- gives way to the first tab still shown.
 function UpgradeQuest:PickedTab()

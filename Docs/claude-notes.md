@@ -5510,7 +5510,9 @@ restarted since the art came.
   in slot 17. That enchants are halved there like the weapon is assumed for
   Forever, not seen.
 - `Compare:Why` takes off what the hit cap took (`result.hitLost`) and halves
-  an off-hand weapon's damage, so the words add up to the verdict's gain.
+  the damage of the weapon going into the off hand (`result.goesOff`) and the
+  one coming out of it (`comesOff`), so the words add up to the verdict's
+  gain. A verdict made from another (`Backup:WithPartner`) sets all three.
 - `UpgradeQuest.Worn` asks `Items:WornNow` as well as `Equipped`, which
   answers with the Main Spec's pieces while the Off Spec's gear is on.
 - Also Good is kept by the count of ignored pieces too.
@@ -5539,15 +5541,16 @@ restarted since the art came.
 **Dungeons.** `Dungeons:Lines` shows the bosses on the game's list
 (`ns.FOREVER_BOSSES`) first, then "Loot Not Seen Yet" with their names on one
 line, then one "Other Mobs" row that opens on a click (`othersOpen`, not
-saved) or while Find holds words, then the quests. Never tell a boss by its
+saved), then the quests. What is inside it is always read, marked `inside`;
+`Dungeons.Match` leaves it out while folded and looks through it for Find. Never tell a boss by its
 drop rate: a few kills read as 100%. Upgrades Only and a dungeon with no
 list fold nothing.
 
 **My Gear.** The list's gains are three columns (`MyGear.ListGains`), each as
 wide as its heading with the sort mark in the player's language. Best Upgrade
 names the bigger of the bags' piece and the one to get (`ListBest`). The
-color key is one line along the top (`PlaceKeys`). The hint is Gear Road's
-only.
+figure's color key is one line along the top (`PlaceKeys`). The hint is Gear
+Road's only.
 
 **Swap Your Weapons.** `MyGear.SwapGain()` is the gain, in percent, of
 holding the two worn weapons the other way round: both fit either hand, 1% or
@@ -5558,5 +5561,6 @@ Tested in `tools/test_swapweapons.lua`.
 
 **Find Upgrades** in glass: `LineUp` puts the rail's switches in one column
 with the counts left of them. **Upgrade Quest** while off: `Tab:PaintOffer`
-shows the kept quest, else what `UpgradeQuest:Choose` picks from the last
-scan; it starts no scan.
+shows `Tab.FirstUp()`: the kept quest while it is still worth it, else what
+`UpgradeQuest:Choose` picks from the last scan for the tab it was left on. It
+starts no scan.

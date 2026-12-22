@@ -841,26 +841,41 @@ end
 
 local OFFER_WIDTH = 660
 
---- While the quest is off: the upgrade it would start with, from the last
---- scan (never a new one), with Turn It On under it.
-function Tab:PaintOffer(y)
+--- What Turn It On would show, from the last scan (never a new one): the
+--- quest kept from last time while it is still worth it, else the pick for
+--- the tab it was left on, or the first tab that has one.
+-- @return { pick, source }, its gain and the gain's color key; or nil
+function Tab.FirstUp()
     local logic, finder = Logic(), ns.Finder
-    local latest = finder and finder.latest
-    -- What Turn It On shows: the quest kept from last time, else the one the
-    -- quest itself would choose.
     local kept = logic:Current()
-    local first, gain, tone = nil, nil, "good"
-    if kept then
-        first = { pick = kept, source = kept.source }
-        gain = kept.howMuch
-        if logic:OffWanted(kept) then tone = "offSpec" end
-    elseif latest then
-        local okPast, past = pcall(logic.LetGoNow, logic)
-        local ok, chosen = pcall(logic.Choose, logic, latest, okPast and past or nil)
-        first = ok and chosen or nil
-        gain = first and first.pick.result and ns.MyGear.Badge(first.pick.result)
-        if first and ns.MyGear.Later(first.pick) then tone = "warn" end
+    if kept and not logic.Worn(kept.itemID) and logic:StillWanted(kept) then
+        return { pick = kept, source = kept.source }, kept.howMuch, logic:OffWanted(kept) and "offSpec" or "good"
     end
+    local found = finder and finder.latest
+    if not found then return nil end
+    local okPast, past = pcall(logic.LetGoNow, logic)
+    past = okPast and past or nil
+    local first
+    local function Try(tab)
+        local ok, chosen = pcall(logic.Choose, logic, found, past, tab)
+        first = first or ok and chosen or nil
+    end
+    if logic.IsTab(ns.charDB and ns.charDB.upgradeQuestTab) then
+        Try(logic:Tab())
+        for _, each in ipairs(logic.TABS) do
+            if not first and logic:TabShown(each.key) then Try(each.key) end
+        end
+    else
+        Try(nil)
+    end
+    if not first then return nil end
+    return first, first.pick.result and ns.MyGear.Badge(first.pick.result),
+        ns.MyGear.Later(first.pick) and "warn" or "good"
+end
+
+--- While the quest is off: its first upgrade, with Turn It On under it.
+function Tab:PaintOffer(y)
+    local first, gain, tone = Tab.FirstUp()
     local pick = first and first.pick
     if not self.offer then
         local offer = CreateFrame("Frame", nil, self.detail)

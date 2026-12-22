@@ -261,11 +261,20 @@ suite.check("its mobs step in past its words", At("Lady Test") > At("Other Mobs"
 suite.check("a boss's row does not", At("Lord Test") == 12, At("Lord Test"))
 Click(LineRow("Other Mobs"), "LeftButton")
 suite.check("a second click shuts it", LineRow("Lady Test") == nil)
-Tab.find = "lady"
-Tab:Refresh()
-suite.check("typing in Find opens it, so a find is never hidden", LineRow("Lady Test") ~= nil, Lines())
-Tab.find = nil
-Tab:Refresh()
+local function Type(text)
+    local edit = Tab.findBox.editBox
+    edit:SetText(text)
+    edit:GetScript("OnTextChanged")(edit, true)
+end
+Type("lady")
+text = Lines()
+suite.check("typing in Find reaches inside it, so a find is never hidden",
+    text:find("others:Other Mobs", 1, true) ~= nil and LineRow("Lady Test") ~= nil
+    and LineRow("item:1002") ~= nil and LineRow("Lord Test") == nil, text)
+suite.check("and the count is of every drop", Tab.foot:GetText():find("2 of 5 shown", 1, true) ~= nil, Tab.foot:GetText())
+Type("lord")
+suite.check("with nothing in it that matches the row is gone", LineRow("Other Mobs") == nil and LineRow("Lord Test") ~= nil, Lines())
+Type("")
 suite.check("and it shuts again after", LineRow("Lady Test") == nil and LineRow("Other Mobs") ~= nil, Lines())
 Click(Tab.onlyBox)
 suite.check("Upgrades Only folds nothing", LineRow("Other Mobs") == nil and LineRow("Lady Test") ~= nil, Lines())

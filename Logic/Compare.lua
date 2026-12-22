@@ -661,7 +661,10 @@ function Compare:Judge(link, only)
     score, against = WithSets(link, replaced, weights, score, against, result)
     result.score, result.against, result.empty = score, against, empty
     -- Kept for Why It's Better (Compare:Why), worked out only when shown.
+    -- Which of them is the off hand's, going on and coming off.
     result.weights, result.replaced = weights, Compare.WornLinks(replaced)
+    result.goesOff = slot == 17 and link or nil
+    result.comesOff = (slot == 17 or replaced[2] == 17) and Items:Equipped(17) or nil
 
     if empty then
         result.verdict = "upgrade"
@@ -990,6 +993,12 @@ local function StatsOf(link)
     return stats
 end
 
+-- A weapon that can be held in the off hand (not a shield or a book).
+local function IsOffWeapon(link)
+    local info = Items:Info(link)
+    return info ~= nil and OFF_HAND_WEAPONS[info.equipLoc] == true
+end
+
 --- What changes when the item goes on, for the spec it was judged for:
 --- each stat that spec weighs and that goes up or down, with what the
 --- change is worth to it. Gains first, then losses, each biggest first.
@@ -1004,9 +1013,11 @@ function Compare:Why(link, result)
     local ranged = info and RANGED[info.equipLoc] or false
     local weights = result.weights
     local by = {}
-    local function Add(stats, sign)
+    -- `held` is true for a weapon in the off hand, which deals half its damage.
+    local function Add(stats, sign, held)
         for name, value in pairs(stats) do
             local weight = type(value) == "number" and Weights.WeightOf(name, weights, ranged)
+            if held and name == "dps" and weight then value = value * Compare.OFF_HAND_DAMAGE end
             if type(weight) == "number" and weight > 0 then
                 local key = WHY_SAME[name] or name
                 local change = by[key] or { key = key, amount = 0, worth = 0 }
@@ -1016,23 +1027,24 @@ function Compare:Why(link, result)
             end
         end
     end
-    Add(mine, 1)
+    local off = result.goesOff
+    Add(mine, 1, off == link and IsOffWeapon(link))
     -- A partner it is weighed with goes on too (Logic/BackupWeapons.lua).
     for _, other in ipairs(result.added or {}) do
         local stats = StatsOf(other)
         if not stats then return nil end
-        Add(stats, 1)
+        Add(stats, 1, off == other and off ~= link and IsOffWeapon(other))
     end
+    local comesOff = result.comesOff
     for _, worn in ipairs(result.replaced or {}) do
         local stats = StatsOf(worn)
         if not stats then return nil end
-        Add(stats, -1)
+        Add(stats, -1, comesOff == worn and IsOffWeapon(worn))
+        -- The same weapon in both hands: only one of them is in the off hand.
+        if comesOff == worn then comesOff = nil end
     end
-    -- Hit past the cap is worth less, and an off-hand weapon deals half.
+    -- Hit past the cap is worth less.
     if by.hit and result.hitLost then by.hit.worth = by.hit.worth - result.hitLost end
-    if by.dps and result.slot == 17 and info and OFF_HAND_WEAPONS[info.equipLoc] then
-        by.dps.amount, by.dps.worth = by.dps.amount / 2, by.dps.worth / 2
-    end
     local changes = {}
     for key, change in pairs(by) do
         if math.abs(change.amount) > 1e-6 and math.abs(change.worth) > 1e-6 then

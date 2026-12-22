@@ -291,9 +291,9 @@ local INSIDE = 30
 
 --- The lines of the right side for a dungeon, top to bottom: a boss's
 --- heading then its drops; the bosses nobody has seen drop gear, on one
---- line; what every other mob drops, folded into Other Mobs until it is
---- clicked or something is typed in Find; then QUESTS INSIDE and its
---- quests. Returns the lines, the upgrades among the drops
+--- line; Other Mobs and what every other mob drops (`inside`, which
+--- Dungeons.Match leaves out while it is folded); then QUESTS INSIDE and
+--- its quests. Returns the lines, the upgrades among the drops
 --- and how many items the client has yet to send.
 function Dungeons:Lines(dungeon)
     local lines = {}
@@ -357,11 +357,9 @@ function Dungeons:Lines(dungeon)
         lines[#lines + 1] = { kind = "note", text = table.concat(unseen, ", ") }
     end
     if #others > 0 then
-        local searching = type(self.find) == "string" and self.find ~= ""
-        local open = self.othersOpen == true or searching
-        lines[#lines + 1] = { kind = "others", text = L["Other Mobs"], open = open,
+        lines[#lines + 1] = { kind = "others", text = L["Other Mobs"],
             drops = otherDrops, upgrades = otherUpgrades }
-        if open then for _, boss in ipairs(others) do Add(boss, true) end end
+        for _, boss in ipairs(others) do Add(boss, true) end
     end
     if #order == 0 then
         lines[#lines + 1] = { kind = "note", text = self.upgradesOnly
@@ -449,22 +447,37 @@ end
 
 --- The lines the Find box lets through: drops and quests whose words hold
 --- what was typed, each under its heading. A boss whose name matches
---- keeps all its drops. Notes are left out while something is typed.
+--- keeps all its drops. Notes are left out while something is typed, and
+--- Other Mobs heads its own that match. With nothing typed, what is inside
+--- Other Mobs is left out unless `open`.
 -- @return lines, then how many drops and quests match and how many there
 -- are (nil and nil with nothing typed)
-function Dungeons.Match(lines, find)
+function Dungeons.Match(lines, find, open)
     lines = lines or {}
-    if type(find) ~= "string" or find == "" then return lines, nil, nil end
     local out, matched, total = {}, 0, 0
+    if type(find) ~= "string" or find == "" then
+        if open then return lines, nil, nil end
+        for _, line in ipairs(lines) do
+            if not line.inside then out[#out + 1] = line end
+        end
+        return out, nil, nil
+    end
+    local others
     local heading, headingShown, bossHit
     for _, line in ipairs(lines) do
-        if line.kind == "boss" or line.kind == "section" then
+        if line.kind == "others" then
+            others = line
+        elseif line.kind == "boss" or line.kind == "section" then
             heading, headingShown = line, false
             bossHit = type(line.text) == "string" and line.text:lower():find(find, 1, true) ~= nil
         elseif line.kind == "drop" or line.kind == "quest" then
             total = total + 1
             local boss = line.kind == "drop" and heading and heading.text or nil
             if bossHit or Dungeons.Hay(line, boss):find(find, 1, true) then
+                if others and line.inside then
+                    out[#out + 1] = others
+                    others = nil
+                end
                 if heading and not headingShown then
                     out[#out + 1] = heading
                     headingShown = true
@@ -1069,7 +1082,8 @@ function Dungeons:PaintLine(row, line, index)
             if fold then fold:SetPoint("CENTER", row, "LEFT", 20, 0) end
         end
         if fold then
-            fold:SetFolded(not line.open)
+            local finding = type(self.find) == "string" and self.find ~= ""
+            fold:SetFolded(not (self.othersOpen or finding))
             fold:Show()
         end
         return ROW
@@ -1146,7 +1160,7 @@ function Dungeons:PaintLines(keep)
         self.allLines, self.lineUpgrades, self.waiting = all, upgrades, waiting
     end
     -- The Find box: only the drops and quests that match (no judging).
-    local lines, matched, total = Dungeons.Match(all, self.find)
+    local lines, matched, total = Dungeons.Match(all, self.find, self.othersOpen == true)
     self.lines = lines
     -- The dungeon looked at shows what its own list counts.
     if dungeon and not dungeon.later and waiting == 0 then
@@ -1278,7 +1292,7 @@ end
 function Dungeons:ClickLine(line)
     if line and line.kind == "others" then
         self.othersOpen = not self.othersOpen
-        return self:PaintLines()
+        return self:PaintLines(true)
     end
     if not line or line.kind ~= "drop" then return end
     if Widgets.ItemClick(line.itemID, line.link) then return end

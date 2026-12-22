@@ -2310,7 +2310,7 @@ function MyGear:Build(area)
         roadButton:SetPoint("LEFT", listButton, "RIGHT", 6, 0)
         self.roadButton = roadButton
     end
-    -- Gear Road's one hint; the other two views have the color key there.
+    -- Gear Road's one hint; the figure has the color key there.
     local hint = Theme.CreateLabel(left, "tiny", "muted", "RIGHT")
     hint:SetPoint("TOPRIGHT", self.body, "TOPRIGHT", -4, -7)
     hint:SetText(L["Click a stop to see every piece it opens."])

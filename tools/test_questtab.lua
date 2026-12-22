@@ -171,6 +171,22 @@ suite.check("off again, First Up names the quest kept, with its gain", Up(Tab.of
 Quest:TurnOn()
 Tab:Refresh()
 suite.check("and Turn It On shows that one", Quest:Current().itemID == 1001, Quest:Current().itemID)
+do
+    -- Put on while the quest is off: First Up never names it again.
+    Quest:TurnOff()
+    local wore = env.worn[5]
+    env.worn[5] = "item:1001"
+    Finder:MarkStale()
+    Finder:Scan()
+    Tab:Refresh()
+    suite.check("worn meanwhile, First Up is another piece", not Up(Tab.offer)
+        or Tab.offer.name:GetText():find("item:1001", 1, true) == nil, Tab.offer.name:GetText())
+    env.worn[5] = wore
+    Finder:MarkStale()
+    Finder:Scan()
+    Quest:TurnOn()
+    Tab:Refresh()
+end
 
 do
     local also = Quest:AlsoGood(Quest:Current())

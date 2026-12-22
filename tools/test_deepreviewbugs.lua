@@ -120,6 +120,27 @@ suite.check("its damage reads as half", changes[1].key == "dps" and math.abs(cha
     changes[1].amount)
 Same("a slower one with more agility", "item:4")
 
+-- Only what is really in the off hand counts half (the fresh review of
+-- 2026-12-22): a two-hander coming off counts in full, and so does the main
+-- hand of a pair a two-hander replaces.
+local HANDS = {
+    ["item:1"] = Weapon("INVTYPE_WEAPON", { ITEM_MOD_AGILITY_SHORT = 5 }, 30),
+    ["item:5"] = Weapon("INVTYPE_2HWEAPON", { ITEM_MOD_AGILITY_SHORT = 5 }, 60, 1),
+    ["item:6"] = Weapon("INVTYPE_WEAPONOFFHAND", { ITEM_MOD_AGILITY_SHORT = 15 }, 30),
+    ["item:7"] = Weapon("INVTYPE_WEAPON", { ITEM_MOD_AGILITY_SHORT = 5 }, 30),
+}
+class, classFile = "Warrior", "WARRIOR"
+ns = Load({ [16] = "item:5" }, { "item:6" }, HANDS)
+ns.charDB.spec = "fury"
+ns.Weights:Changed()
+Same("an off hand against a two-hander", "item:6")
+for _, off in ipairs({ "item:7", "item:1" }) do
+    ns = Load({ [16] = "item:1", [17] = off }, { "item:5" }, HANDS)
+    ns.charDB.spec = "fury"
+    ns.Weights:Changed()
+    Same("a two-hander against a pair with " .. off, "item:5")
+end
+
 class, classFile = "Hunter", "HUNTER"
 local function Head(agility, hit)
     return { loc = "INVTYPE_HEAD", class = ARMOR, subclass = 2, bind = 0,

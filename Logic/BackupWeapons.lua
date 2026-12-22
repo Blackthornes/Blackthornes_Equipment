@@ -346,17 +346,17 @@ function Backup:WithPartner(link, result)
     if type(full) ~= "number" then return nil end
     -- In the off hand a weapon deals half its damage. A one-hander for
     -- someone who swings two goes in whichever hand makes the better pair.
-    local partner, total
+    local partner, total, asPair
     local asMain = MAIN_LOCS[loc] and (result.slot == MAIN_HAND or loc == "INVTYPE_WEAPON")
     local asOff = OFF_LOCS[loc] or (pieces.dual and loc == "INVTYPE_WEAPON")
     if asMain then
         local off = BestBut(pieces.offs, link)
-        if off then partner, total = off, full + off.score end
+        if off then partner, total, asPair = off, full + off.score, "main" end
     end
     if asOff then
         local main = BestBut(pieces.mains, link)
         local sum = main and main.score + full - Compare:OffHandCut(link, weights)
-        if sum and (not total or sum > total) then partner, total = main, sum end
+        if sum and (not total or sum > total) then partner, total, asPair = main, sum, "off" end
     end
     if not partner then return nil end
 
@@ -369,6 +369,9 @@ function Backup:WithPartner(link, result)
     -- Why It's Better counts the partner's stats too (Compare:Why).
     out.added = { partner.link }
     out.replaced = { worn.main }
+    -- Weighed with no hit cap, and one of the two is the off hand's.
+    out.hitLost, out.comesOff = nil, nil
+    out.goesOff = asPair == "main" and partner.link or link
     out.weights = weights
     if worn.score > 0 then
         out.percent = (out.score - worn.score) / worn.score * 100
