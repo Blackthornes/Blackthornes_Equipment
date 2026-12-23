@@ -23,6 +23,10 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.17.0
+
+- The banner for a finished upgrade quest has an off switch. It is Upgrade Quest Done Banner, on the Gear page in Settings, and it is on to start.
+
 ## 2.16.1
 
 Fixes and changes:
