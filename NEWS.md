@@ -23,6 +23,17 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.15.1
+
+Fixes and changes:
+- The 4-piece bonus counts for 11 more gear sets, such as Manaflare Regalia and Battlegear of Glory.
+- Arcanum of Rapidity reads Haste +1%, as it does in the game.
+- Class training matches the spells trainers teach now. Death Mark, Prayer of Mending, Arcane Wrath and the new ranks of Lacerate, Ferocious Bite and Mana Tide Totem are in the list.
+- Class training no longer lists spells the game took out, such as Binding Heal, Lava Burst, Blessing of Light and Blessing of Salvation.
+- Class training shows the right level for Mutilate, Shred, Primal Bite, Righteous Fury and other spells whose level changed.
+- Ranks of Immolation Trap and Touch of Weakness you already know are no longer listed to train.
+- A spell you skip stays skipped when the game changes its ranks.
+
 ## 2.15.0
 
 - Swap Your Weapons: My Gear tells you when your harder hitter is in your off hand. Swap Them trades the two.
