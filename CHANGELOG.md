@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.15.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The 4-piece bonus counts for 11 more gear sets, such as Manaflare Regalia and Battlegear of Glory.
+- **Fix.** Arcanum of Rapidity reads Haste +1%, as it does in the game.
+- **Fix.** Class training matches the spells trainers teach now. Death Mark, Prayer of Mending, Arcane Wrath and the new ranks of Lacerate, Ferocious Bite and Mana Tide Totem are in the list.
+- **Fix.** Class training no longer lists spells the game took out, such as Binding Heal, Lava Burst, Blessing of Light and Blessing of Salvation.
+- **Fix.** Class training shows the right level for Mutilate, Shred, Primal Bite, Righteous Fury and other spells whose level changed.
+- **Fix.** Ranks of Immolation Trap and Touch of Weakness you already know are no longer listed to train.
+- **Fix.** A spell you skip stays skipped when the game changes its ranks.
+
 ## 2.15.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
