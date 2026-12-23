@@ -24,7 +24,6 @@ ns.ForeverNPCs = {
     [3367] = { "Felika", "Orgrimmar", 60.6, 52.4 },
     [3534] = { "Wallace the Blind", "Silverpine Forest", 43.9, 84.4 },
     [3537] = { "Zixil", "Hillsbrad Foothills", 60.7, 20 },
-    [3658] = { "Lizzarik", "The Barrens", 52.4, 30.7 },
     [4576] = { "Josef Gregorian", "Undercity", 70.7, 29.9 },
     [4775] = { "Felicia Doan", "Undercity", 64.1, 49.9 },
     [5783] = { "Kalldan Felmoon", "Kalimdor", 51.9, 55.4 },
