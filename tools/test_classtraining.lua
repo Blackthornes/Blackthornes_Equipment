@@ -42,6 +42,46 @@ local CT = ns.ClassTraining
 CT:Data().skipped, CT:Data().skippedLines = {}, {}
 CT:Changed()
 
+-- A game update put new ranks before the first one a skip was kept under
+-- (Ferocious Bite, 2026-12-22): the skip still covers the spell, and
+-- bringing it back beats the old record.
+do
+    local savedList, savedLines = ns.CLASS_SPELLS, CT:Data().skippedLines
+    ns.CLASS_SPELLS = { MAGE = { { 30, 2, 1, "Bite" }, { 31, 3, 2, "Bite", nil, 30 },
+        { 399956, 4, 1, "Mutilate" } } }
+    CT:Data().skippedLines = { ["Player-1-AAA"] = { [31] = 0.5, [1310707] = 0.5 } }
+    CT:Changed()
+    suite.check("a skip kept under a rank that is no longer the first still covers the spell",
+        CT:IsSkipped(30) and CT:IsSkipped(31))
+    suite.check("a skip kept under a first rank the game took out does too", CT:IsSkipped(399956))
+    CT:SetLineSkipped(30, false)
+    suite.check("bringing it back beats the old record", not CT:IsSkipped(30) and not CT:IsSkipped(31))
+    ns.CLASS_SPELLS, CT:Data().skippedLines = savedList, savedLines
+    CT:Changed()
+end
+
+-- The shipped list holds the spell a player casts, never the effect it sets
+-- off (a trap's blast): the client never knows the effect, so it asked to be
+-- trained again and again.
+do
+    local shipped = {}
+    assert(loadfile("Data/ClassSpells.lua"))("shipped", shipped)
+    local has, twice = {}, nil
+    for _, class in ipairs({ "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }) do
+        local seen = {}
+        for _, entry in ipairs(shipped.CLASS_SPELLS[class]) do
+            has[entry[1]] = true
+            local key = entry[4] .. ":" .. entry[3]
+            if entry[3] > 0 and seen[key] then twice = key end
+            seen[key] = true
+        end
+    end
+    suite.check("the traps are the ones cast", has[13813] and has[14302] and not has[13812] and not has[14298])
+    suite.check("Touch of Weakness is the one cast", has[19261] and not has[19249])
+    suite.check("no rank is listed twice", not twice, twice)
+    suite.check("starting prices are kept", (shipped.CLASS_SPELL_PRICES[8921] or 0) > 0)
+end
+
 local told = {}
 _G.BlackthornesButler = { ClassTraining = {
     OwnSkips = function() return nil end,

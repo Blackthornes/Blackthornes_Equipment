@@ -3,7 +3,7 @@ it is learned at and its rank, for class training (Logic/ClassTraining.lua).
 
 Run from the repository root with the Forever client's game tables exported
 as CSV (SkillLine, SkillLineAbility, SpellLevels, SpellName, Spell,
-SpellMisc, Talent and ChrClasses):
+SpellMisc, SpellCooldowns, Talent and ChrClasses):
 
     python tools/make_class_spells.py <client tables folder> [--build X.Y.Z.N]
         [--prices <Classic world database dump, .sql or .sql.gz>
@@ -27,6 +27,8 @@ the SpellEffect table (effect 36, learn spell) turns it into the spell it
 teaches. Where Classic charged more than one price (a discount at one
 trainer), the full price is kept, so a budget is never short.
 Forever's own spells have none; a trainer's real price always wins.
+Without those two, the prices already in Data/ClassSpells.lua are kept for
+every spell still listed.
 
 The same tool and output are in Blackthornes Butler and Blackthornes
 Equipment. Never edit the output by hand; rerun this.
@@ -155,17 +157,29 @@ def build(folder):
                 number = int(rank.group(1)) if rank else 0
                 before = ranks.get((token, name, number - 1)) if number > 1 else None
                 spells[token][spell] = (level, number, name, races, before)
+    # What a player casts starts the shared cooldown; the effect it sets off
+    # (Explosive Trap's blast) has the same name and rank and does not. The
+    # client only knows the cast one, so it wins, then the lowest ID.
+    casts = {num(row["SpellID"]) for row in rows(folder, "SpellCooldowns")
+             if num(row["StartRecoveryTime"]) > 0}
+
+    def cast_first(spell):
+        return (spell not in casts, spell)
+
     # A spell and its own effect can both be listed (Immolation Trap, Touch
-    # of Weakness): one name, rank and level is one spell, the first ID.
+    # of Weakness): one name, rank and level is one spell, the one cast.
     for token, listed in spells.items():
-        seen = {}
-        for spell in sorted(list(listed)):
+        seen, twin = {}, {}
+        for spell in sorted(listed, key=cast_first):
             level, rank, name, races, _ = listed[spell]
             key = (name, rank, level)
             if key in seen:
+                twin[spell] = seen[key]
                 del listed[spell]
             else:
                 seen[key] = spell
+        for spell, (level, rank, name, races, before) in listed.items():
+            listed[spell] = (level, rank, name, races, twin.get(before, before))
     return spells
 
 
@@ -191,6 +205,16 @@ def classic_prices(dump, learn_csv):
                 if spell not in prices or cost > prices[spell]:
                     prices[spell] = cost
     return prices
+
+
+def kept_prices(path):
+    """{ spell ID: copper } already in the file, or {} with no file."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    block = text.partition("ns.CLASS_SPELL_PRICES = {")[2].partition("}")[0]
+    return {int(spell): int(cost) for spell, cost in re.findall(r"\[(\d+)\] = (\d+)", block)}
 
 
 def write(spells, out, build_name, prices=None):
@@ -255,6 +279,8 @@ def main(argv):
     prices = None
     if options.get("--prices") and options.get("--learn"):
         prices = classic_prices(options["--prices"], options["--learn"])
+    else:
+        prices = kept_prices("Data/ClassSpells.lua")
     write(spells, "Data/ClassSpells.lua", build_name, prices)
     for token in sorted(spells):
         priced = sum(1 for spell in spells[token] if prices and spell in prices)

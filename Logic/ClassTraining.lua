@@ -291,6 +291,9 @@ local function Newest(self, guid, method)
     return newest
 end
 
+-- First ranks the game took out: [old first rank's ID] = the first rank now.
+CT.OLD_FIRST = { [1310707] = 399956 } -- Mutilate
+
 --- The class spell list of the character playing, or nil.
 function CT:ClassList()
     local _, class = Call("UnitClass", "player")
@@ -357,8 +360,17 @@ function CT:Skipped()
     local list = next(lines) and self:ClassList()
     if list then
         local lineOf = self.LinesOf(list)
+        -- A game update can put a new rank before the one a skip was kept
+        -- under (Ferocious Bite): any rank's ID stands for its line, and the
+        -- newest change wins.
+        local newest = {}
+        for id, at in pairs(lines) do
+            id = CT.OLD_FIRST[id] or id
+            local root = lineOf[id] or id
+            if not newest[root] or math.abs(at) > math.abs(newest[root]) then newest[root] = at end
+        end
         for _, entry in ipairs(list) do
-            local at = lines[lineOf[entry[1]]]
+            local at = newest[lineOf[entry[1]]]
             if at and at > 0 then
                 skipped[entry[1]] = true
                 byLine[entry[1]] = true
