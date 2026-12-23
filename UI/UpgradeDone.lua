@@ -99,7 +99,7 @@ function Done:Build()
     return frame
 end
 
---- "Upgrade Done Banner:" in Settings.
+--- "Upgrade Quest Done Banner:" in Settings.
 function Done.IsOn() return not (ns.db and ns.db.upgradeDoneBanner == false) end
 
 --- Show it for this quest; `count` is how many are done now. Answers true

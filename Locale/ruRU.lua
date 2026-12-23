@@ -1530,4 +1530,4 @@ L["about 1 minute"] = "около 1 минуты"
 L["about %d minutes"] = "около %d мин."
 
 -- An off switch for every window that opens by itself (2026-12-23)
-L["Upgrade Done Banner:"] = "Баннер «Улучшение готово»:"
+L["Upgrade Quest Done Banner:"] = "Баннер «Задание на улучшение выполнено»:"

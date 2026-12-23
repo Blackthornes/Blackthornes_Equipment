@@ -139,7 +139,7 @@ suite.check("and no second banner", (function()
     end
     return true
 end)())
--- "Upgrade Done Banner:" off: the quest still counts, and neither the
+-- "Upgrade Quest Done Banner:" off: the quest still counts, and neither the
 -- plaque nor the banner in its place shows.
 do
     local quests, before = Quest:Quests(), #toasts
