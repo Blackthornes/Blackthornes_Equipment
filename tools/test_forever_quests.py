@@ -238,5 +238,17 @@ tools_row = re.search(r"\[92533\] = \{[^\n]*", open(os.path.join(ROOT, "Data", "
                                                      encoding="utf-8").read())
 expect("and the shipped Twisted Tools is open to both", tools_row and "side =" not in tools_row.group(0))
 
+own_path = os.path.join(tempfile.mkdtemp(), "own.lua")
+with open(own_path, "w", encoding="utf-8") as f:
+    f.write('BlackthornesEquipmentDB = { characterGear = { ["Player-1-1"] = { name = "Testchar" } }, learnedQuests = { '
+            '[97011] = { title = "From a Bag", giver = "Testchar", zone = "Durotar", x = 5, y = 6, rewards = {} }, '
+            '[97012] = { title = "From an NPC", giver = "Orokk", zone = "Orgrimmar", x = 7, y = 8, rewards = {} } } }')
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    forever_quests.main(["--stdout", own_path])
+expect("a quest the player's own character \"gave\" ships without the name or spot",
+       "From a Bag" in row(97011) and "Testchar" not in out.getvalue() and "zone" not in row(97011))
+expect("an NPC's name and spot stay", 'giver = "Orokk", zone = "Orgrimmar"' in row(97012))
+
 print(f"{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)
