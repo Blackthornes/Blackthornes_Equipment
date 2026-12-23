@@ -398,6 +398,18 @@ function OffSpec:InOutfit(link)
     return outfit ~= nil and outfit.owned ~= nil and plain ~= nil and outfit.owned[plain] == true
 end
 
+--- Might the Off Spec still want this carried link? An upgrade for it now
+--- or later (a level or training to wait on), or it can't be told yet: the
+--- link or a piece of the outfit is still loading. For Butler, which must
+--- not take a piece missing from the outfit for one there is no use for.
+function OffSpec:MayWant(link)
+    if not self:On() then return false end
+    local ok, result = pcall(self.Judge, self, link, true)
+    if not ok or type(result) ~= "table" or result.verdict == "upgrade" then return true end
+    local outfit = outfits[self:Key()]
+    return outfit == nil or outfit.partial == true
+end
+
 --------------------------------------------------------------------------------
 -- The Main Spec's gear while the Off Spec's is on
 --------------------------------------------------------------------------------

@@ -46,6 +46,22 @@ local function Gain(result)
     return math.floor(result.percent + 0.5)
 end
 
+-- The slots a weapon, a shield or a held piece goes in.
+local HAND_LOCS = { INVTYPE_2HWEAPON = true, INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true,
+    INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
+
+--- Is it sure that nobody wants this gear? BagIcons:NoUse reads what is
+--- worked out now, and the sell coin comes and goes with it. Butler sells
+--- the gear, so whatever can't be told now is no answer: who is playing (then
+--- the bank and the other characters can't be read), the backup weapon set,
+--- and the Off Spec.
+local function Sure(link, info)
+    if not (ns.Alts and ns.Alts.PlayerGUID()) then return false end
+    local Backup, OffSpec = ns.BackupWeapons, ns.OffSpec
+    if Backup and HAND_LOCS[info.equipLoc] and Backup:Unsure() then return false end
+    return not (OffSpec and OffSpec:MayWant(link))
+end
+
 local function Read(item, bag, slot)
     local link = LinkOf(item)
     if not link then return nil end
@@ -82,7 +98,7 @@ local function Read(item, bag, slot)
         -- Judged, and no use here, whatever Sell Coins says: Butler sells
         -- common gear drops on it (2026-12-23).
         local noUse = BagIcons:NoUse(bag, slot, link, result) == true
-        if noUse then advice.noUse = true end
+        if noUse and Sure(link, info) then advice.noUse = true end
         advice.sell = BagIcons:Sells(bag, slot, link, result, noUse) == true
         -- A piece of the backup weapon set (Logic/BackupWeapons.lua): kept,
         -- never sold, broken or mailed away (the owner, 2026-11-27).
@@ -119,8 +135,8 @@ end
 --   noUse    true when the gear was judged and is no use to the character
 --            playing (BagIcons:NoUse): as `sell`, but whatever Sell Coins is
 --            set to and whatever its quality or price. Missing means it is
---            useful or was not judged, never "no use". `alt` can stand
---            beside it. Butler.SAYS_NO_USE tells Butler this field is here
+--            useful, was not judged, or can't be told now (Sure, above),
+--            never "no use". `alt` can stand beside it. Butler.SAYS_NO_USE tells Butler this field is here
 --   never    true when this class can never wear it (other classes only,
 --            or an armor or weapon kind it never learns)
 --   tool     true for gathering and profession tools and fishing poles,

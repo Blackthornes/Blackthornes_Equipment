@@ -96,8 +96,12 @@ otherwise a table:
 - `noUse`: true when the gear was judged and is no use to the character
   playing (`BagIcons:NoUse`, 2026-12-23): what `sell` says of the gear
   itself, whatever Sell Coins is set to and whatever its quality or price.
-  Missing means it is useful, or was not judged yet; never read a missing
-  one as "no use". `alt` can stand beside it. `Butler.SAYS_NO_USE` is true
+  Missing means it is useful, was not judged yet, or can't be told now;
+  never read a missing one as "no use". Stricter than the coin (`Sure` in
+  `Logic/Butler.lua`), as Butler sells the gear: nothing while the GUID
+  can't be read, no weapon, shield or held piece while a fishing pole is
+  in hand or an owned one is still loading (`Backup:Unsure`), and nothing
+  the Off Spec may want, now or at a later level (`OffSpec:MayWant`). `alt` can stand beside it. `Butler.SAYS_NO_USE` is true
   so Butler can tell an older Equipment, which never says it. Butler's
   "Sell Common Gear Drops:" sells on it. Tested in `tools/test_butler.lua`.
 - `never`: true when this class can never wear it (gear for other

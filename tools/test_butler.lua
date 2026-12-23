@@ -46,6 +46,7 @@ local SLOTS = {
 
 local ns = env.Load()
 _G.UnitClass = function() return "HUNTER", "HUNTER" end
+_G.UnitGUID = function(unit) return unit == "player" and "Player-1-ME" or nil end
 env.InstallItems(ITEMS, { [5] = "item:1" }, { [0] = {
     [2] = "item:2", [3] = "item:3", [4] = "item:4", [5] = "item:5", [6] = "item:6",
 } })
@@ -217,5 +218,7 @@ ns.Alts = { Notes = function() error("boom") end }
 suite.check("an error says nil, and does not raise", Butler:Worn() == nil)
 ns.Alts = savedAlts
 ns.db.characterGear = savedNotes
+
+_G.UnitGUID = nil
 
 suite.done()
