@@ -173,7 +173,7 @@ Why: The step box hid the small panel's size grip (2026-11-25).
 ## A reason to keep gear
 Files: ^UI/BagIcons\.lua$
 Lines: Sells|sell =
-Check: A reason to keep gear goes in `BagIcons:Sells`, not only where the
+Check: A reason to keep gear goes in `BagIcons:NoUse` (which `BagIcons:Sells` asks), not only where the
   coin is drawn (`BagIcons:UpdateButton`). Butler asks `Sells` through
   `Butler:Advise` and must give the same answer as the bags.
 Why: Butler said to sell the Off Spec's pieces while the bags kept them
