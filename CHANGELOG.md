@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.16.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Upgrades for Alts:** When gear helps more than one alt, Equipment names the same alt Blackthornes Butler will mail it to.
+- **Common Gear:** Equipment tells Blackthornes Butler which white gear is no use to you, for Butler's new Sell Common Gear Drops switch.
+
 ## 2.15.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

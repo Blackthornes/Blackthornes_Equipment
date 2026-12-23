@@ -138,6 +138,24 @@ def from_save(lua, path):
     return table_to_records(db and db.learnedQuests)
 
 
+def own_names(lua, path):
+    """The names of the characters in one account save."""
+    with open(path, encoding="utf-8") as f:
+        db, _ = lua.eval(READ_SAVE)(f.read())
+    gear = db and db.characterGear
+    return {str(gear[key]["name"]) for key in gear or {} if gear[key]["name"]}
+
+
+def drop_own_givers(records, names):
+    """A quest started from an item names the player as its giver. Take that
+    name and spot out: neither may ship. A name from someone else's save
+    can't be told here."""
+    for rec in records.values():
+        if rec.get("giver") in names:
+            for key in ("giver", "zone", "x", "y"):
+                rec.pop(key, None)
+
+
 def shared_from_save(lua, path):
     """What players sent, by Logic/Contribute.lua, in one account save: each
     sender's `quests` from `sharedData`. The sender ids are only keys."""
@@ -362,6 +380,8 @@ def main(argv):
     for path in saves:
         for quest_id, rec in from_save(lua, path).items():
             records[quest_id] = merge(records[quest_id], rec) if quest_id in records else rec
+    for path in saves:
+        drop_own_givers(records, own_names(lua, path))
     for quest_id, rec in checked.items():
         records[quest_id] = fill(records[quest_id], rec) if quest_id in records else rec
     for quest_id in both:
