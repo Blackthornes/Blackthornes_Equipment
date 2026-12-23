@@ -197,6 +197,17 @@ lua.execute("ns = {}")
 lua.execute(text.replace("local _, ns = ...", ""))
 expect("the file loads", lua.eval("ns.FOREVER_DUNGEON_QUESTS[95002][2]") == "Deeper Still")
 
+# The side check reads the zone a doubtful giver's name was kept with.
+with tempfile.TemporaryDirectory() as tmp:
+    home_save = os.path.join(tmp, "home.lua")
+    with open(home_save, "w", encoding="utf-8") as f:
+        f.write('BlackthornesEquipmentDB = { learnedDungeonQuests = { [95041] = { dungeon = "2999", '
+                'title = "Home", side = "H", giver = "Groupmate", zone = "Durotar", x = 5, y = 6 } }, '
+                'learnedQuests = { [95041] = { title = "Home", side = "AH", rewards = {} } } }')
+    at_home = from_save(lua51.LuaRuntime(unpack_returned_tuples=True, register_eval=False), home_save, keys)[95041]
+expect("a doubtful giver goes but the home zone's side stays",
+       at_home.get("side") == "H" and "giver" not in at_home and "zone" not in at_home)
+
 # A quest started from an item named the player as its giver, and one shared
 # in a group the player who shared it. No such name may ship.
 import contextlib  # noqa: E402

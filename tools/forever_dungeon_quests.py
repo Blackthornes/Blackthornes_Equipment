@@ -194,7 +194,7 @@ HOME_ZONES = {
 def from_save(lua, path, keys):
     """learnedDungeonQuests in one account save, checked field by field."""
     db = read_save(lua, path)
-    rows = keep_npcs(rows_from(db and db.learnedDungeonQuests, keys))
+    rows = rows_from(db and db.learnedDungeonQuests, keys)
     # A quest the account saw offered to both sides (Logic/QuestLearn.lua
     # keeps "AH") is open to both, whatever side took it first.
     # Not for a quest given in a capital or a starting zone: one side lives
@@ -209,7 +209,7 @@ def from_save(lua, path, keys):
                 row["both"] = True
         except (TypeError, KeyError):
             pass
-    return rows
+    return keep_npcs(rows)
 
 
 def shared_from_save(lua, path, keys):

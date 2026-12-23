@@ -869,9 +869,11 @@ Records from before have no mark, so their giver may be a player's name:
 `DQ:Learn` does not copy it, `Contribute:Payload` does not send it, and
 `keep_npcs` in `tools/forever_quests.py` (used by
 `tools/forever_dungeon_quests.py` too) drops it unless the addon's own data
-or tools/forever_facts.json names that giver. The save itself is left as it
-is; a marked giver takes the old one's place when the NPC offers the quest
-again. `drop_own_givers` also takes the save's own character names out of
+or tools/forever_facts.json names that giver. A table from
+a sender on an older version is kept as it came (`sharedData`), so the
+tool can still save the givers our data names. The save itself is left as
+it is; a marked giver takes the old one's place when the NPC offers the
+quest again. `drop_own_givers` also takes the save's own character names out of
 what already ships.
 
 Quests Forever asks for first (2026-11-22, the owner at Faldir's Cove):
