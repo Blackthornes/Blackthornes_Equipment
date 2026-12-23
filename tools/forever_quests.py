@@ -147,8 +147,9 @@ def own_names(lua, path):
 
 
 def drop_own_givers(records, names):
-    """A quest started from an item or shared in a group names the player
-    as its giver. Take that name and spot out: neither may ship."""
+    """A quest started from an item names the player as its giver. Take that
+    name and spot out: neither may ship. A name from someone else's save
+    can't be told here."""
     for rec in records.values():
         if rec.get("giver") in names:
             for key in ("giver", "zone", "x", "y"):
