@@ -139,6 +139,21 @@ suite.check("and no second banner", (function()
     end
     return true
 end)())
+-- "Upgrade Quest Done Banner:" off: the quest still counts, and neither the
+-- plaque nor the banner in its place shows.
+do
+    local quests, before = Quest:Quests(), #toasts
+    ns.db.upgradeDoneBanner = false
+    ns.UpgradeDone:Hide()
+    local done = Quest:DoneCount()
+    quests[Quest:Tab()] = { itemID = 1002, slot = 5, link = "item:1002", name = "Vest" }
+    Quest:Check()
+    suite.check("off: the quest still counts", Quest:DoneCount() == done + 1, Quest:DoneCount())
+    suite.check("off: no plaque", not ns.UpgradeDone.frame:IsShown())
+    suite.check("off: no banner in its place", #toasts == before)
+    ns.db.upgradeDoneBanner = nil
+    ns.charDB.upgradeQuestsDone = done
+end
 -- Nothing on offer beats what is worn now.
 suite.check("and nothing left to chase", Quest:Current() == nil and Quest.state == "none", Quest.state)
 

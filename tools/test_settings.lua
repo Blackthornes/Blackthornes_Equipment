@@ -196,6 +196,16 @@ _G.GetCurrentRegion = nil
 
 -- A client with neither options API still loads.
 _G.Settings = nil
+-- The done banner belongs to the upgrade quest: dim while that is off.
+ns.UpgradeQuest:SetEnabled(false)
+local doneBanner = Control("equipment", "gear", "Upgrade Quest Done Banner:")
+suite.check("the done banner is dim without the quest", doneBanner.disabled == true and ns.db.upgradeDoneBanner == true)
+local questSwitch = Control("equipment", "gear", "Upgrade Quest:")
+questSwitch:GetScript("OnClick")(questSwitch)
+suite.check("and wakes with it", doneBanner.disabled == false)
+doneBanner:GetScript("OnClick")(doneBanner)
+suite.check("a click turns it off", ns.db.upgradeDoneBanner == false)
+
 local ns2 = env.Load()
 _G.UnitClass = function() return "Hunter", "HUNTER" end
 suite.check("no options API is not an error", ns2.SettingsUI:RegisterGameOptions() == false)
