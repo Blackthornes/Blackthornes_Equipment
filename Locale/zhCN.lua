@@ -1529,3 +1529,6 @@ L["Type /reload to finish."] = "输入 /reload 即可完成。"
 -- The step line in the glass look (2026-12-17)
 L["about 1 minute"] = "大约 1 分钟"
 L["about %d minutes"] = "大约 %d 分钟"
+
+-- An off switch for every window that opens by itself (2026-12-23)
+L["Upgrade Done Banner:"] = "升级完成横幅："

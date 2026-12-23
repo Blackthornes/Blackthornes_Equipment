@@ -1529,3 +1529,6 @@ L["Type /reload to finish."] = "Tape /reload pour finir."
 -- The step line in the glass look (2026-12-17)
 L["about 1 minute"] = "environ 1 minute"
 L["about %d minutes"] = "environ %d minutes"
+
+-- An off switch for every window that opens by itself (2026-12-23)
+L["Upgrade Done Banner:"] = "Bannière d'amélioration faite :"

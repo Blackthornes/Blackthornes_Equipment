@@ -1962,7 +1962,9 @@ function UpgradeQuest:Check()
                 completed[quest.itemID] = true
                 ns.charDB.upgradeQuestsDone = self:DoneCount() + 1
                 self:NoteDone(quest)
-                local cheered = ns.UpgradeDone
+                -- Turned off, neither the plaque nor the banner in its place.
+                local off = ns.UpgradeDone and not ns.UpgradeDone.IsOn()
+                local cheered = off or ns.UpgradeDone
                     and select(2, pcall(ns.UpgradeDone.Show, ns.UpgradeDone, quest, self:DoneCount())) == true
                 if not cheered and ns.Toast then
                     ns.Toast:Show({ title = L["Upgrade Quest Complete"], link = quest.link,

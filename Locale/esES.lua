@@ -1529,3 +1529,6 @@ L["Type /reload to finish."] = "Escribe /reload para terminar."
 -- The step line in the glass look (2026-12-17)
 L["about 1 minute"] = "un minuto más o menos"
 L["about %d minutes"] = "unos %d minutos"
+
+-- An off switch for every window that opens by itself (2026-12-23)
+L["Upgrade Done Banner:"] = "Aviso de mejora lista:"

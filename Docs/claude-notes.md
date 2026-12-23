@@ -5609,3 +5609,14 @@ shows `Tab.FirstUp()`: the quest kept on the tab it was left on, else what
 `UpgradeQuest:Choose` picks for it from the last scan, else the next tab's.
 Each is asked `UpgradeQuest:Keeps` first, the questions `Check` asks, so a
 new reason to drop a quest goes in both. It starts no scan.
+
+## An off switch for every window that opens by itself (2026-12-23)
+
+Anything that comes up by itself has a switch in Settings, on to start with
+so nothing changed for players. A new pop-up needs one too.
+
+- `upgradeDoneBanner`: the Upgrade Done! plaque when an upgrade quest is
+  finished. Off, the plain Upgrade Quest Complete banner that stands in for
+  it stays away too.
+- One-time cards (First Time Setup, A New Look) have no switch: they end for
+  good once answered.

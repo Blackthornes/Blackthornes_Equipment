@@ -162,7 +162,7 @@ SettingsUI.SETTING_KEYS = {
     "questLevelsAbove", "questLogTrackedOnly", "questPanelOff", "questPanelSeeThrough", "questScale", "rewardButton",
     "settingsDescriptions", "showMyCharacter", "showTracker", "slotUpgrades", "soloQuestsOnly",
     "suffixLine", "swapAtDoors", "tooltipLine", "tooltipShift", "upgradeChat",
-    "upgradeQuest", "upgradeQuestBiggest", "upgradeQuestStepOnly",
+    "upgradeDoneBanner", "upgradeQuest", "upgradeQuestBiggest", "upgradeQuestStepOnly",
     "upgradeQuestStyle", "upgradeQuestZoneOnly", "upgradeQuestZoneSwap",
     "upgradeToast", "useTomTom", "whyTooltip",
 }

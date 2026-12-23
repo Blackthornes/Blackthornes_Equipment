@@ -201,6 +201,8 @@ function Page.gear(kit)
     end
     kit:Switch(L["Upgrade Quest:"], nil, OffKey("upgradeQuest"),
         function(on) if ns.UpgradeQuest then ns.UpgradeQuest:SetEnabled(on) end end)
+    kit:Switch(L["Upgrade Done Banner:"], nil, OnKey("upgradeDoneBanner"),
+        Writes("upgradeDoneBanner", function(on) if not on and ns.UpgradeDone then ns.UpgradeDone:Hide() end end))
     kit:Switch(L["Quest Arrow:"], L["Click a step to aim it."], OffKey("questArrow"),
         function(on) if ns.QuestArrow then ns.QuestArrow:SetOn(on) end end)
     kit:Switch(L["Class Training:"], L["Visit a class trainer once so prices show."],
