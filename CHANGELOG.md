@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.17.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Upgrade Quest Done Banner:** A new switch on the Settings Gear page turns off the banner that shows when you finish an upgrade quest. It is on to start.
+
 ## 2.16.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

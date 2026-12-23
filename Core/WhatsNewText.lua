@@ -5,6 +5,9 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "2.17.0", lines = {
+        "The banner for a finished upgrade quest has an off switch. It is Upgrade Quest Done Banner, on the Gear page in Settings, and it is on to start.",
+    } },
     { version = "2.16.0", lines = {
         "Upgrades for Alts: When gear helps more than one alt, Equipment names the same alt Blackthornes Butler will mail it to.",
         "Common Gear: Equipment tells Blackthornes Butler which white gear is no use to you, for Butler's new Sell Common Gear Drops switch.",
@@ -15,10 +18,5 @@ ns.WHATS_NEW = {
         "Dungeons: Drops that are not from bosses sit in one Other Mobs row, and Find looks inside it.",
         "Upgrade Quest: While it is off, First Up shows the upgrade it would start with.",
         "Speed: The window opens faster the first time and uses less memory.",
-    } },
-    { version = "2.14.0", lines = {
-        "Glass is the new default look: smoked glass with a thin gold rim. If you already had a look, a card asks once if you want to try it. You can switch any time with Window Style in Settings.",
-        "In the glass look, money shows as coin pictures.",
-        "The Put It On banner is one slim strip just above your action bars.",
     } },
 }
