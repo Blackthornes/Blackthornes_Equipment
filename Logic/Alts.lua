@@ -592,11 +592,40 @@ function Alts:Judge(note, link)
     return nil
 end
 
+--- Is `a` the better answer of the two? Worn now beats waiting on a level,
+--- an empty slot beats any percent, then the bigger gain, then the key.
+local function Better(a, b)
+    local rankA = (a.level and 0 or 2) + (a.gain == nil and 1 or 0)
+    local rankB = (b.level and 0 or 2) + (b.gain == nil and 1 or 0)
+    if rankA ~= rankB then return rankA > rankB end
+    if (a.gain or 0) ~= (b.gain or 0) then return (a.gain or 0) > (b.gain or 0) end
+    return a.key < b.key
+end
+
+--- With several characters an item helps (`list`), the one Butler would
+--- mail it to, or keep it for: Butler's "Mail Upgrades Within:" can pass
+--- over one who is many levels short of it. Nil without Butler, with an
+--- older one, or while it mails no upgrades.
+local function ButlerPick(list, link)
+    local butler = rawget(_G, "BlackthornesButler")
+    local verdicts = type(butler) == "table" and rawget(butler, "Verdicts")
+    if type(verdicts) ~= "table" or type(verdicts.PickAlt) ~= "function" then return nil end
+    table.sort(list, Better)
+    local ok, key = pcall(verdicts.PickAlt, verdicts, list, tonumber(link:match("item:(%d+)")))
+    if not ok or key == nil then return nil end
+    for _, alt in ipairs(list) do
+        if alt.key == key then return alt end
+    end
+    return nil
+end
+
 --- The other character this item helps most: { key (its GUID), gain,
---- level }, or nil. Never for gear that binds on pickup, or the copy in
---- `bag`/`slot` when that copy is soulbound. Only characters on the same realm and side as the one
---- playing, so it can be mailed; an empty slot beats any percent, and an
---- upgrade to wear now beats one that waits on a level.
+--- level, have (the level it is now) }, or nil. Never for gear that binds
+--- on pickup, or the copy in `bag`/`slot` when that copy is soulbound.
+--- Only characters on the same realm and side as the one playing, so it
+--- can be mailed; an empty slot beats any percent, and an upgrade to wear
+--- now beats one that waits on a level. Butler has the last word on which
+--- of several it is, so the tooltip and Butler always name the same one.
 function Alts:BestFor(link, bag, slot)
     link = Items.PlainLink(link)
     if not link then return nil end
@@ -611,26 +640,23 @@ function Alts:BestFor(link, bag, slot)
     local me = self.PlayerGUID()
     if not me then return nil end
     local realm, faction = self.Realm(), self.Faction()
-    local best, bestKey
+    local best, list
     for key, note in pairs(self:Notes()) do
         if key ~= me and type(note) == "table" and not self:IsSkipped(key)
             and self.SameRealm(note, realm) and not self:IsPlaying(key)
             and (not faction or not note.faction or note.faction == faction) then
             local result = self:Judge(note, link)
             if result then
-                local rank = (result.level and 0 or 2) + (result.gain == nil and 1 or 0)
-                local bestRank = best and ((best.level and 0 or 2) + (best.gain == nil and 1 or 0))
-                if not best or rank > bestRank
-                    or (rank == bestRank and (result.gain or 0) > (best.gain or 0))
-                    or (rank == bestRank and (result.gain or 0) == (best.gain or 0) and key < bestKey) then
-                    best, bestKey = result, key
+                result.key, result.have = key, tonumber(note.level)
+                if best then
+                    list = list or { best }
+                    list[#list + 1] = result
                 end
+                if not best or Better(result, best) then best = result end
             end
         end
     end
-    if not best then return nil end
-    best.key = bestKey
-    return best
+    return list and ButlerPick(list, link) or best
 end
 
 function Alts:OnEnable()

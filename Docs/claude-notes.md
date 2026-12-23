@@ -113,9 +113,9 @@ otherwise a table:
   could wear it (`BagIcons.KeptTool`): a plate helm with Mining on a
   mage is gear, so `never` and `sell` apply (2026-11-16, a player's
   report).
-- `alt`: only when it is no upgrade here, `{ key, gain, level }` for the
-  other character it helps most (`Alts:BestFor`, the owner asked
-  2026-10-11): `key` that character's GUID (Butler names it from
+- `alt`: only when it is no upgrade here, `{ key, gain, level, have }` for
+  the other character it helps most (`Alts:BestFor`, the owner asked
+  2026-10-11; `have`, its level when last played, since 2026-12-23): `key` that character's GUID (Butler names it from
   Tradeskills' record), `gain` a whole percent (nil for an empty slot),
   `level` when it waits on that character's level. Butler mails it there.
   Armor goes only to a character whose heaviest kind it is
@@ -210,6 +210,16 @@ for that slot, or nil), read only, inside a pcall; then the game's bags
 through `BagIcons:Frames/Buttons/Location`. The light is our own frame laid
 over the square; nothing of Butler's or the game's is changed. Keep the
 call's name and shape; if it changes, change Butler's notes too.
+
+`Alts:BestFor` asks `_G.BlackthornesButler.Verdicts:PickAlt(list, itemID)`
+(2026-12-23) when an item helps more than one alt: `list` is `{ { key,
+gain, level, have } }`, best first, and the answer is a key from it, or nil.
+Butler's "Mail Upgrades Within:" may pass over the best alt for one closer
+in level, so the tooltip, the bag icons, Butler and Tradeskills all name
+the same one. Read only, inside a pcall; without Butler, or with an older
+one, the best alt stands. Each alt is still judged once. Tested in
+`tools/test_altpick.lua`. If it changes, change Butler's notes too ("Mail
+Upgrades Within").
 
 ## The Put It On strip (2026-12-17)
 
