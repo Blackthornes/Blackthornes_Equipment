@@ -54,10 +54,14 @@ local HAND_LOCS = { INVTYPE_2HWEAPON = true, INVTYPE_WEAPON = true, INVTYPE_WEAP
 --- worked out now, and the sell coin comes and goes with it. Butler sells
 --- the gear, so whatever can't be told now is no answer: who is playing (then
 --- the bank and the other characters can't be read), the backup weapon set,
---- and the Off Spec.
+--- and the Off Spec. Nor the Main Spec's pieces Switch Gear will put back on.
 local function Sure(link, info)
     if not (ns.Alts and ns.Alts.PlayerGUID()) then return false end
     local Backup, OffSpec = ns.BackupWeapons, ns.OffSpec
+    local back, key = ns.charDB and ns.charDB.swapBack, Items.SteadyKey(link)
+    for _, piece in pairs(type(back) == "table" and back or {}) do
+        if type(piece) == "string" and Items.SteadyKey(piece) == key then return false end
+    end
     if Backup and HAND_LOCS[info.equipLoc] and Backup:Unsure() then return false end
     return not (OffSpec and OffSpec:MayWant(link))
 end
@@ -98,7 +102,6 @@ local function Read(item, bag, slot)
         -- Judged, and no use here, whatever Sell Coins says: Butler sells
         -- common gear drops on it (2026-12-23).
         local noUse = BagIcons:NoUse(bag, slot, link, result) == true
-        if noUse and Sure(link, info) then advice.noUse = true end
         advice.sell = BagIcons:Sells(bag, slot, link, result, noUse) == true
         -- A piece of the backup weapon set (Logic/BackupWeapons.lua): kept,
         -- never sold, broken or mailed away (the owner, 2026-11-27).
@@ -116,9 +119,12 @@ local function Read(item, bag, slot)
         -- No use to the character playing: is it an upgrade for another?
         if not advice.upgrade and not advice.backup and not advice.offSpec
             and type(result) == "table" and ns.Alts then
-            local alt = ns.Alts:BestFor(link, bag, slot)
+            local alt, unsure = ns.Alts:BestFor(link, bag, slot)
+            -- Another character's gear still loading: it may need this.
+            if unsure then noUse = false end
             if alt then advice.alt = { key = alt.key, gain = alt.gain, level = alt.level, have = alt.have } end
         end
+        if noUse and Sure(link, info) then advice.noUse = true end
     end
     return advice
 end

@@ -539,7 +539,8 @@ end
 
 --- How one item does for one character's note: nil when it is no upgrade
 --- (or the note has no worn gear to judge it against), else { gain (whole percent, nil for an empty slot), level (when it can
---- only be worn later) }.
+--- only be worn later) }. Nil and true when it can't be told yet: the item
+--- or what that character wears is still loading.
 function Alts:Judge(note, link)
     if type(note) ~= "table" or not note.class then return nil end
     -- With no gear on record nothing is known to be an upgrade.
@@ -574,9 +575,11 @@ function Alts:Judge(note, link)
     end
 
     local score = Compare:ScoreOf(link, weights)
-    if not score or score <= 0 then return nil end
+    if not score then return nil, true end
+    if score <= 0 then return nil end
     local against, empty, equipped, unknown = Against(note, link, info, weights)
-    if equipped or unknown then return nil end
+    if equipped then return nil end
+    if unknown then return nil, true end
 
     local result = {}
     local needs = math.max(info.minLevel or 0, fromLevel or 0)
@@ -626,6 +629,7 @@ end
 --- can be mailed; an empty slot beats any percent, and an upgrade to wear
 --- now beats one that waits on a level. Butler has the last word on which
 --- of several it is, so the tooltip and Butler always name the same one.
+--- A second answer, true, when it can't be told yet for one of them.
 function Alts:BestFor(link, bag, slot)
     link = Items.PlainLink(link)
     if not link then return nil end
@@ -638,14 +642,15 @@ function Alts:BestFor(link, bag, slot)
     -- (2026-10-11): no answer then. A character is its GUID, the one way
     -- every Blackthornes addon names one in saved data.
     local me = self.PlayerGUID()
-    if not me then return nil end
+    if not me then return nil, true end
     local realm, faction = self.Realm(), self.Faction()
-    local best, list
+    local best, list, unsure
     for key, note in pairs(self:Notes()) do
         if key ~= me and type(note) == "table" and not self:IsSkipped(key)
             and self.SameRealm(note, realm) and not self:IsPlaying(key)
             and (not faction or not note.faction or note.faction == faction) then
-            local result = self:Judge(note, link)
+            local result, notYet = self:Judge(note, link)
+            unsure = unsure or notYet
             if result then
                 result.key, result.have = key, tonumber(note.level)
                 if best then
@@ -656,7 +661,7 @@ function Alts:BestFor(link, bag, slot)
             end
         end
     end
-    return list and ButlerPick(list, link) or best
+    return list and ButlerPick(list, link) or best, unsure
 end
 
 function Alts:OnEnable()

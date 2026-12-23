@@ -151,11 +151,11 @@ function Backup:Pieces(weights)
         local isMain, isOff = loc and MAIN_LOCS[loc], loc and (OFF_LOCS[loc] or (dual and loc == "INVTYPE_WEAPON"))
         local isTwo = loc == "INVTYPE_2HWEAPON"
         local wears = (isMain or isOff or isTwo) and WearsNow(piece.link)
-        if not info or wears == nil then partial = true end
+        if (not info or wears == nil) and not Items:Whole(piece.link) then partial = true end
         if wears then
             local score = Compare:ScoreOf(piece.link, weights)
             if type(score) ~= "number" then
-                partial = true
+                partial = partial or not Items:Whole(piece.link)
             else
                 local key = Key(piece.link)
                 -- Two copies of one piece count twice (a pair of daggers);
@@ -283,7 +283,12 @@ function Backup:Unsure()
     local weights, spec = Weights:ForPlayer()
     if not weights then return true end
     if Weights:ShieldTank(Weights:PlayerClass(), spec) then return false end
-    if Items:Equipped(MAIN_HAND) and not Worn(weights) then return true end
+    if not Worn(weights) then
+        for hand = MAIN_HAND, OFF_HAND do
+            local worn = Items:Equipped(hand)
+            if worn and not Items:Whole(worn) then return true end
+        end
+    end
     local pieces = self:Pieces(weights)
     return not pieces or pieces.partial == true
 end

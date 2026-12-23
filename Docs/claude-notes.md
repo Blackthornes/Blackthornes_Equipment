@@ -100,8 +100,12 @@ otherwise a table:
   never read a missing one as "no use". Stricter than the coin (`Sure` in
   `Logic/Butler.lua`), as Butler sells the gear: nothing while the GUID
   can't be read, no weapon, shield or held piece while a fishing pole is
-  in hand or an owned one is still loading (`Backup:Unsure`), and nothing
-  the Off Spec may want, now or at a later level (`OffSpec:MayWant`). `alt` can stand beside it. `Butler.SAYS_NO_USE` is true
+  in hand or an owned one is still loading (`Backup:Unsure`), nothing
+  the Off Spec may want, now or at a later level (`OffSpec:MayWant`),
+  nothing Switch Gear will put back on (`swapBack`), and nothing another
+  character may need whose gear is still loading (`Alts:BestFor`'s second
+  answer). Loading means the client lacks the item (`Items:Whole`), so
+  loaded gear with no stats holds nothing up. `alt` can stand beside it. `Butler.SAYS_NO_USE` is true
   so Butler can tell an older Equipment, which never says it. Butler's
   "Sell Common Gear Drops:" sells on it. Tested in `tools/test_butler.lua`.
 - `never`: true when this class can never wear it (gear for other

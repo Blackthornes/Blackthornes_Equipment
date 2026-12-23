@@ -205,6 +205,13 @@ function Items:Info(link)
     return info
 end
 
+--- Has the client loaded all of this item? Until then its stats and the
+--- level it needs can be missing.
+function Items:Whole(link)
+    local info = self:Info(link)
+    return info ~= nil and info.quality ~= nil
+end
+
 --- What kind of gear an item is, from the client's own item table alone:
 --- the slot kind ("INVTYPE_HEAD"), class and subclass. Nothing is asked of
 --- the server, so thousands can be read at login (Logic/GearList.lua). Nil
