@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.16.0
+
+- Upgrades for Alts: When gear helps more than one alt, Equipment names the same alt Blackthornes Butler will mail it to.
+- Common Gear: Equipment tells Blackthornes Butler which white gear is no use to you, for Butler's new Sell Common Gear Drops switch.
+
 ## 2.15.1
 
 Fixes and changes:
