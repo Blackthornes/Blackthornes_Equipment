@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.16.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Equipment no longer saves or shares a player's name, or where they stood, as the giver of a quest. This could happen with a quest started from an item or shared in a group.
+
 ## 2.16.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
