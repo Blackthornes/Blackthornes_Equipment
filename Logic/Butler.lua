@@ -25,6 +25,9 @@ local Butler = ns.NewModule("Butler")
 local Items = ns.Items
 local Compare = ns.Compare
 
+-- Read by Butler: Advise gives `noUse` (2026-12-23). Never rename it.
+Butler.SAYS_NO_USE = true
+
 -- What GetItemInfoInstant gives an item that is never worn.
 local NOT_WORN = { [""] = true, INVTYPE_NON_EQUIP = true, INVTYPE_NON_EQUIP_IGNORE = true }
 -- A fishing pole is kept to use, like the tools (the bag coin skips it too).
@@ -76,7 +79,11 @@ local function Read(item, bag, slot)
     -- No way this class ever wears it (BagIcons.NeverWears).
     if BagIcons.NeverWears(result) then advice.never = true end
     if not tool then
-        advice.sell = BagIcons:Sells(bag, slot, link, result) == true
+        -- Judged, and no use here, whatever Sell Coins says: Butler sells
+        -- common gear drops on it (2026-12-23).
+        local noUse = BagIcons:NoUse(bag, slot, link, result) == true
+        if noUse then advice.noUse = true end
+        advice.sell = BagIcons:Sells(bag, slot, link, result, noUse) == true
         -- A piece of the backup weapon set (Logic/BackupWeapons.lua): kept,
         -- never sold, broken or mailed away (the owner, 2026-11-27).
         local Backup = ns.BackupWeapons
@@ -109,6 +116,11 @@ end
 --            level or on training), or nil
 --   gain     the upgrade's size as a whole percent, or nil
 --   sell     true when the bag's sell coin would show on it
+--   noUse    true when the gear was judged and is no use to the character
+--            playing (BagIcons:NoUse): as `sell`, but whatever Sell Coins is
+--            set to and whatever its quality or price. Missing means it is
+--            useful or was not judged, never "no use". `alt` can stand
+--            beside it. Butler.SAYS_NO_USE tells Butler this field is here
 --   never    true when this class can never wear it (other classes only,
 --            or an armor or weapon kind it never learns)
 --   tool     true for gathering and profession tools and fishing poles,

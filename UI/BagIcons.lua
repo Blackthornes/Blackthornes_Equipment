@@ -430,12 +430,12 @@ function BagIcons.KeptTool(link, result)
     return not BagIcons.NeverWears(result)
 end
 
---- Should the item in a bag slot get the sell coin? `result` is how it was
---- judged (Compare:JudgeCarried). Only gear judged and found no upgrade,
---- now or later, that a vendor pays for: white, or soulbound green and up
---- when the character cannot disenchant it.
-function BagIcons:Sells(bag, slot, link, result)
-    if not self:CoinsEnabled() then return false end
+--- Gear judged and found no use for: no upgrade now or later, not a tool,
+--- shirt or tabard, not in the Off Spec's outfit or the backup weapon set.
+--- `result` is how it was judged (Compare:JudgeCarried); gear not judged yet
+--- answers false. Butler hears it as `noUse` (Logic/Butler.lua) and sells
+--- common gear on it, so it must never lean on a setting such as Sell Coins.
+function BagIcons:NoUse(bag, slot, link, result)
     if type(result) ~= "table" or result.verdict == "upgrade" then return false end
     -- A piece of the Off Spec's outfit (Logic/OffSpec.lua) is kept to wear.
     -- Asked here, not only where the coin is drawn, so Butler, which asks
@@ -464,7 +464,17 @@ function BagIcons:Sells(bag, slot, link, result)
     local info = Items:Info(link)
     if not info or KEEP_LOC[info.equipLoc] then return false end
     if info.classID == CLASS_WEAPON and info.subclassID == FISHING_POLE then return false end
-    if BagIcons.KeptTool(link, result) then return false end
+    return not BagIcons.KeptTool(link, result)
+end
+
+--- Should the item in a bag slot get the sell coin? `result` is how it was
+--- judged (Compare:JudgeCarried). Only gear there is no use for (NoUse) that
+--- a vendor pays for: white, or soulbound green and up when the character
+--- cannot disenchant it. `noUse` is NoUse's answer when the caller has it.
+function BagIcons:Sells(bag, slot, link, result, noUse)
+    if not self:CoinsEnabled() then return false end
+    if noUse == nil then noUse = self:NoUse(bag, slot, link, result) end
+    if not noUse then return false end
 
     local quality = Items:SlotQuality(bag, slot, link)
     if type(quality) ~= "number" or quality < 1 then return false end
