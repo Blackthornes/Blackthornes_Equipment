@@ -31,10 +31,10 @@ local ITEMS = {
     ["item:8"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = FISHING_POLE, stats = {} },
     ["item:9"] = { loc = "INVTYPE_WEAPON", class = WEAPON, subclass = DAGGER, stats = {} },
     ["item:6219"] = { loc = "", class = 7, subclass = 0, stats = {} },
-    -- A helm that adds to Mining: a tool only to a class that can wear it.
     -- A shirt and a tabard.
     ["item:11"] = { loc = "INVTYPE_BODY", class = ARMOR, subclass = 0, stats = {} },
     ["item:12"] = { loc = "INVTYPE_TABARD", class = ARMOR, subclass = 0, stats = {} },
+    -- A helm that adds to Mining: a tool only to a class that can wear it.
     ["item:10"] = { loc = "INVTYPE_HEAD", class = ARMOR, subclass = 4, stats = {} },
 }
 
