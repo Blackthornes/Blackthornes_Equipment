@@ -94,7 +94,7 @@ local function Read(item, bag, slot)
         if not advice.upgrade and not advice.backup and not advice.offSpec
             and type(result) == "table" and ns.Alts then
             local alt = ns.Alts:BestFor(link, bag, slot)
-            if alt then advice.alt = { key = alt.key, gain = alt.gain, level = alt.level } end
+            if alt then advice.alt = { key = alt.key, gain = alt.gain, level = alt.level, have = alt.have } end
         end
     end
     return advice
@@ -121,7 +121,8 @@ end
 --   alt      when it is no upgrade here but is for another of the player's
 --            characters on this realm and side (Alts:BestFor): { key (that
 --            character's GUID), gain (whole percent, nil for an empty
---            slot), level (when it waits on that character's level) }
+--            slot), level (when it waits on that character's level), have
+--            (the level that character was when last played) }
 -- Never raises.
 function Butler:Advise(item, bag, slot)
     local ok, advice = pcall(Read, item, bag, slot)
