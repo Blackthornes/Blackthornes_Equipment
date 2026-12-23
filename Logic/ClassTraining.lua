@@ -270,12 +270,20 @@ function CT:OwnLineSkips(guid)
     return type(skips) == "table" and skips or nil
 end
 
+-- Spell IDs a skip may still be kept under: [old ID] = the ID listed now.
+CT.OLD_IDS = {
+    [1310707] = 399956, -- Mutilate: the game took out its first rank
+    [14298] = 14302, [14299] = 14303, [14300] = 14304, [14301] = 14305, -- Immolation Trap
+    [19249] = 19261, [19251] = 19262, [19252] = 19264, [19253] = 19265, [19254] = 19266, -- Touch of Weakness
+}
+
 --- The newest change for each ID, from this addon's record and the other's.
 local function Newest(self, guid, method)
     local newest = {}
     local function Take(skips)
         if type(skips) ~= "table" then return end
         for id, at in pairs(skips) do
+            id = CT.OLD_IDS[id] or id
             if type(at) == "number" and (newest[id] == nil or math.abs(at) > math.abs(newest[id])) then
                 newest[id] = at
             end
@@ -290,9 +298,6 @@ local function Newest(self, guid, method)
     end
     return newest
 end
-
--- First ranks the game took out: [old first rank's ID] = the first rank now.
-CT.OLD_FIRST = { [1310707] = 399956 } -- Mutilate
 
 --- The class spell list of the character playing, or nil.
 function CT:ClassList()
@@ -365,7 +370,6 @@ function CT:Skipped()
         -- newest change wins.
         local newest = {}
         for id, at in pairs(lines) do
-            id = CT.OLD_FIRST[id] or id
             local root = lineOf[id] or id
             if not newest[root] or math.abs(at) > math.abs(newest[root]) then newest[root] = at end
         end

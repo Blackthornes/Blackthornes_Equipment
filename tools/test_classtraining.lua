@@ -48,15 +48,21 @@ CT:Changed()
 do
     local savedList, savedLines = ns.CLASS_SPELLS, CT:Data().skippedLines
     ns.CLASS_SPELLS = { MAGE = { { 30, 2, 1, "Bite" }, { 31, 3, 2, "Bite", nil, 30 },
-        { 399956, 4, 1, "Mutilate" } } }
+        { 399956, 4, 1, "Mutilate" }, { 14302, 5, 2, "Immolation Trap" } } }
+    local savedSkips = CT:Data().skipped
+    local me = UnitGUID("player")
+    CT:Data().skipped = { [me] = { [14298] = 0.5 } }
     CT:Data().skippedLines = { ["Player-1-AAA"] = { [31] = 0.5, [1310707] = 0.5 } }
     CT:Changed()
     suite.check("a skip kept under a rank that is no longer the first still covers the spell",
         CT:IsSkipped(30) and CT:IsSkipped(31))
     suite.check("a skip kept under a first rank the game took out does too", CT:IsSkipped(399956))
+    suite.check("one rank skipped under its old ID stays skipped", CT:IsSkipped(14302))
+    CT:SetLineSkipped(14302, false)
+    suite.check("and comes back", not CT:IsSkipped(14302))
     CT:SetLineSkipped(30, false)
     suite.check("bringing it back beats the old record", not CT:IsSkipped(30) and not CT:IsSkipped(31))
-    ns.CLASS_SPELLS, CT:Data().skippedLines = savedList, savedLines
+    ns.CLASS_SPELLS, CT:Data().skippedLines, CT:Data().skipped = savedList, savedLines, savedSkips
     CT:Changed()
 end
 
