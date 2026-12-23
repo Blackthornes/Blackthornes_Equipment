@@ -270,12 +270,20 @@ function CT:OwnLineSkips(guid)
     return type(skips) == "table" and skips or nil
 end
 
+-- Spell IDs a skip may still be kept under: [old ID] = the ID listed now.
+CT.OLD_IDS = {
+    [1310707] = 399956, -- Mutilate: the game took out its first rank
+    [14298] = 14302, [14299] = 14303, [14300] = 14304, [14301] = 14305, -- Immolation Trap
+    [19249] = 19261, [19251] = 19262, [19252] = 19264, [19253] = 19265, [19254] = 19266, -- Touch of Weakness
+}
+
 --- The newest change for each ID, from this addon's record and the other's.
 local function Newest(self, guid, method)
     local newest = {}
     local function Take(skips)
         if type(skips) ~= "table" then return end
         for id, at in pairs(skips) do
+            id = CT.OLD_IDS[id] or id
             if type(at) == "number" and (newest[id] == nil or math.abs(at) > math.abs(newest[id])) then
                 newest[id] = at
             end
@@ -357,8 +365,16 @@ function CT:Skipped()
     local list = next(lines) and self:ClassList()
     if list then
         local lineOf = self.LinesOf(list)
+        -- A game update can put a new rank before the one a skip was kept
+        -- under (Ferocious Bite): any rank's ID stands for its line, and the
+        -- newest change wins.
+        local newest = {}
+        for id, at in pairs(lines) do
+            local root = lineOf[id] or id
+            if not newest[root] or math.abs(at) > math.abs(newest[root]) then newest[root] = at end
+        end
         for _, entry in ipairs(list) do
-            local at = lines[lineOf[entry[1]]]
+            local at = newest[lineOf[entry[1]]]
             if at and at > 0 then
                 skipped[entry[1]] = true
                 byLine[entry[1]] = true
