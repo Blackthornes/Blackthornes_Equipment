@@ -23,6 +23,11 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.16.1
+
+Fixes and changes:
+- Equipment no longer saves or shares a player's name, or where they stood, as the giver of a quest. This could happen with a quest started from an item or shared in a group.
+
 ## 2.16.0
 
 - Upgrades for Alts: When gear helps more than one alt, Equipment names the same alt Blackthornes Butler will mail it to.
