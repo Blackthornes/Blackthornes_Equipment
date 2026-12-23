@@ -31,6 +31,9 @@ local ITEMS = {
     ["item:8"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = FISHING_POLE, stats = {} },
     ["item:9"] = { loc = "INVTYPE_WEAPON", class = WEAPON, subclass = DAGGER, stats = {} },
     ["item:6219"] = { loc = "", class = 7, subclass = 0, stats = {} },
+    -- A shirt and a tabard.
+    ["item:11"] = { loc = "INVTYPE_BODY", class = ARMOR, subclass = 0, stats = {} },
+    ["item:12"] = { loc = "INVTYPE_TABARD", class = ARMOR, subclass = 0, stats = {} },
     -- A helm that adds to Mining: a tool only to a class that can wear it.
     ["item:10"] = { loc = "INVTYPE_HEAD", class = ARMOR, subclass = 4, stats = {} },
 }
@@ -43,6 +46,7 @@ local SLOTS = {
 
 local ns = env.Load()
 _G.UnitClass = function() return "HUNTER", "HUNTER" end
+_G.UnitGUID = function(unit) return unit == "player" and "Player-1-ME" or nil end
 env.InstallItems(ITEMS, { [5] = "item:1" }, { [0] = {
     [2] = "item:2", [3] = "item:3", [4] = "item:4", [5] = "item:5", [6] = "item:6",
 } })
@@ -94,6 +98,43 @@ ns.db.bagSellCoins = false
 advice = Butler:Advise("item:4", 0, 4)
 suite.check("no coin when the coins are unticked", advice and advice.sell == false)
 ns.db.bagSellCoins = nil
+
+-- No use here (`noUse`, 2026-12-23): what the coin says of the gear itself,
+-- whatever Sell Coins is set to. Missing for anything useful or not judged.
+suite.check("Butler can tell this version says it", Butler.SAYS_NO_USE == true)
+for _, coins in ipairs({ true, false }) do
+    ns.db.bagSellCoins = coins
+    local with = coins and "with the coins on" or "with the coins off"
+    suite.check("white gear that is no upgrade is no use, " .. with, Butler:Advise("item:4", 0, 4).noUse == true)
+    suite.check("an upgrade never is, " .. with, Butler:Advise("item:2", 0, 2).noUse == nil)
+    suite.check("nor one for an empty slot, " .. with, Butler:Advise("item:6", 0, 6).noUse == nil)
+end
+ns.db.bagSellCoins = nil
+_G.UnitLevel = function() return 38 end
+suite.check("nor one for a later level", Butler:Advise("item:3", 0, 3).noUse == nil)
+_G.UnitLevel = atTwenty
+suite.check("nor a tool", Butler:Advise("item:2901").noUse == nil and Butler:Advise("item:9").noUse == nil
+    and Butler:Advise("item:8").noUse == nil)
+do
+    local judgeNow = ns.Compare.JudgeCarried
+    ns.Compare.JudgeCarried = function() return nil end
+    advice = Butler:Advise("item:4", 0, 4)
+    suite.check("gear not judged yet is never called no use", advice == nil or advice.noUse == nil)
+    -- Judged as worn while it is in the bags: the Main Spec's own piece.
+    ns.Compare.JudgeCarried = function() return { verdict = "equipped", slot = 5 } end
+    suite.check("the Main Spec's piece in the bags is not", Butler:Advise("item:4", 0, 4).noUse == nil)
+    suite.check("a second copy of the one worn is", Butler:Advise("item:1", 0, 4).noUse == true)
+    ns.Compare.JudgeCarried = judgeNow
+    local backup, inSet = ns.BackupWeapons, ns.BackupWeapons.InSet
+    backup.InSet = function() return true end
+    advice = Butler:Advise("item:4", 0, 4)
+    suite.check("nor the backup weapon set", advice.backup == true and advice.noUse == nil)
+    backup.InSet = inSet
+    for _, link in ipairs({ "item:11", "item:12" }) do
+        suite.check("nor a shirt or a tabard", not ns.BagIcons:NoUse(0, 4, link, { verdict = "same" }))
+    end
+    suite.check("as the same check says of the white chest", ns.BagIcons:NoUse(0, 4, "item:4", { verdict = "same" }))
+end
 
 -- Tools.
 advice = Butler:Advise("item:2901")
@@ -177,5 +218,7 @@ ns.Alts = { Notes = function() error("boom") end }
 suite.check("an error says nil, and does not raise", Butler:Worn() == nil)
 ns.Alts = savedAlts
 ns.db.characterGear = savedNotes
+
+_G.UnitGUID = nil
 
 suite.done()

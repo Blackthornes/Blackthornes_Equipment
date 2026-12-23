@@ -39,6 +39,8 @@ local MAIN_HAND, OFF_HAND = 16, 17
 Backup.SETTLE = 0.4
 -- How many of each kind are kept, so a piece looked at can skip itself.
 local KEEP = 3
+-- Seconds before pieces that were still loading are read again.
+local PARTIAL_WAIT = 2
 -- Within this many percent counts as the same, as Compare has it.
 local SAME_WITHIN = 1
 
@@ -52,6 +54,11 @@ end
 
 local function Key(link)
     return Items.LinkKey(link)
+end
+
+local function Now()
+    local ok, now = pcall(function() return _G.GetTime() + 0 end)
+    return ok and now or 0
 end
 
 local function IDOf(link)
@@ -100,10 +107,11 @@ function Backup:Owned()
 end
 
 --- Can this piece go on now? Judged as the bags are: not for another
---- class, no level, training or weapon skill to wait on.
+--- class, no level, training or weapon skill to wait on. Nil when it
+--- can't be judged yet.
 local function WearsNow(link)
     local ok, result = pcall(Compare.Judge, Compare, link)
-    if not ok or type(result) ~= "table" then return false end
+    if not ok or type(result) ~= "table" then return nil end
     if result.verdict == "cantuse" then return false end
     return not (result.level or result.train or result.skill)
 end
@@ -121,16 +129,19 @@ function Backup:Forget()
 end
 
 --- The owned pieces by kind, best first, a few of each: { mains, offs,
---- twos, weights }, each entry { link, where, score, key }. Nil while the
---- weights can't be read or a fishing pole is in hand.
+--- twos, weights }, each entry { link, where, score, key }. `partial` when a
+--- piece was still loading: then the lists are read again a moment later.
+--- Nil while the weights can't be read or a fishing pole is in hand.
 function Backup:Pieces(weights)
     weights = weights or Weights:ForPlayer()
     if not weights then return nil end
     if Items.PoleInHand and Items:PoleInHand() then return nil end
     local generation = Weights.generation or 0
     local kept = self.kept
-    if kept and kept.weights == weights and kept.generation == generation then return kept end
+    if kept and kept.weights == weights and kept.generation == generation
+        and not (kept.partial and Now() - kept.at >= PARTIAL_WAIT) then return kept end
 
+    local partial
     local dual = Weights:CanDualWield(Weights:PlayerClass(), Items:PlayerLevel())
     local mains, offs, twos = {}, {}, {}
     local seen = {}
@@ -139,9 +150,13 @@ function Backup:Pieces(weights)
         local loc = info and info.equipLoc
         local isMain, isOff = loc and MAIN_LOCS[loc], loc and (OFF_LOCS[loc] or (dual and loc == "INVTYPE_WEAPON"))
         local isTwo = loc == "INVTYPE_2HWEAPON"
-        if (isMain or isOff or isTwo) and WearsNow(piece.link) then
+        local wears = (isMain or isOff or isTwo) and WearsNow(piece.link)
+        if (not info or wears == nil) and not Items:Whole(piece.link) then partial = true end
+        if wears then
             local score = Compare:ScoreOf(piece.link, weights)
-            if type(score) == "number" then
+            if type(score) ~= "number" then
+                partial = partial or not Items:Whole(piece.link)
+            else
                 local key = Key(piece.link)
                 -- Two copies of one piece count twice (a pair of daggers);
                 -- the same copy seen in the bags and the kept bank once.
@@ -162,7 +177,8 @@ function Backup:Pieces(weights)
         table.sort(list, ByScore)
         for i = #list, KEEP + 1, -1 do list[i] = nil end
     end
-    kept = { mains = mains, offs = offs, twos = twos, weights = weights, generation = generation, dual = dual }
+    kept = { mains = mains, offs = offs, twos = twos, weights = weights, generation = generation, dual = dual,
+        partial = partial, at = Now() }
     self.kept = kept
     return kept
 end
@@ -256,6 +272,27 @@ function Backup:SetNow()
         set.beats = set.score > 0
     end
     return set
+end
+
+--- Can the backup set not be told now? A fishing pole in hand (the set is
+--- not worked out then), or a weapon still loading. For Butler, which must
+--- not take a missing set for "not in the set" (Logic/Butler.lua). A second
+--- answer, true, when loading is the reason.
+function Backup:Unsure()
+    local hand = Items:WornNow(MAIN_HAND)
+    if hand and Items:IsFishingPole(hand) then return true end
+    local weights, spec = Weights:ForPlayer()
+    if not weights then return true end
+    if Weights:ShieldTank(Weights:PlayerClass(), spec) then return false end
+    if not Worn(weights) then
+        for hand = MAIN_HAND, OFF_HAND do
+            local worn = Items:Equipped(hand)
+            if worn and not Items:Whole(worn) then return true, true end
+        end
+    end
+    local pieces = self:Pieces(weights)
+    local loading = pieces ~= nil and pieces.partial == true
+    return loading or not pieces, loading
 end
 
 --- With no backup set: "pair" when a two-hander is worn and no main hand

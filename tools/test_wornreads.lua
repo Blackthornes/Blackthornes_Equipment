@@ -21,6 +21,7 @@ local REVIEWED = {
     ["Data/Items.lua|Items:WornSignature"] = { 1, "what the Main Spec counts as worn changed" },
     ["Logic/Alts.lua|Alts:Record"] = { 1, "the Main Spec's gear, kept for the alt list" },
     ["Logic/BackupWeapons.lua|Worn"] = { 2, SPEC_VIEW },
+    ["Logic/BackupWeapons.lua|Backup:Unsure"] = { 1, SPEC_VIEW },
     ["Logic/Compare.lua|DualWielding"] = { 1, SPEC_VIEW },
     ["Logic/Compare.lua|Compare:Against"] = { 5, SPEC_VIEW },
     ["Logic/Compare.lua|ReplacedSlots"] = { 1, SPEC_VIEW },

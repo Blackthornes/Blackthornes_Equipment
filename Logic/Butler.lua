@@ -25,6 +25,9 @@ local Butler = ns.NewModule("Butler")
 local Items = ns.Items
 local Compare = ns.Compare
 
+-- Read by Butler: Advise gives `noUse` (2026-12-23). Never rename it.
+Butler.SAYS_NO_USE = true
+
 -- What GetItemInfoInstant gives an item that is never worn.
 local NOT_WORN = { [""] = true, INVTYPE_NON_EQUIP = true, INVTYPE_NON_EQUIP_IGNORE = true }
 -- A fishing pole is kept to use, like the tools (the bag coin skips it too).
@@ -41,6 +44,32 @@ end
 local function Gain(result)
     if type(result.percent) ~= "number" then return nil end
     return math.floor(result.percent + 0.5)
+end
+
+-- The slots a weapon, a shield or a held piece goes in.
+local HAND_LOCS = { INVTYPE_2HWEAPON = true, INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true,
+    INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
+
+--- Is it sure that nobody wants this gear? BagIcons:NoUse reads what is
+--- worked out now, and the sell coin comes and goes with it. Butler sells
+--- the gear, so whatever can't be told now is no answer: who is playing (then
+--- the bank and the other characters can't be read), the backup weapon set,
+--- and the Off Spec. Nor the Main Spec's pieces Switch Gear will put back on.
+--- A second answer, true, when it only waits on gear still loading.
+local function Sure(link, info)
+    if not (ns.Alts and ns.Alts.PlayerGUID()) then return false end
+    local Backup, OffSpec = ns.BackupWeapons, ns.OffSpec
+    local back, key = ns.charDB and ns.charDB.swapBack, Items.SteadyKey(link)
+    for _, piece in pairs(type(back) == "table" and back or {}) do
+        if type(piece) == "string" and Items.SteadyKey(piece) == key then return false end
+    end
+    if Backup and HAND_LOCS[info.equipLoc] then
+        local unsure, loading = Backup:Unsure()
+        if unsure then return false, loading end
+    end
+    if not OffSpec then return true end
+    local wants, loading = OffSpec:MayWant(link)
+    return not wants, loading
 end
 
 local function Read(item, bag, slot)
@@ -76,7 +105,10 @@ local function Read(item, bag, slot)
     -- No way this class ever wears it (BagIcons.NeverWears).
     if BagIcons.NeverWears(result) then advice.never = true end
     if not tool then
-        advice.sell = BagIcons:Sells(bag, slot, link, result) == true
+        -- Judged, and no use here, whatever Sell Coins says: Butler sells
+        -- common gear drops on it (2026-12-23).
+        local noUse = BagIcons:NoUse(bag, slot, link, result) == true
+        advice.sell = BagIcons:Sells(bag, slot, link, result, noUse) == true
         -- A piece of the backup weapon set (Logic/BackupWeapons.lua): kept,
         -- never sold, broken or mailed away (the owner, 2026-11-27).
         local Backup = ns.BackupWeapons
@@ -93,8 +125,14 @@ local function Read(item, bag, slot)
         -- No use to the character playing: is it an upgrade for another?
         if not advice.upgrade and not advice.backup and not advice.offSpec
             and type(result) == "table" and ns.Alts then
-            local alt = ns.Alts:BestFor(link, bag, slot)
+            local alt, loading = ns.Alts:BestFor(link, bag, slot)
+            -- Another character's gear still loading: it may need this.
+            if noUse and loading then noUse, advice.loading = false, true end
             if alt then advice.alt = { key = alt.key, gain = alt.gain, level = alt.level, have = alt.have } end
+        end
+        if noUse then
+            local sure, loading = Sure(link, info)
+            if sure then advice.noUse = true elseif loading then advice.loading = true end
         end
     end
     return advice
@@ -109,6 +147,13 @@ end
 --            level or on training), or nil
 --   gain     the upgrade's size as a whole percent, or nil
 --   sell     true when the bag's sell coin would show on it
+--   noUse    true when the gear was judged and is no use to the character
+--            playing (BagIcons:NoUse): as `sell`, but whatever Sell Coins is
+--            set to and whatever its quality or price. Missing means it is
+--            useful, was not judged, or can't be told now (Sure, above),
+--            never "no use". `alt` can stand beside it. Butler.SAYS_NO_USE tells Butler this field is here
+--   loading  true when `noUse` is missing only because gear it leans on is
+--            still loading: ask again in a moment
 --   never    true when this class can never wear it (other classes only,
 --            or an armor or weapon kind it never learns)
 --   tool     true for gathering and profession tools and fishing poles,

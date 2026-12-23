@@ -171,7 +171,9 @@ local function MakeOutfit(weights, only)
     -- The spec judged as now: the Off Spec inside Enter, else the Main.
     local shieldTank = Weights:ShieldTank(Weights:PlayerClass(), (Weights:CurrentSpec()))
     local canDual = Weights:CanDualWield(Weights:PlayerClass(), Items:PlayerLevel())
-    local slots, owned, partial = {}, {}, false
+    local slots, owned, partial, loading = {}, {}, false, false
+    -- `loading`: the client lacks one of them. `partial` is also gear it has
+    -- that can't be scored.
 
     -- Every piece owned, worn first, then the bags.
     local pieces = {}
@@ -211,12 +213,13 @@ local function MakeOutfit(weights, only)
     for _, piece in ipairs(pieces) do
         local info = Items:Info(piece.link)
         local fits = info and SLOTS[info.equipLoc]
+        if not info then loading = true end
         if fits then
             local wears = piece.worn and true or WearsNow(piece.link)
-            if wears == nil then partial = true end
+            if wears == nil then partial, loading = true, loading or not Items:Whole(piece.link) end
             local score = wears and Score(piece.link, weights)
             if wears and not score then
-                partial = true
+                partial, loading = true, loading or not Items:Whole(piece.link)
                 -- A worn piece keeps its place while its stats load.
                 if piece.worn then score = 0 end
             end
@@ -305,7 +308,7 @@ local function MakeOutfit(weights, only)
         if slots[slot] == nil then slots[slot] = Items:Equipped(slot) or false end
         if slots[slot] then owned[slots[slot]] = true end
     end
-    return slots, owned, partial
+    return slots, owned, partial, loading
 end
 
 --- What the outfit was made from: worn gear, bags, level, weights, spec.
@@ -344,8 +347,8 @@ local function OutfitNow(spec, only)
     end
     local weights = Weights:ForPlayer()
     if not weights then return nil end
-    local slots, owned, partial = MakeOutfit(weights, only)
-    outfit = { spec = spec, key = OutfitKey(spec) .. (only and (";known" .. Count(only)) or ""), slots = slots, owned = owned, partial = partial,
+    local slots, owned, partial, loading = MakeOutfit(weights, only)
+    outfit = { spec = spec, key = OutfitKey(spec) .. (only and (";known" .. Count(only)) or ""), slots = slots, owned = owned, partial = partial, loading = loading,
         at = now, checkedAt = now }
     outfits[spec] = outfit
     return outfit
@@ -396,6 +399,20 @@ function OffSpec:InOutfit(link)
     local plain = Items.PlainLink(link)
     local outfit = outfits[self:Key()]
     return outfit ~= nil and outfit.owned ~= nil and plain ~= nil and outfit.owned[plain] == true
+end
+
+--- Might the Off Spec still want this carried link? An upgrade for it now
+--- or later (a level or training to wait on), or it can't be told yet: the
+--- link or a piece of the outfit is still loading. For Butler, which must
+--- not take a piece missing from the outfit for one there is no use for. A
+--- second answer, true, when loading is the reason.
+function OffSpec:MayWant(link)
+    if not self:On() then return false end
+    local ok, result = pcall(self.Judge, self, link, true)
+    if ok and type(result) == "table" and result.verdict == "upgrade" then return true end
+    local outfit = outfits[self:Key()]
+    local loading = outfit ~= nil and outfit.loading == true
+    return loading or not ok or type(result) ~= "table" or outfit == nil, loading
 end
 
 --------------------------------------------------------------------------------

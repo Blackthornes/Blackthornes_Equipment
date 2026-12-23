@@ -93,6 +93,22 @@ otherwise a table:
   so false while "Sell coins" is unticked). Soulbound can only be told from
   the bag slot, so without `bag` and `slot` green and better gear is never
   `sell`.
+- `noUse`: true when the gear was judged and is no use to the character
+  playing (`BagIcons:NoUse`, 2026-12-23): what `sell` says of the gear
+  itself, whatever Sell Coins is set to and whatever its quality or price.
+  Missing means it is useful, was not judged yet, or can't be told now;
+  never read a missing one as "no use". Stricter than the coin (`Sure` in
+  `Logic/Butler.lua`), as Butler sells the gear: nothing while the GUID
+  can't be read, no weapon, shield or held piece while a fishing pole is
+  in hand or an owned one is still loading (`Backup:Unsure`), nothing
+  the Off Spec may want, now or at a later level (`OffSpec:MayWant`),
+  nothing Switch Gear will put back on (`swapBack`), and nothing another
+  character may need whose gear is still loading (`Alts:BestFor`'s second
+  answer). Loading means the client lacks the item (`Items:Whole`), so
+  loaded gear with no stats holds nothing up. While loading is the only
+  reason, `loading` is true instead, and Butler asks again. `alt` can stand beside it. `Butler.SAYS_NO_USE` is true
+  so Butler can tell an older Equipment, which never says it. Butler's
+  "Sell Common Gear Drops:" sells on it. Tested in `tools/test_butler.lua`.
 - `never`: true when this class can never wear it (gear for other
   classes, an armor or weapon kind it never learns, an off-hand without
   dual wield ever); never for mail or plate learned later, Best Armor
