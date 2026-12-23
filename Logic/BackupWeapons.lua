@@ -276,7 +276,8 @@ end
 
 --- Can the backup set not be told now? A fishing pole in hand (the set is
 --- not worked out then), or a weapon still loading. For Butler, which must
---- not take a missing set for "not in the set" (Logic/Butler.lua).
+--- not take a missing set for "not in the set" (Logic/Butler.lua). A second
+--- answer, true, when loading is the reason.
 function Backup:Unsure()
     local hand = Items:WornNow(MAIN_HAND)
     if hand and Items:IsFishingPole(hand) then return true end
@@ -286,11 +287,12 @@ function Backup:Unsure()
     if not Worn(weights) then
         for hand = MAIN_HAND, OFF_HAND do
             local worn = Items:Equipped(hand)
-            if worn and not Items:Whole(worn) then return true end
+            if worn and not Items:Whole(worn) then return true, true end
         end
     end
     local pieces = self:Pieces(weights)
-    return not pieces or pieces.partial == true
+    local loading = pieces ~= nil and pieces.partial == true
+    return loading or not pieces, loading
 end
 
 --- With no backup set: "pair" when a two-hander is worn and no main hand

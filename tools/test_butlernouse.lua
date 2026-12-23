@@ -30,6 +30,7 @@ local ITEMS = {
     ["item:9"] = { loc = "INVTYPE_HEAD", class = ARMOR, subclass = PLATE, stats = Str(1) },             -- comes in late
     ["item:10"] = { loc = "INVTYPE_CHEST", class = ARMOR, subclass = PLATE, stats = Str(0) },        -- an alt wears it
     ["item:11"] = { loc = "INVTYPE_HOLDABLE", class = ARMOR, subclass = 0 },                         -- loaded, no stats
+    ["item:12"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = SWORD2H, stats = Str(1) },  -- a poor two-hander
     ["item:8"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = POLE, stats = {} },
 }
 
@@ -75,6 +76,7 @@ loading = "item:3"
 Fresh()
 suite.check("the sample: no set without the shield", not Backup:InSet("item:2"))
 suite.check("the sword of a set still loading is not no use", not NoUse("item:2"))
+suite.check("and says so", Butler:Advise("item:2", 0, 1).loading == true)
 suite.check("nor any other weapon meanwhile", not NoUse("item:4"))
 suite.check("a chest does not wait for it", NoUse("item:6"))
 loading = nil
@@ -107,6 +109,7 @@ Fresh()
 suite.check("the sample: with the pole in hand the set can't be told", Backup:Set() == nil)
 suite.check("the backup set is still not no use", not NoUse("item:2") and not NoUse("item:3"))
 suite.check("nor any other weapon", not NoUse("item:4"))
+suite.check("with nothing to wait for", Butler:Advise("item:4", 0, 3).loading == nil)
 suite.check("a chest does not wait for the pole", NoUse("item:6"))
 env.worn[16], env.bags[0][6] = "item:1", "item:8"
 Fresh()
@@ -152,11 +155,18 @@ loading = "item:10"
 Fresh()
 local advice = Butler:Advise("item:6", 0, 4)
 suite.check("what an alt wears is loading: not no use", advice and advice.noUse == nil and advice.alt == nil)
+suite.check("and says it is loading", advice.loading == true)
 loading = nil
 Fresh()
 advice = Butler:Advise("item:6", 0, 4)
 suite.check("loaded: it is an upgrade for the alt", advice.alt and advice.alt.key == "Player-1-ALT" and advice.noUse == true,
     advice.alt and advice.alt.key)
+suite.check("and nothing is loading", advice.loading == nil)
+ns.db.characterGear["Player-1-ALT"].worn = { [17] = "item:11" }
+env.bags[0][7], SLOT["item:12"] = "item:12", 7
+Fresh()
+suite.check("an alt's loaded held piece with no stats holds nothing up", NoUse("item:12"))
+env.bags[0][7] = nil
 ns.db.characterGear = nil
 
 -- 6. Switch Gear took the poor chest off and will put it back on.

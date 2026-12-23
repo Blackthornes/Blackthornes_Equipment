@@ -404,13 +404,15 @@ end
 --- Might the Off Spec still want this carried link? An upgrade for it now
 --- or later (a level or training to wait on), or it can't be told yet: the
 --- link or a piece of the outfit is still loading. For Butler, which must
---- not take a piece missing from the outfit for one there is no use for.
+--- not take a piece missing from the outfit for one there is no use for. A
+--- second answer, true, when loading is the reason.
 function OffSpec:MayWant(link)
     if not self:On() then return false end
     local ok, result = pcall(self.Judge, self, link, true)
-    if not ok or type(result) ~= "table" or result.verdict == "upgrade" then return true end
+    if ok and type(result) == "table" and result.verdict == "upgrade" then return true end
     local outfit = outfits[self:Key()]
-    return outfit == nil or outfit.loading == true
+    local loading = outfit ~= nil and outfit.loading == true
+    return loading or not ok or type(result) ~= "table" or outfit == nil, loading
 end
 
 --------------------------------------------------------------------------------

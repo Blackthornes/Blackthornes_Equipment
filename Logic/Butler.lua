@@ -55,6 +55,7 @@ local HAND_LOCS = { INVTYPE_2HWEAPON = true, INVTYPE_WEAPON = true, INVTYPE_WEAP
 --- the gear, so whatever can't be told now is no answer: who is playing (then
 --- the bank and the other characters can't be read), the backup weapon set,
 --- and the Off Spec. Nor the Main Spec's pieces Switch Gear will put back on.
+--- A second answer, true, when it only waits on gear still loading.
 local function Sure(link, info)
     if not (ns.Alts and ns.Alts.PlayerGUID()) then return false end
     local Backup, OffSpec = ns.BackupWeapons, ns.OffSpec
@@ -62,8 +63,13 @@ local function Sure(link, info)
     for _, piece in pairs(type(back) == "table" and back or {}) do
         if type(piece) == "string" and Items.SteadyKey(piece) == key then return false end
     end
-    if Backup and HAND_LOCS[info.equipLoc] and Backup:Unsure() then return false end
-    return not (OffSpec and OffSpec:MayWant(link))
+    if Backup and HAND_LOCS[info.equipLoc] then
+        local unsure, loading = Backup:Unsure()
+        if unsure then return false, loading end
+    end
+    if not OffSpec then return true end
+    local wants, loading = OffSpec:MayWant(link)
+    return not wants, loading
 end
 
 local function Read(item, bag, slot)
@@ -119,12 +125,15 @@ local function Read(item, bag, slot)
         -- No use to the character playing: is it an upgrade for another?
         if not advice.upgrade and not advice.backup and not advice.offSpec
             and type(result) == "table" and ns.Alts then
-            local alt, unsure = ns.Alts:BestFor(link, bag, slot)
+            local alt, loading = ns.Alts:BestFor(link, bag, slot)
             -- Another character's gear still loading: it may need this.
-            if unsure then noUse = false end
+            if noUse and loading then noUse, advice.loading = false, true end
             if alt then advice.alt = { key = alt.key, gain = alt.gain, level = alt.level, have = alt.have } end
         end
-        if noUse and Sure(link, info) then advice.noUse = true end
+        if noUse then
+            local sure, loading = Sure(link, info)
+            if sure then advice.noUse = true elseif loading then advice.loading = true end
+        end
     end
     return advice
 end
@@ -143,6 +152,8 @@ end
 --            set to and whatever its quality or price. Missing means it is
 --            useful, was not judged, or can't be told now (Sure, above),
 --            never "no use". `alt` can stand beside it. Butler.SAYS_NO_USE tells Butler this field is here
+--   loading  true when `noUse` is missing only because gear it leans on is
+--            still loading: ask again in a moment
 --   never    true when this class can never wear it (other classes only,
 --            or an armor or weapon kind it never learns)
 --   tool     true for gathering and profession tools and fishing poles,

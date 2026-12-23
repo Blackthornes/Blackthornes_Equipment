@@ -469,7 +469,7 @@ end
 
 --- The weaker score of what a character wears where this item would go,
 --- by the note's worn gear (Compare:Against for the character playing).
--- @return against, empty, equipped
+-- @return against, empty, equipped, unknown, loading
 local OFF_WEAPONS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true }
 local function Against(note, link, info, weights)
     local slots = Compare.SLOTS[info.equipLoc]
@@ -478,12 +478,14 @@ local function Against(note, link, info, weights)
     -- A worn piece the game has not loaded yet has no score: it is not
     -- known to be worse, so the whole answer waits (`unknown`), as the
     -- character playing's does (Compare:Against).
-    local unknown = false
+    -- `loading` is only one the client lacks: loaded gear with no stats has
+    -- no score either, and never will.
+    local unknown, loading = false, false
     local function Score(slot)
         local item = worn[slot]
         if not item then return 0, true end
         local score = Compare:ScoreOf(item, weights)
-        if not score then unknown = true end
+        if not score then unknown, loading = true, loading or not Items:Whole(item) end
         return score or 0, false
     end
     local function Kind(slot)
@@ -534,7 +536,7 @@ local function Against(note, link, info, weights)
             if not weakest or score < weakest then weakest = score end
         end
     end
-    return weakest or 0, empty, false, unknown
+    return weakest or 0, empty, false, unknown, loading
 end
 
 --- How one item does for one character's note: nil when it is no upgrade
@@ -575,11 +577,11 @@ function Alts:Judge(note, link)
     end
 
     local score = Compare:ScoreOf(link, weights)
-    if not score then return nil, true end
+    if not score then return nil, not Items:Whole(link) end
     if score <= 0 then return nil end
-    local against, empty, equipped, unknown = Against(note, link, info, weights)
+    local against, empty, equipped, unknown, loading = Against(note, link, info, weights)
     if equipped then return nil end
-    if unknown then return nil, true end
+    if unknown then return nil, loading end
 
     local result = {}
     local needs = math.max(info.minLevel or 0, fromLevel or 0)
@@ -629,7 +631,8 @@ end
 --- can be mailed; an empty slot beats any percent, and an upgrade to wear
 --- now beats one that waits on a level. Butler has the last word on which
 --- of several it is, so the tooltip and Butler always name the same one.
---- A second answer, true, when it can't be told yet for one of them.
+--- A second answer, true, when gear still loading keeps it from being told
+--- for one of them.
 function Alts:BestFor(link, bag, slot)
     link = Items.PlainLink(link)
     if not link then return nil end
@@ -642,7 +645,7 @@ function Alts:BestFor(link, bag, slot)
     -- (2026-10-11): no answer then. A character is its GUID, the one way
     -- every Blackthornes addon names one in saved data.
     local me = self.PlayerGUID()
-    if not me then return nil, true end
+    if not me then return nil end
     local realm, faction = self.Realm(), self.Faction()
     local best, list, unsure
     for key, note in pairs(self:Notes()) do
