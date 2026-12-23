@@ -22,7 +22,8 @@ before anyone here met them in game, each kept only when the client's
 QuestV2 table has its ID. The game's own readings fill in and win over
 them.
 
-Nothing about the player or their characters is copied. Never commit the
+Nothing about the player or their characters is copied: a giver ships only
+when it is surely no player (keep_npcs in tools/forever_quests.py). Never commit the
 cache or a save, and never edit the output by hand.
 
 The quests already in Data/ForeverDungeonQuests.lua are kept, and a newer
@@ -49,6 +50,7 @@ from lupa import lua51  # noqa: E402
 
 import make_sources as ms  # noqa: E402
 from forever_drops import FOREVER_DUNGEONS, load_facts  # noqa: E402
+from forever_quests import drop_own_givers, keep_npcs, own_names  # noqa: E402
 from forever_npcs import READ_SAVE, lua_string, num, run_file  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -156,7 +158,7 @@ def table_quests(tables):
 
 def from_facts(facts, keys, known):
     """The quests in tools/forever_facts.json the client has, field by field."""
-    fields = ("dungeon", "title", "level", "min", "reward", "giver", "zone", "x", "y", "side")
+    fields = ("dungeon", "title", "level", "min", "reward", "giver", "npc", "zone", "x", "y", "side")
     quests = {qid: {k: q.get(k) for k in fields} for qid, q in (facts.get("quests") or {}).items()
               if isinstance(q, dict)}
     found = rows_from(quests, keys)
@@ -192,7 +194,7 @@ HOME_ZONES = {
 def from_save(lua, path, keys):
     """learnedDungeonQuests in one account save, checked field by field."""
     db = read_save(lua, path)
-    rows = rows_from(db and db.learnedDungeonQuests, keys)
+    rows = keep_npcs(rows_from(db and db.learnedDungeonQuests, keys))
     # A quest the account saw offered to both sides (Logic/QuestLearn.lua
     # keeps "AH") is open to both, whatever side took it first.
     # Not for a quest given in a capital or a starting zone: one side lives
@@ -218,7 +220,7 @@ def shared_from_save(lua, path, keys):
     shared = db and db.sharedData
     for sender in shared or {}:
         try:
-            found.append(rows_from(shared[sender]["dungeons"], keys))
+            found.append(keep_npcs(rows_from(shared[sender]["dungeons"], keys)))
         except (TypeError, KeyError):
             print("skipped a share that could not be read", file=sys.stderr)
     return found
@@ -242,6 +244,8 @@ def rows_from(learned, keys):
             for key in ("x", "y"):
                 if raw[key] is not None:
                     row[key] = float(raw[key])
+            if raw["npc"] is True:
+                row["npc"] = True
             if raw["side"] in ("A", "H"):
                 row["side"] = str(raw["side"])
             found[int(qid)] = row
@@ -367,6 +371,8 @@ def main(argv):
                 add(share, taken=True)
     for path in args.saves:
         add(from_save(lua, path, keys), taken=True)
+    for path in args.saves:
+        drop_own_givers(rows, own_names(lua, path))
 
     kept = {q: r for q, r in rows.items() if q not in classic}
     text = render(kept)

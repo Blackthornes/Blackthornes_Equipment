@@ -10,7 +10,9 @@ the game's WTF/Account/<account>/SavedVariables folder. Only its
 `learnedQuests` table is read (Logic/QuestLearn.lua: quest ID -> title,
 levels, who gave it and where, the gear it rewards and, for a quest the
 Classic data lacks, its other reward items, money and XP), so nothing about
-the player or their characters is copied.
+the player or their characters is copied. A giver ships only when the save
+says it is no player (`npc`) or the addon's own data names it: a quest
+started from an item, or shared in a group, was saved with a player's name.
 
 The quests already in Data/ForeverQuests.lua are kept, and a newer reading
 of the same quest adds to them. The "rewards" part of tools/forever_facts.json
@@ -124,10 +126,58 @@ def table_to_records(lua_table):
     for quest_id in lua_table or {}:
         rec = clean(lua_table[quest_id])
         if rec:
+            if lua_table[quest_id]["npc"] is True:
+                rec["npc"] = True
             found[int(quest_id)] = rec
         else:
             print(f"skipped a row that could not be read: {quest_id}", file=sys.stderr)
     return found
+
+
+def known_givers():
+    """Every NPC and quest giver the addon's own data and
+    tools/forever_facts.json name."""
+    import json
+    lua = lua51.LuaRuntime(unpack_returned_tuples=True, register_eval=False)
+    lua.execute("ns = {}")
+    for name in ("Sources", "DungeonQuests", "ForeverNPCs", "ForeverVendors", "ForeverQuests",
+                 "ForeverDungeonQuests"):
+        path = os.path.join(ROOT, "Data", name + ".lua")
+        if os.path.exists(path):
+            run_file(lua, path)
+    names = set()
+    for table, field in (("Sources.NPCS", 1), ("Sources.QUESTS", 6), ("DUNGEON_QUESTS", 7), ("ForeverNPCs", 1),
+                         ("ForeverVendors", "name"), ("ForeverQuests", "giver"), ("FOREVER_DUNGEON_QUESTS", 7)):
+        rows = lua.eval("ns." + table)
+        names |= {rows[key][field] for key in rows or {}}
+    if os.path.exists(FACTS):
+        with open(FACTS, encoding="utf-8") as f:
+            raw = json.load(f) or {}
+        for part in ("quests", "rewards"):
+            names |= {rec.get("giver") for rec in (raw.get(part) or {}).values() if isinstance(rec, dict)}
+    return names - {None, ""}
+
+
+def drop_givers(records, bad):
+    """Take out the giver, and the spot kept with it, where `bad` says so."""
+    for rec in records.values():
+        if "giver" in rec and bad(rec):
+            for key in ("giver", "zone", "x", "y"):
+                rec.pop(key, None)
+
+
+def keep_npcs(records):
+    """Drop every giver that may be a player: a quest started from an item
+    was saved with the player's name, and one shared in a group with that of
+    the player who shared it. A giver stays when the save says it is no
+    player (`npc`, Logic/QuestLearn.lua) or the addon's data names it.
+    Returns the records, without the `npc` mark."""
+    unsure = any("giver" in rec and not rec.get("npc") for rec in records.values())
+    known = known_givers() if unsure else set()
+    drop_givers(records, lambda rec: not rec.get("npc") and rec["giver"] not in known)
+    for rec in records.values():
+        rec.pop("npc", None)
+    return records
 
 
 def from_save(lua, path):
@@ -135,7 +185,7 @@ def from_save(lua, path):
         db, why = lua.eval(READ_SAVE)(f.read())
     if why:
         print(f"could not read {path}: {why}", file=sys.stderr)
-    return table_to_records(db and db.learnedQuests)
+    return keep_npcs(table_to_records(db and db.learnedQuests))
 
 
 def own_names(lua, path):
@@ -147,13 +197,9 @@ def own_names(lua, path):
 
 
 def drop_own_givers(records, names):
-    """A quest started from an item names the player as its giver. Take that
-    name and spot out: neither may ship. A name from someone else's save
-    can't be told here."""
-    for rec in records.values():
-        if rec.get("giver") in names:
-            for key in ("giver", "zone", "x", "y"):
-                rec.pop(key, None)
+    """A second guard: no name of a character in the save ships as a giver,
+    not even one already in the shipped data."""
+    drop_givers(records, lambda rec: rec["giver"] in names)
 
 
 def shared_from_save(lua, path):
@@ -168,7 +214,7 @@ def shared_from_save(lua, path):
     for sender in shared or {}:
         entry = shared[sender]
         try:
-            found.append(table_to_records(entry["quests"]))
+            found.append(keep_npcs(table_to_records(entry["quests"])))
         except (TypeError, KeyError):
             print("skipped a share that could not be read", file=sys.stderr)
     return found

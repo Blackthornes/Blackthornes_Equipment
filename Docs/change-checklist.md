@@ -270,6 +270,16 @@ Why: A refresh wrote takers' levels over the client's lowest levels on 56
   2026-12-10 a refresh let a Horde save narrow ten Mount Hyjal quests the
   facts' rewards part lists with no side, and the diff's sides went unread.
 
+## A name read off a unit and kept
+Lines: UnitName|giver|own_names|keep_npcs
+Check: The "npc" unit can be the player (a quest started from an item) or
+  another player (a quest shared in a group). Before a name or spot is
+  saved, sent or shipped, make sure the game said the unit is no player
+  (`QuestLearn.GiverIsNPC`; `keep_npcs` in the tools). When it can't be
+  told, keep neither.
+Why: Three shipped quests carried a player's name as their giver
+  (2026-12-23).
+
 ## A list made from fields that may be missing
 Lines: ipairs\(\{
 Check: `ipairs({ a, b, c })` stops at the first nil, so every field after a

@@ -861,6 +861,19 @@ Before a release, `tools/forever_quests.py <save>` reads only
 characters), keeping what is there and dropping what Classic already has.
 Tested in `tools/test_questlearn.lua` and `tools/test_forever_quests.py`.
 
+Givers are never players (2026-12-23). A quest started from an item names
+the player as its giver, and one shared in a group the player who shared
+it. `QuestLearn.GiverIsNPC` keeps a giver and its spot only when the game
+says it is no player, and marks the record `npc = true` (never rename).
+Records from before have no mark, so their giver may be a player's name:
+`DQ:Learn` does not copy it, `Contribute:Payload` does not send it, and
+`keep_npcs` in `tools/forever_quests.py` (used by
+`tools/forever_dungeon_quests.py` too) drops it unless the addon's own data
+or tools/forever_facts.json names that giver. The save itself is left as it
+is; a marked giver takes the old one's place when the NPC offers the quest
+again. `drop_own_givers` also takes the save's own character names out of
+what already ships.
+
 Quests Forever asks for first (2026-11-22, the owner at Faldir's Cove):
 Professor Phizzlethorpe offers Sunken Treasure (665) only after Land Ho!
 (663) is handed in, which Classic's data does not say, so the upgrade

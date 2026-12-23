@@ -45,7 +45,7 @@ def read_shared(text):
 SAVE = """
 BlackthornesEquipmentDB = {
     ["learnedQuests"] = {
-        [90001] = { title = "A New Errand", level = 12, min = 10, giver = "Bob", zone = "Elwynn Forest",
+        [90001] = { title = "A New Errand", level = 12, min = 10, giver = "Bob", npc = true, zone = "Elwynn Forest",
             x = 40.5, y = 60, side = "H",
             rewards = { { 1001, 8, 14, false }, { 1002, 8, 14, true } }, at = 5 },
         [90002] = { level = 3 },
@@ -242,12 +242,24 @@ own_path = os.path.join(tempfile.mkdtemp(), "own.lua")
 with open(own_path, "w", encoding="utf-8") as f:
     f.write('BlackthornesEquipmentDB = { characterGear = { ["Player-1-1"] = { name = "Testchar" } }, learnedQuests = { '
             '[97011] = { title = "From a Bag", giver = "Testchar", zone = "Durotar", x = 5, y = 6, rewards = {} }, '
-            '[97012] = { title = "From an NPC", giver = "Orokk", zone = "Orgrimmar", x = 7, y = 8, rewards = {} } } }')
+            '[97012] = { title = "From an NPC", giver = "Orokk", npc = true, zone = "Orgrimmar", x = 7, y = 8, rewards = {} }, '
+            '[97013] = { title = "From a Group", giver = "Groupmate", zone = "Durotar", x = 5, y = 6, rewards = {} }, '
+            '[97014] = { title = "From a Known NPC", giver = "Executor Arren", zone = "Durotar", x = 5, y = 6, rewards = {} } }, '
+            'sharedData = { ["a1b2c3d4e5f6"] = { quests = { '
+            '[97015] = { title = "Sent From a Bag", giver = "Sendername", zone = "Durotar", x = 5, y = 6, rewards = {} }, '
+            '[97016] = { title = "Sent From an NPC", giver = "Vela", npc = true, zone = "Durotar", x = 5, y = 6, rewards = {} } } } } }')
 out = io.StringIO()
 with contextlib.redirect_stdout(out):
-    forever_quests.main(["--stdout", own_path])
+    forever_quests.main(["--stdout", "--shared", own_path])
 expect("a quest the player's own character \"gave\" ships without the name or spot",
        "From a Bag" in row(97011) and "Testchar" not in out.getvalue() and "zone" not in row(97011))
+expect("a name nothing vouches for ships without it or its spot",
+       "From a Group" in row(97013) and "Groupmate" not in out.getvalue() and "zone" not in row(97013))
+expect("a giver the game's data names stays", 'giver = "Executor Arren", zone = "Durotar"' in row(97014))
+expect("a sender's own name never ships",
+       "Sent From a Bag" in row(97015) and "Sendername" not in out.getvalue() and "zone" not in row(97015))
+expect("an NPC a sender met does", 'giver = "Vela", zone = "Durotar"' in row(97016))
+expect("the file says nothing of the check", "npc =" not in out.getvalue())
 expect("an NPC's name and spot stay", 'giver = "Orokk", zone = "Orgrimmar"' in row(97012))
 
 print(f"{checks - failures}/{checks} checks passed")
