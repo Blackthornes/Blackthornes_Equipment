@@ -68,7 +68,7 @@ expect("Forever's dungeons are known", "2999" in keys and "3065" in keys and "36
 save = """BlackthornesEquipmentDB = {
     learnedDungeonQuests = {
         [95002] = { dungeon = "2999", title = "Deeper Still", level = 26, min = 37, side = "H",
-            giver = "Someone", zone = "Tirisfal Glades", x = 61.5, y = 50.2, at = 1 },
+            giver = "Someone", npc = true, zone = "Tirisfal Glades", x = 61.5, y = 50.2, at = 1 },
         [95009] = { dungeon = "nowhere", title = "Lost" },
         [95010] = { dungeon = "2999", title = 7 },
     },
@@ -196,6 +196,47 @@ lua = lua51.LuaRuntime(unpack_returned_tuples=True, register_eval=False)
 lua.execute("ns = {}")
 lua.execute(text.replace("local _, ns = ...", ""))
 expect("the file loads", lua.eval("ns.FOREVER_DUNGEON_QUESTS[95002][2]") == "Deeper Still")
+
+# The side check reads the zone a doubtful giver's name was kept with.
+with tempfile.TemporaryDirectory() as tmp:
+    home_save = os.path.join(tmp, "home.lua")
+    with open(home_save, "w", encoding="utf-8") as f:
+        f.write('BlackthornesEquipmentDB = { learnedDungeonQuests = { [95041] = { dungeon = "2999", '
+                'title = "Home", side = "H", giver = "Groupmate", zone = "Durotar", x = 5, y = 6 } }, '
+                'learnedQuests = { [95041] = { title = "Home", side = "AH", rewards = {} } } }')
+    at_home = from_save(lua51.LuaRuntime(unpack_returned_tuples=True, register_eval=False), home_save, keys)[95041]
+expect("a doubtful giver goes but the home zone's side stays",
+       at_home.get("side") == "H" and "giver" not in at_home and "zone" not in at_home)
+
+# A quest started from an item named the player as its giver, and one shared
+# in a group the player who shared it. No such name may ship.
+import contextlib  # noqa: E402
+import io  # noqa: E402
+import forever_dungeon_quests  # noqa: E402
+
+with tempfile.TemporaryDirectory() as tmp:
+    with open(os.path.join(tmp, "QuestV2.csv"), "w", encoding="utf-8") as f:
+        f.write("ID\n")
+    name_save = os.path.join(tmp, "names.lua")
+    spot = 'zone = "Durotar", x = 5, y = 6'
+    with open(name_save, "w", encoding="utf-8") as f:
+        f.write('BlackthornesEquipmentDB = { characterGear = { ["Player-1-1"] = { name = "Testchar" } }, '
+                'learnedDungeonQuests = { '
+                '[97021] = { dungeon = "2999", title = "Own", giver = "Testchar", npc = true, %s }, '
+                '[97022] = { dungeon = "2999", title = "Group", giver = "Groupmate", %s }, '
+                '[97023] = { dungeon = "2999", title = "Met", giver = "Orokk", npc = true, %s }, '
+                '[97024] = { dungeon = "2999", title = "Known", giver = "Executor Arren", %s } }, '
+                'sharedData = { ["a1b2c3d4e5f6"] = { dungeons = { '
+                '[97025] = { dungeon = "2999", title = "Sent", giver = "Sendername", %s } } } } }' % ((spot,) * 5))
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        forever_dungeon_quests.main(["--tables", tmp, "--stdout", "--shared", name_save])
+folded = {line.split("]")[0].strip(" ["): line for line in out.getvalue().splitlines() if line.startswith("    [")}
+for qid, name in (("97021", "Testchar"), ("97022", "Groupmate"), ("97025", "Sendername")):
+    expect("the quest %s \"gave\" ships without the name or spot" % name,
+           qid in folded and name not in out.getvalue() and '0, "", "", 0, 0' in folded[qid])
+expect("an NPC met in game stays", '"Orokk", "Durotar", 5, 6' in folded["97023"])
+expect("so does a giver the game's data names", '"Executor Arren", "Durotar", 5, 6' in folded["97024"])
 
 print(f"{checks - failures}/{checks} checks passed")
 sys.exit(1 if failures else 0)
