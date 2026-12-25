@@ -26,6 +26,7 @@ local REVIEWED = {
     ["Logic/Compare.lua|Compare:Against"] = { 5, SPEC_VIEW },
     ["Logic/Compare.lua|ReplacedSlots"] = { 1, SPEC_VIEW },
     ["Logic/Compare.lua|Compare.WornLinks"] = { 1, SPEC_VIEW },
+    ["Logic/Compare.lua|SharedLinks"] = { 1, SPEC_VIEW },
     ["Logic/Compare.lua|Compare:Judge"] = { 1, SPEC_VIEW },
     ["Logic/Compare.lua|Compare:JudgeCarriedNow"] = { 1, SPEC_VIEW },
     ["Logic/Compare.lua|Compare:BestInBags"] = { 1, SPEC_VIEW },
