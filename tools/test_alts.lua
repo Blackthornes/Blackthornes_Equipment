@@ -287,7 +287,7 @@ ns.db.altTooltipLine = nil
 
 -- Old records (a player's report, 2026-11-22): an older note of the
 -- character playing, under another key, and notes from the beta realm,
--- were judged as alts ("Upgrade for Agnes at level 12" while playing her).
+-- were judged as alts, so the one playing got an upgrade line for itself.
 for key in pairs(ns.db.characterGear) do if key ~= "Player-1" then ns.db.characterGear[key] = nil end end
 _G.UnitName = function() return "Ana" end
 ns.db.characterGear["Player-old"] = { class = "HUNTER", level = 12, realm = "Here", faction = "Horde",
