@@ -192,6 +192,25 @@ CT:Data().notTaught = {}
 level = 12
 CT.trainerOpen = false
 
+-- Another character's realm and side, for a note without them: asked of
+-- Tradeskills until both are known, then kept for the session (2026-12-25).
+do
+    local savedTS, savedRealm, savedFaction = _G.BlackthornesTS, _G.GetRealmName, _G.UnitFactionGroup
+    local savedNotes = CT:Data().characters
+    _G.GetRealmName = function() return "R" end
+    _G.UnitFactionGroup = function() return "Alliance" end
+    local asks, list = 0, {}
+    _G.BlackthornesTS = { Butler = { Holdings = function() asks = asks + 1 return list end } }
+    CT:Data().characters = { ["Player-1-OLD"] = { name = "Old Note", class = "MAGE", level = 14,
+        ready = { 3 }, at = 1 } }
+    suite.check("a note with no side known is left out", #CT:Others() == 0 and asks == 1, asks)
+    list = { { key = "Player-1-OLD", realm = "R", faction = "Alliance" } }
+    suite.check("and asked about again, so it comes in once known", #CT:Others() == 1 and asks == 2, asks)
+    suite.check("then it is not asked for again", #CT:Others() == 1 and asks == 2, asks)
+    CT:Data().characters = savedNotes
+    _G.BlackthornesTS, _G.GetRealmName, _G.UnitFactionGroup = savedTS, savedRealm, savedFaction
+end
+
 _G.BlackthornesButler = nil
 _G.UnitGUID = savedGUID
 CT:Data().skipped, CT:Data().skippedLines = {}, {}

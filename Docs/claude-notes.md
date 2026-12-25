@@ -1458,7 +1458,9 @@ spell's cost, WEAPON SKILLS for untrained weapon upgrades in the bags
 characters' on this realm and side (`ClassTraining.SameSide`: each note
 keeps its `realm` and `faction`, an older one takes them from
 `characterGear` or Tradeskills' `Holdings`, else it waits until that
-character logs in; a player saw the other side's, 2026-10-18). The drawer wears the gold rim and red close gem (`Titanforged:Dress` with no plate; the owner, 2026-10-27). Show the way aims the quest arrow at the class trainer
+character logs in; a player saw the other side's, 2026-10-18). Once both
+are known they are kept for the session (`keptSides`, 2026-12-25), so
+`Holdings` is not read on every draw. The drawer wears the gold rim and red close gem (`Titanforged:Dress` with no plate; the owner, 2026-10-27). Show the way aims the quest arrow at the class trainer
 (`ClassTraining.Guide` = `TrainingDrawer.Guide`). Tested in
 `tools/test_classtraining.lua`.
 A spell is known when the client says so, when a class trainer showed it
