@@ -110,7 +110,7 @@ local function TypeRow(key)
     end
 end
 suite.check("the window shows daggers for a rogue", TypeRow(DAGGER):IsShown())
-suite.check("but not two-handed maces", not TypeRow(MACE_2H):IsShown())
+suite.check("but not two-handed maces", TypeRow(MACE_2H) == nil)
 suite.check("under a heading", WeightsUI.typeHeading:IsShown())
 suite.check("a kind shows 1", TypeRow(DAGGER).box:GetText() == "1", TypeRow(DAGGER).box:GetText())
 TypeRow(DAGGER).plus:GetScript("OnClick")(TypeRow(DAGGER).plus)
@@ -125,7 +125,8 @@ suite.check("a typed number is kept", ns.Weights:TypeFactor("ROGUE", "combat", S
 WeightsUI.reset:GetScript("OnClick")(WeightsUI.reset)
 suite.check("the reset button puts them back",
     not ns.Weights:IsTypeCustom("ROGUE", "combat") and TypeRow(DAGGER).box:GetText() == "1")
-for _, row in ipairs(WeightsUI.typeRows) do
+for _, entry in ipairs(WeightsUI.typeEntries) do
+    local row = WeightsUI:BuildRow(entry)
     suite.check(row.entry.name .. " fits its label", row.label:GetWidth() >= #row.entry.name * 6)
 end
 
