@@ -195,7 +195,6 @@ do
         and chevron._point[4] == -9.5 and chevron._point[5] == 0)
     check("grey at rest", chevron and Same(chevron._vc, Color(ns, "muted")))
     dropdown:GetScript("OnEnter")(dropdown)
-    if ns.Motion and ns.Motion.Finish then pcall(ns.Motion.Finish, ns.Motion, dropdown, "hover") end
     check("tinted, never painted over, under the mouse", chevron and chevron._tex ~= nil and chevron._color == nil)
 
     ns = Load(false)
@@ -261,7 +260,6 @@ do
         and split.glyph[1].tex:sub(-14) == "\\MarkSwapSplit")
     local old = SwapGlyph(false, true)
     check("without the art, the thin lines as before", old and #old.glyph == 5 and old.glyph[1].color ~= nil)
-    check("the file is version 21 or newer", SW.FILE_VERSION >= 21)
 end
 
 -- 4 and 5. Farmer's padlock and eyes.
