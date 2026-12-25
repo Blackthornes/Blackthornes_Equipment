@@ -485,6 +485,7 @@ end
 
 function CT.Icon(entry)
     local icon = Call("C_Spell.GetSpellTexture", entry[1])
+    if not icon then icon = Call("GetSpellTexture", entry[1]) end
     return icon or [[Interface\Icons\INV_Misc_Book_09]]
 end
 
