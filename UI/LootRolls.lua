@@ -35,9 +35,11 @@ local ICON_WIDTH = 34
 local labels = setmetatable({}, { __mode = "k" })
 local hookedFrames = setmetatable({}, { __mode = "k" })
 
+local function Get(object, key) return object[key] end
+
 local function Field(object, key)
     if type(object) ~= "table" then return nil end
-    local ok, value = pcall(function() return object[key] end)
+    local ok, value = pcall(Get, object, key)
     if ok then return value end
     return nil
 end

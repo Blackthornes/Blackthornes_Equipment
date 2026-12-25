@@ -396,4 +396,33 @@ controls.hideQuestTracker:GetScript("OnClick")(controls.hideQuestTracker)
 suite.check("and unticks it", ns.db.hideQuestTracker == false and Back())
 suite.check("the probe describes the log", Log:Describe():find("3 quests in 2 headings", 1, true), Log:Describe())
 
+--------------------------------------------------------------------------------
+-- A full log is read again on every kill: a read makes its answer, no more
+--------------------------------------------------------------------------------
+
+do
+    local full = {}
+    for id = 1, 25 do full[id] = { title = "Quest", questID = 9000 + id, level = 20 } end
+    local objectives = { { text = "Wolf slain: 1/8", finished = false }, { text = "Hides: 0/8", finished = false } }
+    local real = _G.C_QuestLog
+    _G.C_QuestLog = {
+        GetNumQuestLogEntries = function() return 25 end,
+        GetInfo = function(index) return full[index] end,
+        GetQuestObjectives = function() return objectives end,
+        GetQuestWatchType = function() return 0 end,
+        ReadyForTurnIn = function() return false end,
+        IsComplete = function() return false end,
+    }
+    Log:Read()
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local before = collectgarbage("count")
+    local whole = Log:Read()
+    local made = collectgarbage("count") - before
+    collectgarbage("restart")
+    _G.C_QuestLog = real
+    suite.check("a full log is read", whole.count == 25, whole.count)
+    suite.check("with little made beside it", made < 45, made)
+end
+
 suite.done()

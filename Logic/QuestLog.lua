@@ -58,19 +58,24 @@ local function Number(value)
     return ok and copy or nil
 end
 
+local function CopyFlag(value)
+    if value == nil then return nil end
+    return value == true or value == 1
+end
+
 --- True, false or nil, copied: 1 counts as true, as the old calls say it.
 local function Flag(value)
-    local ok, copy = pcall(function()
-        if value == nil then return nil end
-        return value == true or value == 1
-    end)
+    local ok, copy = pcall(CopyFlag, value)
     if not ok then return nil end
     return copy
 end
 
---- A field of a table the client handed back, or nil.
+local function Get(info, key) return info[key] end
+
+--- A field of a table the client handed back, or nil. A full log asks a few
+--- hundred on each kill.
 local function Field(info, key)
-    local ok, value = pcall(function() return info[key] end)
+    local ok, value = pcall(Get, info, key)
     return ok and value or nil
 end
 

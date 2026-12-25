@@ -69,18 +69,24 @@ local WORN_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 
 -- Closer than this, in percent, is no upgrade (as Compare's SAME_WITHIN).
 local SAME_WITHIN = 1
 
+-- What a pcall gave, without its first word.
+local function Passed(ok, ...)
+    if not ok then return nil end
+    return ...
+end
+
 local function Call(fn, ...)
     if type(fn) ~= "function" then return nil end
-    local results = { pcall(fn, ...) }
-    if not results[1] then return nil end
-    return select(2, unpack(results))
+    return Passed(pcall(fn, ...))
+end
+
+local function CopyText(value)
+    if type(value) == "string" and value ~= "" then return value .. "" end
 end
 
 --- A plain string from the client, or nil (a secret value reads as nil).
 local function Text(value)
-    local ok, copy = pcall(function()
-        if type(value) == "string" and value ~= "" then return value .. "" end
-    end)
+    local ok, copy = pcall(CopyText, value)
     return ok and copy or nil
 end
 
