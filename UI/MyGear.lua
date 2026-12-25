@@ -1727,10 +1727,7 @@ function MyGear:FillRow(row, line, width)
         end
     else
         local pick = line.pick
-        row.pick = {
-            link = pick.link, sources = pick.sources, itemID = pick.itemID, needs = pick.needs,
-            result = pick.result, roll = pick.roll, at = pick.at, gain = pick.gain,
-        }
+        row.pick = FinderUI.RowPick(pick)
         Theme.SetItemIcon(row.icon, pick.link)
         row.item:SetText(ns.Items.ShowLink(pick.link))
         local under = pick.sources and pick.sources[1] and FinderUI.SourceLine(pick.sources[1]) or ""

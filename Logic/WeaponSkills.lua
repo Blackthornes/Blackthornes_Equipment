@@ -247,7 +247,8 @@ function WeaponSkills:AnyHidden()
     return self:HidesAll() or (type(list) == "table" and next(list) ~= nil)
 end
 
---- The names of the weapon types this character ignores, sorted.
+--- The names of the weapon types this character ignores, as the client
+--- names them, sorted.
 function WeaponSkills:IgnoredNames()
     local names = {}
     local char = ns.charDB
@@ -255,7 +256,7 @@ function WeaponSkills:IgnoredNames()
     if type(list) ~= "table" then return names end
     for subclassID, on in pairs(list) do
         local skill = WeaponTrainers.SKILLS[subclassID]
-        if on == true and skill then names[#names + 1] = skill.name end
+        if on == true and skill then names[#names + 1] = WeaponSkills.Shown(skill.name) end
     end
     table.sort(names)
     return names
@@ -339,7 +340,8 @@ local function Point(place)
         ns.Print(L["no weapon master to show for that."])
         return false
     end
-    local where = place.x and ("%s (%.0f, %.0f)"):format(place.zone, place.x, place.y) or place.zone
+    local zone = ns.Finder.ShownZone(place.zone)
+    local where = place.x and ("%s (%.0f, %.0f)"):format(zone, place.x, place.y) or zone
     ns.Print(L.Format("%s teaches %s, in %s.", place.name, place.skill, where)) -- house-ok
     local arrow = ns.QuestArrow
     if arrow and arrow.AimAtQuest then
@@ -388,11 +390,15 @@ function WeaponSkills:All()
     return list
 end
 
---- "Orgrimmar", "Orgrimmar or Undercity": the cities as a line says them.
+--- "Orgrimmar", "Orgrimmar or Undercity": the cities as a line says them,
+--- in the client's language. Takes the data's own names, which stay the key
+--- everywhere else.
 function WeaponSkills.CityList(cities)
     if type(cities) ~= "table" or #cities == 0 then return "" end
-    if #cities == 1 then return cities[1] end
-    return L.Format("%s or %s", table.concat(cities, ", ", 1, #cities - 1), cities[#cities])
+    local shown = {}
+    for index, city in ipairs(cities) do shown[index] = ns.Finder.ShownZone(city) end
+    if #shown == 1 then return shown[1] end
+    return L.Format("%s or %s", table.concat(shown, ", ", 1, #shown - 1), shown[#shown])
 end
 
 --- Where to learn a weapon skill by its subclass ID: { name, zone, x, y,
@@ -455,19 +461,13 @@ ns.RegisterCommand("weapons", L["weapons you haven't trained (show or hide them 
     end
 end)
 
---- "A", "A or B", "A, B or C".
-local function List(cities)
-    if #cities == 1 then return cities[1] end
-    return L.Format("%s or %s", table.concat(cities, ", ", 1, #cities - 1), cities[#cities])
-end
-
 --- The tooltip line for an item, and its colour, or nil.
 function WeaponSkills:Describe(link)
     local name, cities, from = self:TrainerFor(link)
     if not name then return nil end
     name = WeaponSkills.Shown(name)
     if from then
-        return L.Format("Learn %s at level %d from the weapon master in %s", name, from, List(cities)), "warn"
+        return L.Format("Learn %s at level %d from the weapon master in %s", name, from, WeaponSkills.CityList(cities)), "warn"
     end
-    return L.Format("Learn %s from the weapon master in %s", name, List(cities)), "warn"
+    return L.Format("Learn %s from the weapon master in %s", name, WeaponSkills.CityList(cities)), "warn"
 end

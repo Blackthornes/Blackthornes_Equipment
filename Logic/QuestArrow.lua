@@ -781,7 +781,7 @@ end
 local function Status()
     if QuestArrow.IsOn() then
         if QuestArrow:Quest() then
-            ns.Print(L["quest arrow on. Click it for the next tab's quest, right-click for the next place."])
+            ns.Print(L["quest arrow on."])
         else
             ns.Print(L["quest arrow on. It shows whenever the upgrade quest has a quest (/beq quest)."])
         end

@@ -40,14 +40,20 @@ function Wear.Find(link)
     local wanted = Items.PlainLink(link)
     local id = IDOf(wanted)
     if not id then return nil end
-    local sameItem
+    -- The same copy as it read at another level goes before any other copy.
+    local steady = Items.SteadyKey(wanted)
+    local sameCopy, sameItem
     for bag = 0, 4 do
         for slot = 1, Items:BagSize(bag) or 0 do
             local held = Items.PlainLink(Items:InBag(bag, slot))
             if held == wanted then return bag, slot end
-            if not sameItem and IDOf(held) == id then sameItem = { bag, slot } end
+            if IDOf(held) == id then
+                sameItem = sameItem or { bag, slot }
+                if not sameCopy and Items.SteadyKey(held) == steady then sameCopy = { bag, slot } end
+            end
         end
     end
+    sameItem = sameCopy or sameItem
     if sameItem then return sameItem[1], sameItem[2] end
 end
 

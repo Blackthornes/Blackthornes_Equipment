@@ -11,6 +11,7 @@
 --   4. Another class, or a piece you can't get, is left out.
 --   5. The window and arrows go when the inspect window shuts; nothing
 --      about the other player is kept.
+--   6. More upgrades than rows: the list scrolls to every one.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("inspectgear")
@@ -187,4 +188,67 @@ inspect:GetScript("OnHide")(inspect)
 ns.db.otherPlayersGear = false
 
 _G.UnitGUID = oldGUID
+
+-- 6. More pieces than rows (code review, 2026-12-24): the heading said 14
+-- and ten could be seen. The list scrolls, in a window of the same size.
+do
+    local list, from = {}, Inspect.rows[2].piece.sources
+    for n = 1, 14 do
+        list[n] = { itemID = 2000 + n, link = "item:1101", slot = n, result = { percent = 100 - n },
+            sources = from }
+    end
+    local function Shown()
+        local first, last, count = nil, nil, 0
+        for _, row in ipairs(Inspect.rows) do
+            local piece = rawget(row, "piece")
+            if row:IsShown() and piece then
+                first, last, count = first or piece.itemID, piece.itemID, count + 1
+            end
+        end
+        return ("%d to %d, %d rows"):format(first or 0, last or 0, count)
+    end
+    local function Wheel(delta)
+        local turn = frame:GetScript("OnMouseWheel")
+        if turn then turn(frame, delta) end
+    end
+    local function Ten()
+        local ten = {}
+        for n = 1, 10 do ten[n] = list[n] end
+        return ten
+    end
+    Inspect:Paint("Thokka Stonehide", Ten(), nil)
+    local height = frame:GetHeight()
+    suite.check("ten fit with no scroll bar", Shown() == "2001 to 2010, 10 rows" and not (Inspect.bar and Inspect.bar:IsShown()), Shown())
+    Wheel(-1)
+    suite.check("and the wheel moves nothing", Shown() == "2001 to 2010, 10 rows", Shown())
+    Inspect:Paint("Thokka Stonehide", list, nil)
+    suite.check("fourteen start at the top, with a scroll bar", Shown() == "2001 to 2010, 10 rows"
+        and Inspect.bar and Inspect.bar:IsShown(), Shown())
+    suite.check("in a window of the same size", frame:GetHeight() == height, frame:GetHeight())
+    Wheel(-1)
+    suite.check("the wheel moves down", Shown() == "2004 to 2013, 10 rows", Shown())
+    Wheel(-1)
+    Wheel(-1)
+    suite.check("to the last piece and no further", Shown() == "2005 to 2014, 10 rows", Shown())
+    Inspect:Paint("Thokka Stonehide", list, nil)
+    suite.check("reading the same player again keeps the place", Shown() == "2005 to 2014, 10 rows", Shown())
+    Inspect:Paint("Thokka Stonehide", Ten(), nil)
+    suite.check("a shorter list leaves no empty rows", Shown() == "2001 to 2010, 10 rows", Shown())
+    Inspect:Paint("Thokka Stonehide", list, nil)
+    Wheel(-1)
+    Wheel(1)
+    suite.check("and the wheel moves back up", Shown() == "2001 to 2010, 10 rows", Shown())
+    -- The row under the mouse shows another piece: so does its hover.
+    local hovered
+    _G.GameTooltip.SetHyperlink = function(_, link) hovered = link end
+    list[4].link = "item:1301"
+    Inspect.rows[1]:GetScript("OnEnter")(Inspect.rows[1])
+    Wheel(-1)
+    suite.check("the hover follows the piece under the mouse", hovered == "item:1301", hovered)
+    Inspect.rows[1]:GetScript("OnLeave")(Inspect.rows[1])
+    Inspect:Close()
+    Inspect:Paint("Someone Else", list, nil)
+    suite.check("the next player starts at the top", Shown() == "2001 to 2010, 10 rows", Shown())
+    Inspect:Close()
+end
 suite.done()

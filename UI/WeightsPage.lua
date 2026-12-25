@@ -496,11 +496,32 @@ function WeightsPage:Step(row, direction)
     end
 end
 
+--- What was typed, ready to read as a number: a comma is a point.
+local function Typed(text)
+    text = (text or ""):gsub(",", "."):gsub("^%s+", ""):gsub("%s+$", "")
+    return text
+end
+
+--- Another class or spec is about to show: keep a weight still being typed
+--- for the one it was typed for, and let go of its box.
+function WeightsPage:Settle()
+    for _, list in ipairs({ self.rows or {}, self.typeRows or {} }) do
+        for _, row in ipairs(list) do
+            if row.editing then
+                row.editing = false
+                local text = Typed(row.box:GetText())
+                if tonumber(text) then self:RowSet(row, text) end
+                row.box:ClearFocus()
+            end
+        end
+    end
+end
+
 --- Keep what was typed in a row's box. Anything that is not a number puts
 --- the box back to the weight as it was.
 function WeightsPage:Commit(row, text)
     row.editing = false
-    text = (text or ""):gsub(",", "."):gsub("^%s+", ""):gsub("%s+$", "")
+    text = Typed(text)
 
     local before = self:RowValue(row)
     local kept = tonumber(text) and self:RowSet(row, text)
@@ -550,6 +571,7 @@ end
 
 function WeightsPage:PickClass(class)
     if not Weights.SPECS[class] then return end
+    self:Settle()
     self.class = class
 
     -- The spec the player is judged as when it is their class, else the
@@ -565,6 +587,7 @@ end
 
 function WeightsPage:PickSpec(spec)
     if not (Weights.SPECS[self.class] and Weights.SPECS[self.class][spec]) then return end
+    self:Settle()
     self.spec = spec
     self:Refresh()
 end
@@ -578,6 +601,7 @@ function WeightsPage:Start()
     local inUse = tostring(playerClass) .. ":" .. tostring(playing)
     if self.class and Weights.SPECS[self.class] and self.inUse == inUse then return end
     self.inUse = inUse
+    self:Settle()
     if playing and Weights.SPECS[playerClass] then
         self.class, self.spec = playerClass, playing
     else

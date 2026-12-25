@@ -462,27 +462,50 @@ end
 --- Put the backup set on. In a fight it waits for the fight's end. True
 --- when it started or was set to wait.
 function Backup:PutOn()
-    local set = self:Set()
-    if not (set and Backup.Carried(set)) then return false end
     if self.queue then return true end
+    -- Steps already wait for the fight's end. The set is not worked out
+    -- again: with the main hand on, it would be the old two-hander.
+    if not (self.waiting and InCombat()) then
+        local set = self:Set()
+        if not (set and Backup.Carried(set)) then return false end
+        self.waiting = Backup.Steps(set)
+    end
     if InCombat() then
-        self.waiting = true
         ns.Print(L["They go on after the fight."])
         return true
+    end
+    return self:Start()
+end
+
+--- Is a step's piece on already? Its link changes with the player's level.
+local function StepDone(step)
+    return Items.SteadyKey(Items:WornNow(step.slot)) == Items.SteadyKey(step.link)
+end
+
+--- Put on the set that waits. True when it started. Not when a piece has
+--- left the bags since: half a set would leave a hand empty.
+function Backup:Start()
+    local steps = self.waiting
+    self.waiting = nil
+    for _, step in ipairs(steps) do
+        if not StepDone(step) and not (ns.Wear and ns.Wear.Find(step.link)) then return false end
     end
     if not Equipper() then
         ns.Print(ns.Wear and ns.Wear.NO_EQUIP or L["the game didn't put that on."])
         return false
     end
-    self.queue = Backup.Steps(set)
+    self.queue, self.steps = {}, steps
+    for index, step in ipairs(steps) do self.queue[index] = step end
     self:Next()
     return true
 end
 
 function Backup:Next()
     if not self.queue then return end
-    if InCombat() then
-        self.queue, self.waiting = nil, true
+    -- A fight: the whole set waits for its end. A piece already on is
+    -- passed over then, or goes on again if it was swapped in the fight.
+    if InCombat() and #self.queue > 0 then
+        self.queue, self.waiting = nil, self.steps
         return
     end
     local step = table.remove(self.queue, 1)
@@ -493,7 +516,7 @@ function Backup:Next()
         return
     end
     local equip = Equipper()
-    if equip and Items:WornNow(step.slot) ~= step.link and ns.Wear and ns.Wear.Find(step.link) then
+    if equip and not StepDone(step) and ns.Wear and ns.Wear.Find(step.link) then
         local ok = ns.Wear.Equip(step.link, step.slot)
         -- Gear moved by our own hand: reads shared for this piece of work are old.
         if ns.Items and ns.Items.Forget then ns.Items.Forget() end
@@ -509,8 +532,7 @@ end
 
 function Backup:FightOver()
     if not self.waiting then return end
-    self.waiting = nil
-    pcall(self.PutOn, self)
+    pcall(self.Start, self)
 end
 
 --------------------------------------------------------------------------------

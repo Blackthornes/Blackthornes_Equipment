@@ -851,12 +851,14 @@ function Compare:JudgeCarriedNow(link)
         against, wornHit, wornValue = self:ScoreOf(worn, weights)
         if not against then return result end
     end
-    score, against = Capped(self, weights, score, hit, hitValue, against, wornHit, wornValue)
+    local hitCapped, hitLost
+    score, against, hitCapped, hitLost = Capped(self, weights, score, hit, hitValue, against, wornHit, wornValue)
     score, against = WithSets(link, { other }, weights, score, against)
 
     local judged = {
         className = result.className, specName = result.specName, slot = other,
         score = score, against = against, empty = not worn,
+        hitCapped = hitCapped, hitLost = hitLost,
         weights = weights, replaced = { worn },
     }
     judged.verdict, judged.percent = Compare.Verdict(score, against, not worn)

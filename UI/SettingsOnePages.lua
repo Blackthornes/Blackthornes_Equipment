@@ -319,8 +319,6 @@ function Page.panels(kit)
     local names = see and see.Names() or { [0] = L["Off"] }
     local choices = {}
     for level = 0, see and #see.LEVELS or 0 do choices[#choices + 1] = { text = names[level], value = level } end
-    for _, spec in ipairs({ { "hunts", L["Upgrade Hunts:"] }, { "quest", L["Upgrade Quest:"] } }) do
-        kit:Pick(spec[2], nil, choices, function() return see and see:Level(spec[1]) or 0 end,
-            function(level) if see then see:Set(spec[1], level) end end)
-    end
+    kit:Pick(L["Upgrade Quest:"], nil, choices, function() return see and see:Level("quest") or 0 end,
+        function(level) if see then see:Set("quest", level) end end)
 end

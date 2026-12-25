@@ -417,8 +417,9 @@ end
 function MapPins:Step(elapsed)
     self.since = (self.since or 0) + (elapsed or 0)
     if self.since < STEP then return end
+    local passed = self.since
     self.since = 0
-    if self:SpotlightDone(elapsed) then self:Spotlight(nil) end
+    if self:SpotlightDone(passed) then self:Spotlight(nil) end
     local ok, err = pcall(self.Draw, self)
     if not ok then ns.Debug("map pins:", tostring(err)) end
 end
@@ -428,7 +429,7 @@ MapPins.ARRIVE_LOOK = 1
 
 --- Is the big marker done with? One that came with the game's pin goes with
 --- it (taken off on the map, or reached). One without looks about once a
---- second whether you stand within QuestArrow.ARRIVED yards of it. A
+--- second (`elapsed` is the time since the last look) whether you stand within QuestArrow.ARRIVED yards of it. A
 --- zone-only marker stays.
 function MapPins:SpotlightDone(elapsed)
     local light = self.spotlight
