@@ -12,10 +12,21 @@ end
 local DL = ns.DungeonLoot
 
 -- The real data lays out.
-local index = DL:Index()
+local index = DL:Index().counts
 local dungeonsWithDrops = 0
 for _ in pairs(index) do dungeonsWithDrops = dungeonsWithDrops + 1 end
 suite.check("the data's boss drops lay out by dungeon", dungeonsWithDrops > 10, dungeonsWithDrops)
+
+suite.check("no dungeon's drops are laid out before its list is asked for", next(DL:Index().drops) == nil)
+local miscounted = 0
+for key, count in pairs(index) do
+    local n = 0
+    for _ in pairs(DL:Drops(key)) do n = n + 1 end
+    if n ~= count then miscounted = miscounted + 1 end
+end
+suite.check("each dungeon's count is the items in its list", miscounted == 0, miscounted)
+suite.check("a list is laid out once", DL:Drops("2970") == DL:Drops("2970"))
+suite.check("a dungeon with no drops has an empty list", next(DL:Drops("none")) == nil)
 
 -- The Drowned City (a player saw none of its gear): listed with its door,
 -- levels and bosses, and the gear Farmer saw drop there laid in.

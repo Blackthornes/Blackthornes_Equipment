@@ -71,6 +71,11 @@ lua.execute(text.replace("local _, ns = ...", "local ns = ..."), ns)
 expect("loaded, the Forever dungeon is in Sources.DUNGEONS", ns.Sources.DUNGEONS["2999"][1] == "Ruins of Lordaeron")
 expect("and its drop in Sources.FOREVER", ns.Sources.FOREVER[200][1][2] == "2999")
 
+# A drop more than one item has is written once and shared (2026-12-25).
+twice = render({1: {("Bat", "36"): 2.0}, 2: {("Bat", "36"): 2.0, ("Rat", "36"): 0}}, {})
+expect("a drop two items have is written once", twice.count('"Bat"') == 1 and twice.count("D[1]") == 2)
+expect("a drop one item has stays in its row", '{ D[1], { "Rat", "36", 0 } }' in twice)
+
 # Facts known before anyone here looted them (tools/forever_facts.json).
 sources = lua.execute("""
     return {

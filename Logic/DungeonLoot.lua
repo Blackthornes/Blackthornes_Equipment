@@ -4,8 +4,8 @@
 --
 -- The drops are the data's: a Classic boss's from an item's `d` list in
 -- Sources.ITEMS, Forever's own from Sources.FOREVER (what was seen drop
--- there, its rate winning). They are laid out by dungeon once, the first
--- time the window opens. Each item is judged by Compare:Judge through the
+-- there, its rate winning). A dungeon's are laid out once, the first time
+-- its list shows. Each item is judged by Compare:Judge through the
 -- finder's kept verdicts, so a list is cheap to draw again; an item the
 -- client has not loaded is asked for, and the window draws again when it
 -- comes in.
@@ -34,18 +34,59 @@ local function Sources()
     return ns.Sources
 end
 
---- Every dungeon's drops: [key] = { [itemID] = { boss, dungeon, chance } }.
---- A drop seen in game is the data's own row, not a copy of it. Laid out
---- once.
+--- How many items drop in each dungeon: { counts = { [key] = n }, drops =
+--- { [key] = what DL:Drops laid out } }. Read once; no drop is laid out for
+--- a dungeon until its list is asked for.
 function DL:Index()
     if self.index then return self.index end
     local S = Sources()
-    local index = {}
-    if not S then return index end
-    local function Add(key, itemID, boss, chance, row)
-        if not (key and itemID and boss) then return end
-        local list = index[key] or {}
-        index[key] = list
+    local counts = {}
+    if not S then return { counts = counts, drops = {} } end
+    local bosses, forever, items = S.BOSSES or {}, S.FOREVER or {}, S.ITEMS or {}
+    -- The item last counted in each dungeon, so two bosses with the same
+    -- drop count it once.
+    local last = {}
+    local function Count(key, itemID)
+        if last[key] == itemID then return end
+        last[key] = itemID
+        counts[key] = (counts[key] or 0) + 1
+    end
+    local function CountSeen(itemID, seen)
+        if type(seen) ~= "table" then return end
+        for i = 1, #seen do
+            local drop = seen[i]
+            local key = type(drop) == "table" and drop[1] and drop[2]
+            if key and last[key] ~= itemID then Count(key, itemID) end
+        end
+    end
+    for itemID, item in pairs(items) do
+        local drops = type(item) == "table" and item.d
+        if type(drops) == "table" then
+            for i = 1, #drops, 2 do
+                local boss = bosses[drops[i]]
+                if type(boss) == "table" and boss[1] and boss[2] then Count(boss[2], itemID) end
+            end
+        end
+        if forever[itemID] then CountSeen(itemID, forever[itemID]) end
+    end
+    for itemID, seen in pairs(forever) do
+        if items[itemID] == nil then CountSeen(itemID, seen) end
+    end
+    self.index = { counts = counts, drops = {} }
+    return self.index
+end
+
+--- One dungeon's drops: { [itemID] = { boss, dungeon, chance } }. A drop
+--- seen in game is the data's own row, not a copy of it. Laid out once,
+--- when first asked for.
+function DL:Drops(key)
+    local index = self:Index()
+    local list = index.drops[key]
+    if list or not index.counts[key] then return list or {} end
+    list = {}
+    local S = Sources()
+    local function Add(itemID, boss, chance, row)
+        if not boss then return end
         local kept = list[itemID]
         chance = tonumber(chance) or 0
         local better = kept and chance > (tonumber(kept[3]) or 0)
@@ -53,22 +94,24 @@ function DL:Index()
             list[itemID] = row or { boss, key, chance, classic = true }
         end
     end
+    local bosses = S.BOSSES or {}
     for itemID, item in pairs(S.ITEMS or {}) do
         local drops = type(item) == "table" and item.d
         if type(drops) == "table" then
             for i = 1, #drops, 2 do
-                local boss = S.BOSSES and S.BOSSES[drops[i]]
-                if type(boss) == "table" then Add(boss[2], itemID, boss[1], drops[i + 1]) end
+                local boss = bosses[drops[i]]
+                if type(boss) == "table" and boss[2] == key then Add(itemID, boss[1], drops[i + 1]) end
             end
         end
     end
     for itemID, seen in pairs(S.FOREVER or {}) do
-        for _, drop in ipairs(type(seen) == "table" and seen or {}) do
-            if type(drop) == "table" then Add(drop[2], itemID, drop[1], drop[3], drop) end
+        for i = 1, type(seen) == "table" and #seen or 0 do
+            local drop = seen[i]
+            if type(drop) == "table" and drop[2] == key then Add(itemID, drop[1], drop[3], drop) end
         end
     end
-    self.index = index
-    return index
+    index.drops[key] = list
+    return list
 end
 
 --- A Forever dungeon's bosses in the game's order, or an empty list.
@@ -93,15 +136,13 @@ function DL:Dungeons(player)
     local DQ = ns.DungeonQuests
     local list = {}
     local keys = {}
-    for key, items in pairs(self:Index()) do keys[key] = items end
-    for key in pairs(ns.FOREVER_BOSSES or {}) do keys[key] = keys[key] or {} end
-    for key, items in pairs(keys) do
+    for key, count in pairs(self:Index().counts) do keys[key] = count end
+    for key in pairs(ns.FOREVER_BOSSES or {}) do keys[key] = keys[key] or 0 end
+    for key, count in pairs(keys) do
         local row = S and S.DUNGEONS and S.DUNGEONS[key]
         local side = type(row) == "table" and row[5] or ""
         local dungeon = DQ and DQ.Dungeon(key)
         if dungeon and (side == "" or not player or side == player.faction) then
-            local count = 0
-            for _ in pairs(items) do count = count + 1 end
             dungeon.count = count
             list[#list + 1] = dungeon
         end
@@ -165,7 +206,7 @@ end
 --- Forever boss no drop names yet follows as a row of its own (`bossOnly`,
 --- `order` its place in the game's list); `shown` counts only the items.
 function DL:Rows(key, armor, stat, upgradesOnly)
-    local items = self:Index()[key] or {}
+    local items = self:Drops(key)
     local Finder, Compare = ns.Finder, ns.Compare
     local judged = Finder and Finder:Judged()
     -- A drop owned already is no upgrade to go and get: its row says

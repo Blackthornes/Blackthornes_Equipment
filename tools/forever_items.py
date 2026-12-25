@@ -46,7 +46,7 @@ ALL_RACES = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128
 COLUMNS = ("ID", "RequiredLevel", "ItemLevel", "AllowableClass", "AllowableRace_0", "BuyPrice")
 
 ROW = re.compile(r"^\s+\[(\d+)\] = \{ ([-\d, ]+?)(?:,? [a-z] = |\s*\},?\s*$)", re.M)
-VENDOR = re.compile(r"^\s+\[(\d+)\] = \{[^\n]* v = \{", re.M)
+VENDOR = re.compile(r"^\s+\[(\d+)\] = \{[^\n]* v = (?:\{|L\[)", re.M)
 
 
 def mask(value, everyone):

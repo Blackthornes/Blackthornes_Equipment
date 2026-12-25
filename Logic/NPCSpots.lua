@@ -321,9 +321,7 @@ function NPCSpots:LayVendor(npcID, rec)
                 item[2] = tonumber(row[3])
             end
             if not Listed(item, npcID) then
-                item.v = item.v or {}
-                item.v[#item.v + 1] = npcID
-                item.v[#item.v + 1] = row[4] and 1 or 0
+                item.v = ns.QuestLearn.With(item.v, npcID, row[4] and 1 or 0)
                 added = true
             end
         end

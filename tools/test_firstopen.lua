@@ -88,7 +88,8 @@ Gear:Close()
 -- 4.
 local DL, S = ns.DungeonLoot, ns.Sources
 local own, copies = 0, 0
-for _, items in pairs(DL:Index()) do
+for key in pairs(DL:Index().counts) do
+    local items = DL:Drops(key)
     for itemID, row in pairs(items) do
         if not row.classic then
             local found = false

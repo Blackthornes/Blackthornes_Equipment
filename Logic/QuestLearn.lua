@@ -120,6 +120,17 @@ local function Has(list, value)
     return false
 end
 
+--- An item's list with more on its end, as a new list. The shipped lists
+--- are shared between items (Data/Sources.lua), so none is written into.
+function QuestLearn.With(list, value, second)
+    if not list or #list == 0 then return { value, second } end
+    local longer = {}
+    for i = 1, #list do longer[i] = list[i] end
+    longer[#longer + 1] = value
+    longer[#longer + 1] = second
+    return longer
+end
+
 --- Classic's race bits for the side that was offered a quest, or 0 for both.
 local function SideRaces(side)
     local F = ns.Finder
@@ -264,6 +275,8 @@ function QuestLearn:Lay(questID, rec)
         added = true
     end
 
+    -- One list for every reward only this quest gives.
+    local alone
     for _, reward in ipairs(type(rec.rewards) == "table" and rec.rewards or {}) do
         local itemID = type(reward) == "table" and tonumber(reward[1])
         -- A reward kept before non-gear was turned away stays saved, but is
@@ -276,14 +289,13 @@ function QuestLearn:Lay(questID, rec)
                 item = { tonumber(reward[2]) or 0, ilvl > 0 and ilvl or level, 0, 0, 0, learned = true }
                 S.ITEMS[itemID] = item
             end
+            alone = alone or { questID }
             if not Has(item.q, questID) then
-                item.q = item.q or {}
-                item.q[#item.q + 1] = questID
+                item.q = item.q and QuestLearn.With(item.q, questID) or alone
                 added = true
             end
             if reward[4] and not Has(item.g, questID) then
-                item.g = item.g or {}
-                item.g[#item.g + 1] = questID
+                item.g = item.g and QuestLearn.With(item.g, questID) or alone
                 added = true
             end
         end

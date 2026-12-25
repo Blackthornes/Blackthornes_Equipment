@@ -40,6 +40,58 @@ from classic_maps import MARK  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT = os.path.join(ROOT, "Data", "QuestEnds.lua")
 
+# What the shipped file ends with: the reader of its own rows.
+READER = r"""
+
+--- The value that starts at `at` in a row, and where the text goes on.
+local function Value(text, at)
+    local first = text:sub(at, at)
+    if first == '"' then
+        local from = at + 1
+        local to = from
+        while true do
+            local mark = text:sub(to, to)
+            if mark == '"' or mark == "" then break end
+            to = to + (mark == "\\" and 2 or 1)
+        end
+        return (text:sub(from, to - 1):gsub("\\(.)", "%1")), to + 1
+    end
+    if first ~= "{" then
+        local number, after = text:match("^(-?[%d%.]+)()", at)
+        return tonumber(number), after
+    end
+    local made, count = {}, 0
+    at = text:match("^{%s*()", at)
+    while at and text:sub(at, at) ~= "}" do
+        local name, from = text:match("^(%a+) = ()", at)
+        local value, after = Value(text, from or at)
+        if value == nil then return nil end
+        if name then
+            made[name] = value
+        else
+            count = count + 1
+            made[count] = value
+        end
+        at = text:match("^,?%s*()", after)
+    end
+    return made, at and at + 1
+end
+
+-- Quests asked about that have no row, so the text is not searched again.
+local none = {}
+
+Sources.ENDS = setmetatable({}, { __index = function(ends, questID)
+    if type(questID) ~= "number" or none[questID] then return nil end
+    local _, before = ROWS:find("\n[" .. questID .. "] = ", 1, true)
+    if not before and ROWS:find("[" .. questID .. "] = ", 1, true) == 1 then
+        before = #("[" .. questID .. "] = ")
+    end
+    local row = before and Value(ROWS, before + 1) or nil
+    if row then ends[questID] = row else none[questID] = true end
+    return row
+end })
+"""
+
 # At most this many objective places a quest: no Classic quest asks for more.
 MOST_GOALS = 6
 
@@ -191,7 +243,10 @@ def main(argv):
     w("-- and the item to collect there, if that is the objective; m = the same")
     w("-- for each other objective, when the quest has more than one }.")
     w("-- Either part can be missing when the data does not say.")
-    w("Sources.ENDS = {")
+    w("--")
+    w("-- Kept as text: a quest's row is made into a table when it is first asked")
+    w("-- for, since a session needs only a few of them.")
+    w("local ROWS = [==[")
     for qid in sorted(ends):
         done, goals = ends[qid]
         parts = [row(done)] if done else []
@@ -204,8 +259,9 @@ def main(argv):
             parts.append(f"o = {goal_row(goals[0])}")
         if len(goals) > 1:
             parts.append("m = { " + ", ".join(goal_row(g) for g in goals[1:]) + " }")
-        w(f"    [{qid}] = {{ " + ", ".join(parts) + " },")
-    w("}")
+        w(f"[{qid}] = {{ " + ", ".join(parts) + " },")
+    w("]==]")
+    out.extend(READER.strip("\n").split("\n"))
     text = "\n".join(out) + "\n"
     if "--stdout" in argv:
         sys.stdout.write(text)
