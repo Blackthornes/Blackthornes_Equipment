@@ -277,11 +277,28 @@ def render(drops, added):
             row += ", true }" if raid else " }"
             out.append(f'ns.Sources.DUNGEONS["{key}"] = ns.Sources.DUNGEONS["{key}"] or {row}')
         out.append("")
+    # Two items in three share a mob and a rate with another item, so a drop
+    # many items have is written once and handed to each of them.
+    def drop_row(mob, key, chance):
+        return f'{{ {lua_string(mob)}, "{key}", {chance:g} }}'
+    times = {}
+    for seen in drops.values():
+        for (mob, key), chance in seen.items():
+            row = drop_row(mob, key, chance)
+            times[row] = times.get(row, 0) + 1
+    shared = {row: index for index, row in
+              enumerate(sorted(row for row, count in times.items() if count > 1), 1)}
+    if shared:
+        out.append("-- Drops more than one item has. The items share these tables: read only.")
+        out.append("local D = {")
+        out += [f"    {row}," for row in shared]
+        out += ["}", ""]
     out.append("ns.Sources.FOREVER = {")
     for itemID in sorted(drops):
         parts = []
         for (mob, key), chance in sorted(drops[itemID].items()):
-            parts.append(f'{{ {lua_string(mob)}, "{key}", {chance:g} }}')
+            row = drop_row(mob, key, chance)
+            parts.append(f"D[{shared[row]}]" if row in shared else row)
         out.append(f"    [{itemID}] = {{ {', '.join(parts)} }},")
     out += ["}", ""]
     return "\n".join(out)
