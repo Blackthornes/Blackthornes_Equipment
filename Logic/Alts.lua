@@ -149,8 +149,8 @@ local function WholeName(key)
 end
 
 --- Is this key the character playing? Its GUID, or an older note of it
---- kept under another key (2026-11-22: a player saw "Upgrade for Agnes at
---- level 12" while playing Agnes at level 21): the same name and class on
+--- kept under another key (2026-11-22: a player at level 21 saw an
+--- upgrade line for the same character at level 12): the same name and class on
 --- this realm and side. Two characters can share a first name, so when
 --- Tradeskills knows both by whole name and they differ, it is not. False
 --- while the client won't say who is playing. This is the one test for

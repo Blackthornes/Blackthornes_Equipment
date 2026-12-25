@@ -1,6 +1,7 @@
 -- A quest that starts from an item says where to get the item: the mob
 -- that drops it, its level, zone and spot, and the map pin goes there
--- (asked 2026-10-08: "it starts from Demon Scarred Cloak" said nothing).
+-- (2026-10-08: naming only the item, such as Demon Scarred Cloak, did not
+-- help).
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("queststarts")
