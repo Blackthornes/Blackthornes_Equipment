@@ -35,7 +35,6 @@ end
 --- The tooltip's line about the spec, or nil for a class with no weights.
 function MinimapButton:SpecLine()
     local Weights = ns.Weights
-    if not Weights then return nil end
 
     local ok, spec, _, class = pcall(Weights.CurrentSpec, Weights)
     if not ok then return nil end
@@ -48,7 +47,6 @@ end
 --- "2 upgrades in your bags", or nil when there are none (or no weights).
 function MinimapButton:UpgradeLine()
     local Compare = ns.Compare
-    if not (Compare and ns.Weights) then return nil end
 
     local ok, spec = pcall(ns.Weights.CurrentSpec, ns.Weights)
     if not (ok and spec) then return nil end
@@ -130,7 +128,6 @@ function MinimapButton:Build()
     button:RegisterForDrag("LeftButton")
 
     button:SetScript("OnDragStart", function(self)
-        self.dragging = true
         self:SetScript("OnUpdate", function()
             local mx, my = Minimap:GetCenter()
             local cx, cy = GetCursorPosition()
@@ -146,7 +143,6 @@ function MinimapButton:Build()
     end)
 
     button:SetScript("OnDragStop", function(self)
-        self.dragging = false
         self:SetScript("OnUpdate", nil)
     end)
 
@@ -174,14 +170,10 @@ function MinimapButton:Build()
         local upgradeLine = MinimapButton:UpgradeLine()
         if upgradeLine then GameTooltip:AddLine(upgradeLine, Theme.Unpack("good")) end
 
-        if ns.UI and ns.UI.Toggle then
-            GameTooltip:AddLine(L["Click to open"], 0.7, 0.7, 0.7)
-            GameTooltip:AddLine(L["Right-click for settings"], 0.7, 0.7, 0.7)
-            GameTooltip:AddLine(ns.UpgradeQuest and ns.UpgradeQuest:IsEnabled()
-                and L["Shift-click to close the upgrade quest"] or L["Shift-click to bring back the upgrade quest"], 0.7, 0.7, 0.7)
-        else
-            GameTooltip:AddLine(L["Click for settings"], 0.7, 0.7, 0.7)
-        end
+        GameTooltip:AddLine(L["Click to open"], 0.7, 0.7, 0.7)
+        GameTooltip:AddLine(L["Right-click for settings"], 0.7, 0.7, 0.7)
+        GameTooltip:AddLine(ns.UpgradeQuest and ns.UpgradeQuest:IsEnabled()
+            and L["Shift-click to close the upgrade quest"] or L["Shift-click to bring back the upgrade quest"], 0.7, 0.7, 0.7)
         GameTooltip:AddLine(L["Drag to move it round the minimap"], 0.5, 0.5, 0.5)
         GameTooltip:Show()
     end)

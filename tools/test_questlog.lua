@@ -16,7 +16,6 @@ S.ENDS = {
     [101] = { "npc", "Chef Grual", "Duskwood", 73.8, 43.5, o = { "mob", "Lean Wolf", "Duskwood", 40.0, 50.0 } },
     [102] = { "npc", "Commander Althea Ebonlocke", "Duskwood", 73.6, 46.8 },
 }
-S.QUESTS = S.QUESTS or {}
 
 -- A retail-style quest log: headings and quests by index, objectives and
 -- tracking by quest ID.
@@ -355,7 +354,7 @@ Tab:ApplyTracker()
 suite.check("off unless ticked: the game's tracker stays", Back())
 Tab:SetHidesTracker(true)
 suite.check("ticked: out of sight while the panel is up", Hidden() and ns.db.hideQuestTracker == true)
-suite.check("its lines let clicks through", not line._mouse and Tab:TrackerHidden("ObjectiveTrackerFrame"))
+suite.check("its lines let clicks through", not line._mouse and ns.Veil:Covers(tracker))
 
 local added = GameFrame({ _shown = true })
 tracker._kids[3] = added

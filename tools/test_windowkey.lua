@@ -35,8 +35,6 @@ suite.check("the header is the addon's name",
 suite.check("the key reads Open or close the window",
     _G.BINDING_NAME_BLACKTHORNESEQUIPMENT_TOGGLE == "Open or close the window",
     tostring(_G.BINDING_NAME_BLACKTHORNESEQUIPMENT_TOGGLE))
-suite.check("the slash and the key share UI:Toggle",
-    type(ns.UI) == "table" and type(ns.UI.Toggle) == "function")
 
 -- 3. A press runs UI:Toggle, as the slash command does.
 local press = assert(loadstring(body))

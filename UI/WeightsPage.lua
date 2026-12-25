@@ -34,7 +34,6 @@ local PICKER_LINE = 28      -- each more line of pickers when they wrap
 local HEADS = 22            -- the STAT and WEAPON TYPES headings
 local ROW_HEIGHT = 26
 local COLUMN_GAP = 18
-local FOOT = 0              -- nothing under the rows
 
 local BUTTON = 22           -- the - and + buttons
 local BOX = 58              -- the value between them
@@ -244,7 +243,6 @@ function WeightsPage:Build(pages, key, width)
     for index, entry in ipairs(Weights.WEAPON_TYPES) do
         self.typeEntries[index] = { key = entry.key, name = entry.name, weapon = true }
     end
-    self:BuildFooter()
 
     -- Find a Setting finds the page by its stats and weapon kinds.
     local words = { L["Stat Weights"], L["Class:"], L["Spec:"], L["Weapon Types"] }
@@ -468,13 +466,6 @@ function WeightsPage:BuildRow(entry)
     return row
 end
 
-function WeightsPage:BuildFooter()
-    local panel = self.frame
-
-    -- Nothing under the rows: what a weight is sits on the WEIGHT
-    -- heading's hover, and each box's hover says the rest.
-end
-
 --------------------------------------------------------------------------------
 -- Changing weights
 --------------------------------------------------------------------------------
@@ -675,7 +666,7 @@ function WeightsPage:Refresh()
     self.typeHeading:SetShown(types > 0)
     self.typeWeight:SetShown(types > 0)
 
-    local height = top + math.max(stats, types) * ROW_HEIGHT + 12 + FOOT
+    local height = top + math.max(stats, types) * ROW_HEIGHT + 12
     self.frame.fixedHeight = height
     self.frame:SetHeight(height)
     if self.pages.UpdateScroll then self.pages:UpdateScroll() end

@@ -25,7 +25,6 @@ local function Load(worn, bags, items, level)
     _G.InCombatLockdown = function() return false end
     _G.GetTime = nil
     env.InstallItems(items, worn, { [0] = bags }, level or 60)
-    _G.UnitLevel = function() return level or 60 end
     return ns
 end
 local function Weapon(loc, stats, dps, subclass)

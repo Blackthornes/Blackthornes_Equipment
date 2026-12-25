@@ -51,10 +51,15 @@ _G.C_Map = {
     GetMapInfo = function() return { name = "Mulgore" } end,
 }
 
-suite.check("nothing learned yet", Learn:Count() == 0)
+local function Count()
+    local n = 0
+    for _ in pairs(ns.db.learnedQuests or {}) do n = n + 1 end
+    return n
+end
+suite.check("nothing learned yet", Count() == 0)
 Learn:OnQuestWindow(true)
 local rec = ns.db.learnedQuests[90001]
-suite.check("an offered quest is kept", rec ~= nil and Learn:Count() == 1)
+suite.check("an offered quest is kept", rec ~= nil and Count() == 1)
 suite.check("with its title, levels, giver and spot",
     rec and rec.title == "A New Errand" and rec.level == 14 and rec.min == 12 and rec.giver == "Bob"
         and rec.zone == "Mulgore" and rec.x == 40 and rec.y == 60)
@@ -76,9 +81,8 @@ suite.check("the finder offers it like any quest", found and found.questID == 90
 suite.check("the giver is marked as an NPC", rec and rec.npc == true)
 
 -- Not saved twice
-local before = rec.at
 Learn:OnQuestWindow(true)
-suite.check("seeing it again saves nothing new", Learn:Count() == 1 and #rec.rewards == 2)
+suite.check("seeing it again saves nothing new", Count() == 1 and #rec.rewards == 2)
 
 -- A hand-in adds what the offer did not show
 window.rewards = { "item:1002", "item:1003" }
@@ -117,12 +121,12 @@ suite.check("but keeps nothing else for it", ns.db.learnedQuests[5].items == nil
 
 -- Unreadable windows
 window.id = nil
-local count = Learn:Count()
+local count = Count()
 Learn:OnQuestWindow(true)
-suite.check("a window with no quest ID keeps nothing", Learn:Count() == count)
+suite.check("a window with no quest ID keeps nothing", Count() == count)
 _G.GetQuestID = function() error("secret value") end
 Learn:OnQuestWindow(true)
-suite.check("nor one that raises", Learn:Count() == count)
+suite.check("nor one that raises", Count() == count)
 
 -- Shipped and saved quests are laid at load
 S.QUESTS, S.ITEMS = {}, {}
@@ -148,7 +152,6 @@ suite.check("and gets every Alliance race's quests", races == ns.Finder.ALLIANCE
 _G.UnitRace = function() return "Windshaper Skyborne", "Skyborne", 96 end
 suite.check("a Windshaper Skyborne is Horde", (ns.Finder.Side()) == "Horde")
 _G.UnitFactionGroup = function() return "Alliance", "Alliance" end
-_G.UnitRace = function() return "Windshaper Skyborne", "Skyborne", 96 end
 suite.check("the game's own side wins over the race ID", (ns.Finder.Side()) == "Alliance")
 
 _G.UnitRace = function() return "High Order Skyborne", "Skyborne", 95 end
@@ -222,7 +225,6 @@ suite.check("and the races it names win over its side", S.QUESTS[90080][4] == 5)
 -- A quest started from an item puts the player where the giver stands, and
 -- one shared in a group the player who shared it. Neither name is kept.
 local realName = _G.UnitName
-_G.GetQuestID = function() return window.id end
 local isPlayer
 _G.UnitIsPlayer = function() return isPlayer end
 local me = "Testchar"

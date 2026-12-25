@@ -19,21 +19,7 @@ _G.UnitClass = function() return "Hunter", "HUNTER", 3 end
 
 local Panel = ns.SmallPanel
 
-local SCREEN_W, SCREEN_H = 1280, 720
 local function near(a, b) return type(a) == "number" and math.abs(a - b) < 0.001 end
-
--- The screen, and a panel that works out its edges from its one point, in
--- its own units, as the game does: an offset from UIParent's corner or
--- edge, divided by its scale.
-UIParent.GetWidth = function() return SCREEN_W end
-UIParent.GetHeight = function() return SCREEN_H end
-UIParent.GetEffectiveScale = function() return 1 end
-
-local cursorX, cursorY = 0, 0
-_G.GetCursorPosition = function() return cursorX, cursorY end
-GameTooltip.IsOwned = function(self, frame) return self._owner == frame end
-GameTooltip.SetOwner = function(self, owner) self._owner, self._lines = owner, {} end
-GameTooltip.SetText = function(self, text) self._lines = { text } end
 
 -- 1. Sizes and their names.
 suite.check("\"small\"", Panel.ParseSize("small") == 0.8)

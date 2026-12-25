@@ -3,10 +3,8 @@
 -- character is judged as, and by how much. Under it, for a weapon the class
 -- can learn but the character has not, where its weapon master is.
 --
--- Hooked the way Tradeskills' UI/ItemTooltip.lua is. Its measurement on
--- Forever (docs/FOREVER_API_FINDINGS.md there) is that retail's
--- TooltipDataProcessor is what fires; the older OnTooltipSetItem script is
--- installed too, in case, and a guard stops the line going on twice.
+-- Hooked through retail's TooltipDataProcessor, which is what fires on
+-- Forever (docs/FOREVER_API_FINDINGS.md).
 --
 -- Blizzard's tooltips are appended to, never replaced, and only the game's
 -- main tooltip and the one a chat link opens are touched. The comparison
@@ -44,14 +42,7 @@ if ns.TooltipShift then
     ns.TooltipShift.KEYS = { "upgrade", "suffix", "alt", "enchant", "why" }
 end
 
-local function Get(object, key) return object[key] end
-
-local function Field(object, key)
-    if type(object) ~= "table" then return nil end
-    local ok, value = pcall(Get, object, key)
-    if ok then return value end
-    return nil
-end
+local Field = ns.Field
 
 function Tooltip:IsEnabled()
     return not (ns.db and ns.db.tooltipLine == false)
@@ -132,14 +123,6 @@ function Tooltip:BagSlot(tooltip)
     return nil
 end
 
--- Which tooltip already carries the line, for which item and at what length.
--- Cleared when the tooltip is, so the next showing gets it again.
-local decorated = setmetatable({}, { __mode = "k" })
-
-function Tooltip.Forget(tooltip)
-    decorated[tooltip] = nil
-end
-
 local function LineCount(tooltip)
     local numLines = Field(tooltip, "NumLines")
     if type(numLines) ~= "function" then return nil end
@@ -175,13 +158,7 @@ end
 local LINES_KEPT = 1
 local lastLines = nil
 
-local function Now()
-    local clock = rawget(_G, "GetTime")
-    if type(clock) ~= "function" then return nil end
-    local ok, now = pcall(clock)
-    if ok and type(now) == "number" then return now end
-    return nil
-end
+local Now = ns.Weights.Now
 
 function Tooltip.ForgetLines()
     lastLines = nil
@@ -296,102 +273,6 @@ function Tooltip:LinesFor(link, carried, bag, slot)
     lastLines = now and { link = link, carried = carried, where = where, generation = generation,
         at = now, lines = lines, known = okKnown and known ~= nil } or nil
     return lines
-end
-
---- Put the line on a tooltip.
--- @return "added", "quiet" (nothing to say), "duplicate" or "noitem"
-function Tooltip:Decorate(tooltip, data)
-    if not self:IsEnabled() then return "quiet" end
-    if not self:Wanted(tooltip) then return "quiet" end
-    if self.writing then return "duplicate" end
-
-    local link = self:LinkFor(tooltip, data)
-    if not link then return "noitem" end
-
-    local mark = decorated[tooltip]
-    if mark and mark.link == link then
-        local now = LineCount(tooltip)
-        if not now or now >= mark.lines then return "duplicate" end
-    end
-
-    local bag, slot = self:BagSlot(tooltip)
-    local lines = self:LinesFor(link, self:FromBag(tooltip), bag, slot)
-    if #lines == 0 then return "quiet" end
-
-    local addLine = Field(tooltip, "AddLine")
-    if type(addLine) ~= "function" then return "noitem" end
-
-    self.writing = true
-    local shift = ns.TooltipShift
-    local held = false
-    for _, line in ipairs(Tooltip.BottomLast(lines)) do
-        -- A line on Shift waits while Shift is up.
-        if line.key and shift and not shift:Shows(line.key) then
-            held = true
-        else
-            -- The trainer line wraps, so a list of cities folds onto a
-            -- second line rather than stretching the tooltip.
-            pcall(addLine, tooltip, ("|c%s%s|r"):format(ns.COLORS[line[2]] or ns.COLORS.text, line[1]),
-                nil, nil, nil, line[3])
-        end
-    end
-    if held then pcall(shift.Held, shift, tooltip) end
-
-    -- Adding a line needs the tooltip resized, which Show does; on a client
-    -- where that re-enters the hook, `writing` is what stops it.
-    local show = Field(tooltip, "Show")
-    if type(show) == "function" then pcall(show, tooltip) end
-    self.writing = false
-
-    decorated[tooltip] = { link = link, lines = LineCount(tooltip) or 0 }
-    return "added"
-end
-
---- Every hook comes through here, so one bad item costs its line and never a
---- Lua error on hover.
-function Tooltip:OnTooltip(tooltip, data, source)
-    -- The worn gear is read once for all of this tooltip's lines.
-    Items.Open()
-    local ok, outcome = pcall(self.Decorate, self, tooltip, data)
-    Items.Close()
-    if not ok then
-        self.writing = false
-        return "noitem"
-    end
-    if outcome == "added" then
-        self.fired[source] = (self.fired[source] or 0) + 1
-    end
-    return outcome
-end
-
-function Tooltip:InstallDataProcessor()
-    local processor = _G.TooltipDataProcessor
-    local dataType = Field(Field(_G.Enum, "TooltipDataType"), "Item")
-    local add = Field(processor, "AddTooltipPostCall")
-    if type(add) ~= "function" or dataType == nil then return false end
-
-    return (pcall(add, dataType, function(tooltip, data)
-        Tooltip:OnTooltip(tooltip, data, "TooltipDataProcessor")
-    end))
-end
-
-function Tooltip:InstallScriptHooks()
-    local installed = false
-    for _, name in ipairs(TOOLTIP_NAMES) do
-        local tooltip = _G[name]
-        local hook = Field(tooltip, "HookScript")
-        if type(hook) == "function" then
-            if pcall(hook, tooltip, "OnTooltipSetItem", function(shown)
-                Tooltip:OnTooltip(shown, nil, "OnTooltipSetItem")
-            end) then
-                installed = true
-            end
-            pcall(hook, tooltip, "OnTooltipCleared", function(shown)
-                Tooltip.Forget(shown)
-            end)
-        end
-    end
-    return installed
 end
 
 --- An item's details arrived. Forever says so each time a tooltip reads
@@ -605,17 +486,6 @@ local function AnswerColor(key)
 end
 Tooltip.AnswerColor = AnswerColor
 
---- The lines with every `bottom` line moved to the end, each part in its
---- own order.
-function Tooltip.BottomLast(lines)
-    local out, last = {}, {}
-    for _, line in ipairs(lines) do
-        if line.bottom then last[#last + 1] = line else out[#out + 1] = line end
-    end
-    for _, line in ipairs(last) do out[#out + 1] = line end
-    return out
-end
-
 --- Equipment's lines for the shared block, `bottom` (better or worse) or
 --- not, and whether one was held back for Shift. Lines on Shift come last.
 function Tooltip:BlockLines(tooltip, data, bottom)
@@ -733,15 +603,6 @@ function Tooltip:InstallBottom()
         self.bottomInstalled = "post-call"
         return self.bottomInstalled
     end
-    for _, name in ipairs(TOOLTIP_NAMES) do
-        local tooltip = rawget(_G, name)
-        local hook = Field(tooltip, "HookScript")
-        if type(hook) == "function" and pcall(hook, tooltip, "OnTooltipSetItem", function(shown)
-            OnBottom(shown, nil)
-        end) then
-            self.bottomInstalled = "scripts"
-        end
-    end
     return self.bottomInstalled
 end
 
@@ -751,25 +612,13 @@ function Tooltip:OnEnable()
         ns.RegisterEvent(self, event, Tooltip.ForgetLines)
     end
     ns.RegisterEvent(self, "GET_ITEM_INFO_RECEIVED", Tooltip.OnItemInfo)
-    self.fired = {}
     -- The shared block writes every Blackthornes addon's lines in one go,
     -- in one order; Equipment hands it its lines instead of writing them.
     -- Better or worse goes on last, by its own hook (Tooltip:WriteBottom).
     local block = ns.TooltipBlock
-    if block then
-        block:Provide("Equipment:advice", "advice", 1, function(tooltip, data)
-            return Tooltip:BlockLines(tooltip, data, false)
-        end)
-        self.installed = { ["tooltip block"] = block:Install() }
-        local timer = rawget(_G, "C_Timer")
-        if not (type(timer) == "table" and type(timer.After) == "function"
-            and pcall(timer.After, 0, function() Tooltip:InstallBottom() end)) then
-            self:InstallBottom()
-        end
-        return
-    end
-    self.installed = {
-        TooltipDataProcessor = self:InstallDataProcessor(),
-        OnTooltipSetItem = self:InstallScriptHooks(),
-    }
+    block:Provide("Equipment:advice", "advice", 1, function(tooltip, data)
+        return Tooltip:BlockLines(tooltip, data, false)
+    end)
+    self.installed = { ["tooltip block"] = block:Install() }
+    C_Timer.After(0, function() Tooltip:InstallBottom() end)
 end

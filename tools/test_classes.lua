@@ -16,6 +16,10 @@ local Weights = ns.Weights
 -- weapon damage is split, plus school spell damage read off the tooltip.
 local KNOWN = { rangedDps = true, meleeDps = true }
 for _, name in pairs(Weights.STAT_KEYS) do KNOWN[name] = true end
+-- anyHit and anyCrit count for both kinds, so no spec weighs them by name.
+for _, rating in pairs(Weights.RATINGS) do
+    if rating.stat ~= "anyHit" and rating.stat ~= "anyCrit" then KNOWN[rating.stat] = true end
+end
 for _, name in pairs(ns.Items.SCHOOLS) do KNOWN[name] = true end
 
 local used = {}
@@ -108,8 +112,6 @@ result = ns.Compare:Judge("item:7")
 suite.check("a feral druid's weapon damage counts in forms on Forever", result.score == 100, result.score)
 suite.check("so a much bigger stick beats a little agility", result.verdict == "upgrade", result.verdict)
 
--- A player's level 38 feral druid was offered a wand and never a main-hand
--- weapon (2026-10-05).
 ITEMS["item:10"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = 10,
     stats = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 6 } }
 ITEMS["item:11"] = { loc = "INVTYPE_RANGEDRIGHT", class = WEAPON, subclass = 19,

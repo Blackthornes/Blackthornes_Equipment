@@ -10,7 +10,6 @@
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("quest lowest level")
 local ns = env.Load()
-ns.db = ns.db or {}
 ns.db.learnedQuests = {}
 ns.QuestLearn:LayAll()
 local Finder = ns.Finder

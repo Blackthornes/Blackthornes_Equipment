@@ -215,8 +215,6 @@ class Tables:
     a resistance or anything else stats can't weigh."""
         r = self.enchants.get(enchant)
         stats, damage, proc = {}, 0, False
-        if not r:
-            return stats, damage, proc
 
         def add(key, value):
             if key and value:

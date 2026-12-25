@@ -23,7 +23,6 @@ Options:
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_enchants import (  # noqa: E402
     rows, num, lua_string, lua_list, APPLY_AURA, AURA, AURA_STAT, AURA_RESIST,
     AURA_SPELL_DAMAGE, AURA_SKILL, DEFENSE_SKILL, ARMOR_MASK, STAT_MISC, SCHOOL,

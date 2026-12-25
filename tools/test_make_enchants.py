@@ -5,7 +5,6 @@ import shutil
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_enchants import build, read_skills, write  # noqa: E402
 
 checks = 0

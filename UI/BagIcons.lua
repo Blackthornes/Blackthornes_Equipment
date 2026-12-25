@@ -91,21 +91,7 @@ local TOOL_SPELLS = { 2575, 8613 }
 
 local function Index(object, key) return object[key] end
 
-local function Field(object, key)
-    if type(object) ~= "table" then return nil end
-    local ok, value = pcall(Index, object, key)
-    if ok then return value end
-    return nil
-end
-
---- Call object:method(...) if it has it; the first return, or nil.
-local function Ask(object, method, ...)
-    local fn = Field(object, method)
-    if type(fn) ~= "function" then return nil end
-    local ok, value = pcall(fn, object, ...)
-    if ok then return value end
-    return nil
-end
+local Field, Ask = ns.Field, ns.Ask
 
 function BagIcons:IsEnabled()
     return not (ns.db and ns.db.bagArrows == false)
@@ -223,7 +209,6 @@ end
 --- use it, so one mark says the same thing everywhere.
 function BagIcons:Percent(button, result, tone)
     local rolls = ns.LootRolls
-    if not (rolls and rolls.Label and rolls.FitLabel) then return false end
     local words = type(result) == "table" and not result.empty and tonumber(result.percent)
         and ("%+d%%"):format(math.floor(result.percent + 0.5)) or nil
     if not words then

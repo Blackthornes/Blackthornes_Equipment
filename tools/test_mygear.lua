@@ -403,7 +403,6 @@ do
     suite.check("the same slot again dresses nothing", #calls == count, #calls)
     MyGear:SetFigureMode("now")
     suite.check("Now shows what is worn", calls[#calls] == "unit player" and #calls == count + 1, calls[#calls])
-    suite.check("and lights Now", MyGear.nowButton.label ~= nil)
     MyGear:PickSlot(1)
     MyGear:SetFigureMode("upgrade")
     suite.check("With Upgrade on the head tries its best pick", calls[#calls]:find("item:1102", 1, true) ~= nil, calls[#calls])

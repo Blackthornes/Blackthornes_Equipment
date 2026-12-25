@@ -19,9 +19,7 @@ local timers = {}
 local function At(delay, fn)
     timers[#timers + 1] = { due = clock + (tonumber(delay) or 0), fn = fn }
 end
-local realAfter = _G.C_Timer.After
 _G.C_Timer.After = At
-local realNow = Finder.Now
 Finder.Now = function() return clock end
 
 -- The server: answers each ask 0.3 seconds later. Items 1..GOOD exist, the
@@ -29,8 +27,6 @@ Finder.Now = function() return clock end
 local GOOD, TOTAL = 880, 2740
 local have, requests = {}, 0
 _G.C_Item = _G.C_Item or {}
-local realRequest = _G.C_Item.RequestLoadItemDataByID
-local realCached = _G.C_Item.IsItemDataCachedByID
 _G.C_Item.IsItemDataCachedByID = function(id) return have[id] == true end
 _G.C_Item.RequestLoadItemDataByID = function(id)
     requests = requests + 1
@@ -40,10 +36,8 @@ _G.C_Item.RequestLoadItemDataByID = function(id)
         Finder:OnItemAnswer(id, exists)
     end)
 end
-local realQuestWindow = Finder.QuestWindowOpen
 Finder.QuestWindowOpen = function() return false end
 
-local realWatchers, realKeep = Finder.answerWatchers, Finder.keepAsking
 local done = false
 Finder.answerWatchers = { function(_, finished) if finished then done = true end end }
 Finder.keepAsking = function() return true end
@@ -96,13 +90,5 @@ Finder.asked, Finder.tries, Finder.pending, Finder.askedAt = {}, {}, {}, {}
 Finder:Request(99001)
 Finder:OnItemAnswer(99001)
 suite.check("an answer with no word on success gives nothing up", Finder:GaveUp(99001) == false)
-
-_G.C_Timer.After = realAfter
-Finder.Now = realNow
-_G.C_Item.RequestLoadItemDataByID = realRequest
-_G.C_Item.IsItemDataCachedByID = realCached
-Finder.QuestWindowOpen = realQuestWindow
-Finder.answerWatchers, Finder.keepAsking = realWatchers, realKeep
-Finder.asked, Finder.tries, Finder.pending, Finder.askedAt, Finder.queue = {}, {}, {}, {}, nil
 
 suite.done()

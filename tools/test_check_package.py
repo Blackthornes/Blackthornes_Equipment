@@ -8,7 +8,6 @@ import os
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_package import check  # noqa: E402
 
 TOC = ("## Interface: 16001\n## Version: v0.2.0\n\nCore\\Init.lua\n")

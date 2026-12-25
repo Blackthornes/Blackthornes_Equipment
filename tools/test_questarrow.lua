@@ -340,8 +340,8 @@ suite.check("a step with no place cannot be aimed at", not Arrow:Aim(4))
 --------------------------------------------------------------------------------
 
 suite.check("the quest tab has its own quest", Quest:QuestOn("quest") and Quest:QuestOn("quest").itemID == 1003)
-Arrow:NextTab()
-suite.check("the next tab with a quest shows", Quest:Tab() == "quest", Quest:Tab())
+Quest:SelectTab("quest")
+Arrow:Changed(true)
 suite.check("and forgets the vendor's step", Arrow.pinned == nil)
 clock = clock + 5
 state = Arrow:State(clock)
@@ -533,8 +533,8 @@ do
     TomTom.refused = nil
     ArrowUI.state = shownState
 end
-Arrow:NextTab()
-suite.check("and round again", Quest:Tab() == "vendor", Quest:Tab())
+Quest:SelectTab("vendor")
+Arrow:Changed(true)
 
 suite.check("one place: there is no other to step to", Arrow:NextPlace() == nil)
 

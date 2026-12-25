@@ -316,7 +316,6 @@ local function Capped(self, weights, score, hit, hitValue, against, wornHit, wor
     local wornOff = Lost(self, base, cap, dualCap, wornHit, wornValue)
     return score - off, math.max(0, (against or 0) - wornOff), off > 0 or wornOff > 0, off - wornOff
 end
-Compare.Capped = Capped
 
 --- What is worn where this item would go, and the score to beat.
 -- @return against (number, or nil while what is worn can't be read), empty (true when every slot it could go in is
@@ -497,7 +496,17 @@ local function WithSets(link, slots, weights, score, against)
     if not ok or type(newScore) ~= "number" or type(newAgainst) ~= "number" then return score, against end
     return newScore, newAgainst, change
 end
-Compare.WithSets = WithSets
+
+--- A score against the one to beat: "upgrade", "same" or "downgrade", and
+--- the gain in percent. No percent for an empty slot, nor when what is worn
+--- scores nothing: any stats at all are better then.
+function Compare.Verdict(score, against, empty)
+    if empty then return "upgrade" end
+    if against <= 0 then return score > against and "upgrade" or "same" end
+    local percent = (score - against) / against * 100
+    if math.abs(percent) < SAME_WITHIN then return "same", percent end
+    return percent > 0 and "upgrade" or "downgrade", percent
+end
 
 --- The character playing is skipped for upgrades (Alts:SetSkipped, a
 --- crafting alt): what would be an upgrade is "skipped" instead, so no
@@ -712,26 +721,7 @@ function Compare:Judge(link, only)
     local replaced = ReplacedSlots(info.equipLoc, slot, shieldTank)
     score, against, setChange = WithSets(link, replaced, weights, score, against)
 
-    local verdict, percent
-    if empty then
-        verdict = "upgrade"
-    elseif against > 0 then
-        percent = (score - against) / against * 100
-        if math.abs(percent) < SAME_WITHIN then
-            verdict = "same"
-        elseif percent > 0 then
-            verdict = "upgrade"
-        else
-            verdict = "downgrade"
-        end
-    elseif score > against then
-        -- The worn item scores nothing (a plain shirt-like piece), so any
-        -- stats at all are better; there is no percentage to give.
-        verdict = "upgrade"
-    else
-        verdict = "same"
-    end
-
+    local verdict, percent = Compare.Verdict(score, against, empty)
     local result = {
         className = class, specName = specName, slot = slot, verdict = verdict,
         score = score, against = against, empty = empty, percent = percent, hitCapped = hitCapped,
@@ -869,18 +859,7 @@ function Compare:JudgeCarriedNow(link)
         score = score, against = against, empty = not worn,
         weights = weights, replaced = { worn },
     }
-    if not worn then
-        judged.verdict = "upgrade"
-    elseif against > 0 then
-        judged.percent = (score - against) / against * 100
-        if math.abs(judged.percent) < SAME_WITHIN then
-            judged.verdict = "same"
-        else
-            judged.verdict = judged.percent > 0 and "upgrade" or "downgrade"
-        end
-    else
-        judged.verdict = score > against and "upgrade" or "same"
-    end
+    judged.verdict, judged.percent = Compare.Verdict(score, against, not worn)
     return Skip(judged)
 end
 

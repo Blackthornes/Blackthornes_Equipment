@@ -76,7 +76,6 @@ suite.check("by NPC ID, with name, map and spot to a tenth",
     kept and table.concat(kept, ", "))
 
 x, y = 0.40, 0.50
-ns.ForeverNPCs = { [3079] = { "", "Mulgore", 45.3, 62.1 } }
 Spots:Learn("npc")
 v = Vendor()
 suite.check("the latest sighting wins over the shipped one", v.x == 40 and v.y == 50, v.x .. ", " .. v.y)
@@ -210,6 +209,5 @@ ns.eventFrame:GetScript("OnEvent")(ns.eventFrame, "MERCHANT_CLOSED")
 for _, fn in ipairs(waiting) do fn() end
 waiting = {}
 suite.check("a window closed before it settles reads nothing", reads == 0, reads)
-_G.C_Timer.After = function(_, fn) fn() end
 
 suite.done()

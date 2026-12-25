@@ -79,51 +79,9 @@ local REP = "rep"
 local HIDDEN_STRIP = 28
 local BAR_WIDTH = 56
 
-local function Colored(key, text)
-    local r, g, b = Theme.Unpack(key)
-    return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
-        math.floor(b * 255 + 0.5), text)
-end
+local Colored, Shown, TextHeight = Theme.Colored, Theme.Shown, Theme.TextHeight
 
-local function Shown(frame)
-    if not frame then return false end
-    local ok, shown = pcall(frame.IsShown, frame)
-    return ok and shown == true
-end
-
---- How tall a label's text runs at its width: the client's answer, else a
---- measure of its words.
-local function TextHeight(label, size, width)
-    local text = label:GetText() or ""
-    if text == "" then return 0 end
-    local ok, height = pcall(label.GetStringHeight, label)
-    if ok and type(height) == "number" and height > 0 then return height end
-    local lines = 0
-    for part in (text .. "\n"):gmatch("(.-)\n") do
-        lines = lines + math.max(1, math.ceil(Theme.TextWidth(size, part) / math.max(1, width)))
-    end
-    return lines * ((Theme.sizes[size] or 10) + 2)
-end
-
---- The house's small triangle, for a sorted heading and the row a step is
---- on. A gain's arrow is Widgets.CreateGainArrow.
-local function Arrow(parent, size)
-    local arrow = parent:CreateTexture(nil, "OVERLAY")
-    if ns.Titanforged then arrow:SetTexture(ns.Titanforged.MEDIA .. "SortArrow") end
-    arrow:SetSize(size, size)
-    pcall(arrow.SetTexCoord, arrow, 0, 1, 1, 0)
-    return arrow
-end
-
-local function Tip(frame, title, words, anchor)
-    frame:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, anchor or "ANCHOR_RIGHT")
-        GameTooltip:AddLine(title, Theme.Unpack("accent"))
-        if words then GameTooltip:AddLine(words, 1, 1, 1, true) end
-        GameTooltip:Show()
-    end)
-    frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
-end
+local Tip = Theme.Tip
 
 --------------------------------------------------------------------------------
 -- The saved choices
@@ -619,12 +577,8 @@ function Find:BuildFilters(width)
     Heading(panel, L["From"], y)
     y = y - 18
     self.sourceBoxes, self.sourceCounts = {}, {}
-    for _, entry in ipairs(FinderUI.SOURCE_BOXES) do
-        local kind = entry[1]
-        -- The Auction House box needs Tradeskills' scans; without it, no box.
-        if kind == "auction" and not Find.AuctionOn() then
-        else
-        local box = Widgets.CreateCheckbox(panel, entry[2], function(checked)
+    local function Box(kind, words)
+        local box = Widgets.CreateCheckbox(panel, words, function(checked)
             FinderUI:SetSource(kind, checked)
             Find.offset = 0
             Find:Narrow()
@@ -637,24 +591,15 @@ function Find:BuildFilters(width)
         self.sourceBoxes[#self.sourceBoxes + 1] = box
         self.sourceCounts[kind] = count
         y = y - 22
-        end
+    end
+    for _, entry in ipairs(FinderUI.SOURCE_BOXES) do
+        -- The Auction House box needs Tradeskills' scans; without it, no box.
+        if entry[1] ~= "auction" or Find.AuctionOn() then Box(entry[1], entry[2]) end
     end
     -- Reputation: gear a faction's quartermaster sells. Not a kind of
     -- place but a kind of gear, so it hides whole rows; ticked until
     -- unticked, like the rest (`finderSourcesOff.rep`).
-    local rep = Widgets.CreateCheckbox(panel, L["Reputation"], function(checked)
-        FinderUI:SetSource(REP, checked)
-        Find.offset = 0
-        Find:Narrow()
-    end, FinderUI:SourceOn(REP), inner - 24)
-    rep.kind = REP
-    rep:SetPoint("TOPLEFT", 12, y)
-    LineUp(rep, inner, RAIL_COUNT)
-    local repCount = Theme.CreateLabel(panel, "small", "muted", "RIGHT")
-    repCount:SetPoint("TOPRIGHT", rawget(rep, "glassCheckbox") and -(12 + RAIL_SWITCH + 8) or -12, y - 3)
-    self.sourceBoxes[#self.sourceBoxes + 1] = rep
-    self.sourceCounts[REP] = repCount
-    y = y - 22
+    Box(REP, L["Reputation"])
 
     -- SLOT: every slot, or one.
     y = y - 8
@@ -847,7 +792,7 @@ function Find:BuildHeads(itemWidth)
             button:SetWidth(head.width)
         end
         local label = Theme.CreateLabel(button, "tiny", "heading", head.justify)
-        local arrow = Arrow(button, 8)
+        local arrow = Theme.SortArrow(button, 8, true)
         if head.justify == "RIGHT" then
             label:SetPoint("RIGHT", 0, 0)
             arrow:SetPoint("RIGHT", label, "LEFT", -4, 0)
@@ -922,14 +867,8 @@ function Find:PaintHeads()
     local which, dual = self:ShowWhich(), self:Dual()
     for _, head in ipairs(self.heads) do
         if head.key == "gain" then
-            local words = L["Gain"]
-            if dual and which == "both" then words = L["MAIN"]
-            elseif dual and which == "main" then words = L["MAIN"]
-            elseif dual and which == "off" then words = L["OFF"] end
-            head.label:SetText(words)
+            head.label:SetText(not dual and L["Gain"] or which == "off" and L["OFF"] or L["MAIN"])
         end
-    end
-    for _, head in ipairs(self.heads) do
         local sorted = head.key == key
         head.label:SetTextColor(Theme.Unpack(sorted and "text" or "heading"))
         head.arrow:SetShown(sorted)
@@ -955,19 +894,7 @@ function Find:BuildRow(index)
     local columns = self.columns
     local row = CreateFrame("Button", nil, self.list)
     row:SetHeight(ROW_MIN)
-    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-    row.background = Theme.Fill(row, row.restKey)
-    local under = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    under:SetPoint("BOTTOMLEFT")
-    under:SetPoint("BOTTOMRIGHT")
-    under:SetHeight(1)
-    under:SetColorTexture(Theme.Unpack("border", 0.6))
-    local edge = row:CreateTexture(nil, "ARTWORK")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(3)
-    edge:Hide()
-    row.edge = edge
+    Theme.DressRow(row, index)
 
     local icon = Theme.CreateItemIcon(row, ICON)
     icon:SetPoint("TOPLEFT", 8, -4)
@@ -1368,20 +1295,7 @@ function Find:RowClicked(row, mouse)
         FinderUI:OpenRowMenu(row)
         return
     end
-    local okAlt, alt = pcall(function() return IsAltKeyDown() == true end)
-    if okAlt and alt then
-        local place = FinderUI.Place(pick)
-        if place and ns.Waypoints then ns.Waypoints:Show(place, place.name, Theme.ItemIcon(pick.link)) end
-        return
-    end
-    if Widgets.ItemTryOn(nil, pick.link) then return end
-    if type(IsModifiedClick) == "function" and type(ChatEdit_InsertLink) == "function" then
-        local ok, chatLink = pcall(IsModifiedClick, "CHATLINK")
-        if ok and chatLink then
-            pcall(ChatEdit_InsertLink, pick.link)
-            return
-        end
-    end
+    if FinderUI.GameClick(pick) then return end
     self:Pick(line.key)
 end
 
@@ -1653,19 +1567,9 @@ function Find:TripRow(index)
     local trip = self.sheetTrip
     if trip.rows[index] then return trip.rows[index] end
     local row = CreateFrame("Frame", nil, trip)
-    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-    row.background = Theme.Fill(row, row.restKey)
-    local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    line:SetPoint("BOTTOMLEFT")
-    line:SetPoint("BOTTOMRIGHT")
-    line:SetHeight(1)
-    line:SetColorTexture(Theme.Unpack("border", 0.6))
-    local edge = row:CreateTexture(nil, "ARTWORK")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(3)
-    edge:SetColorTexture(Theme.Unpack("accentHi"))
-    row.edge = edge
+    Theme.DressRow(row, index)
+    row.edge:SetColorTexture(Theme.Unpack("accentHi"))
+    row.edge:Show()
     local tick = row:CreateTexture(nil, "ARTWORK")
     tick:SetSize(12, 12)
     tick:SetPoint("TOPLEFT", 8, -6)
@@ -1673,7 +1577,7 @@ function Find:TripRow(index)
     pcall(tick.SetDesaturated, tick, true)
     pcall(tick.SetVertexColor, tick, Theme.Unpack("accent"))
     row.tick = tick
-    local now = Arrow(row, 11)
+    local now = Theme.SortArrow(row, 11, true)
     now:ClearAllPoints()
     now:SetPoint("TOPLEFT", 9, -6)
     pcall(now.SetRotation, now, math.pi / 2)
@@ -1931,7 +1835,6 @@ function Find:PlaceButtons(actions)
         button.action = nil
         button:Hide()
     end
-    local used = 0
     local function Place(button, action, x, line, width)
         button.action = action
         button:SetText(action.text)
@@ -1953,8 +1856,7 @@ function Find:PlaceButtons(actions)
             Place(button, action, column * (each + 8), line + math.floor((index - 1) / perLine), each)
         end
     end
-    used = lines * 28 + 12
-    return used, primary
+    return lines * 28 + 12, primary
 end
 
 --- Fill the sheet with the line picked: the item, its gain over what is
@@ -2052,7 +1954,6 @@ function Find:PaintSheet()
 
     -- The buttons, from the foot up, and why it can't be a quest yet.
     local actions = self:Actions(line)
-    self.actions = actions
     local foot, primary = self:PlaceButtons(actions)
     if primary and primary.dimmed and primary.why then
         self.sheetWhy:SetText(L.Format("Not a quest yet: %s", primary.why))
@@ -2101,7 +2002,6 @@ function Find:PaintSheet()
             end
         end
     end
-    self.placesShown = shown
     if #places > shown then
         self.sheetMore:SetText(L.Format("and %d more", #places - shown))
         self.sheetMore:ClearAllPoints()
@@ -2136,8 +2036,6 @@ function Find:SyncShow()
     end
     self.findLabel:ClearAllPoints()
     self.findLabel:SetPoint("LEFT", on and hold or self.offChoice, "RIGHT", 16, 0)
-    -- The note on the right makes room while Show is there.
-    self.note:SetShown(not on)
 end
 
 function Find:Build(area)
@@ -2206,10 +2104,6 @@ function Find:Build(area)
     box:SetPoint("LEFT", findLabel, "RIGHT", 8, 0)
     self.findBox = box
 
-    local note = Theme.CreateLabel(page, "small", "dim", "RIGHT")
-    note:SetPoint("TOPRIGHT", -PAD, -14)
-    self.note = note
-
     local body = CreateFrame("Frame", nil, page)
     body:SetPoint("TOPLEFT", PAD, -(TOP_ROW + 8))
     body:SetPoint("BOTTOMRIGHT", -PAD, FOOTER + 4)
@@ -2240,7 +2134,7 @@ end
 --------------------------------------------------------------------------------
 
 --- "42 upgrades you can go and get. Your filters hide 6 more."
-function Find.FooterText(shown, total, waiting, amber, specs, onSale)
+function Find.FooterText(shown, total, waiting, specs, onSale)
     local parts = {}
     -- Both specs: "19 upgrades for Retribution, 11 for Protection."
     if specs then
@@ -2325,14 +2219,6 @@ function Find:Narrow()
     self:Draw()
     self:PaintSheet()
 
-    local amber = false
-    for _, line in ipairs(self.shown) do
-        local pick = line.pick
-        if pick.needs or pick.at or pick.remote or ns.Crafting.WearWaits(pick) then
-            amber = true
-            break
-        end
-    end
     self:PaintEmpty(state, #state.lines)
     local specs
     if self:Dual() and self:ShowWhich() == "both" then
@@ -2348,7 +2234,7 @@ function Find:Narrow()
     for _, line in ipairs(self.shown) do
         if Find.AuctionSource(line) then onSale = onSale + 1 end
     end
-    self.footer:SetText(Find.FooterText(#self.shown, #state.lines, state.found and state.found.waiting, amber,
+    self.footer:SetText(Find.FooterText(#self.shown, #state.lines, state.found and state.found.waiting,
         specs, onSale))
 end
 
@@ -2361,15 +2247,8 @@ function Find:Present(found, why)
     state.why = why
     self.state = state
     self:SyncSpec()
-    self.note:SetText("")
     self:Narrow()
     return state
-end
-
---- What a scan that plans ahead was made from: looked for again only when
---- one of these moved.
-function Find:AheadKey(ahead)
-    return ahead .. "|" .. tostring(Finder:JudgeKey()) .. "|" .. tostring(Finder.changes or 0)
 end
 
 --- Look and draw. For now, the finder's own scan when it is up to date,
@@ -2424,7 +2303,7 @@ function Find:Refresh()
         return self.state
     end
 
-    local key = self:AheadKey(ahead)
+    local key = ns.GearRoad:Key(ahead)
     if self.aheadFound and self.aheadKey == key then return self:Present(self.aheadFound) end
     if not self.state then self:Present(nil) end
     -- One for these choices is under way already.
@@ -2436,7 +2315,7 @@ function Find:Refresh()
         if not Find:IsShown() or Find:Ahead() ~= ahead then return end
         Find:Present(found, why)
         -- Something moved while it ran: look once more.
-        if Find:AheadKey(ahead) ~= key then Find:RefreshSoon() end
+        if ns.GearRoad:Key(ahead) ~= key then Find:RefreshSoon() end
     end)
     self.slicedJob = Finder.sliced
     return self.state
@@ -2446,15 +2325,10 @@ end
 function Find:RefreshSoon()
     if not self:IsShown() or self.pending then return end
     self.pending = true
-    if C_Timer and C_Timer.After then
-        C_Timer.After(0.5, function()
-            Find.pending = false
-            Find:Refresh()
-        end)
-    else
-        self.pending = false
-        self:Refresh()
-    end
+    C_Timer.After(0.5, function()
+        Find.pending = false
+        Find:Refresh()
+    end)
 end
 
 --- Draw the rows in view and the sheet again: a tag or a price moved, no
@@ -2514,11 +2388,7 @@ end
 --- Is the page on screen? Not while its window is closed or folded, so
 --- nothing here runs then.
 function Find:IsShown()
-    local page = self.page
-    if not Shown(page) then return false end
-    local ok, visible = pcall(page.IsVisible, page)
-    if ok and type(visible) == "boolean" then return visible end
-    return true
+    return Theme.OnScreen(self.page)
 end
 
 function Find:Show()

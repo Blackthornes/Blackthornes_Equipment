@@ -161,7 +161,6 @@ ns.db.textSize = "large"
 ns.db.muteSounds = true
 ns.db.someSavedData = { [123] = 4 }
 
-
 local reloads = 0
 _G.ReloadUI = function() reloads = reloads + 1 end
 local said
@@ -200,7 +199,6 @@ suite.check("a click the secure button missed says to type /reload", said == "Ty
 ns.Print = print
 suite.check("the button is back to Set Default", button.label:GetText() == "Set Default")
 
-
 local changed = {}
 local now = Snapshot()
 for key, value in pairs(before) do
@@ -216,11 +214,9 @@ suite.check("data stays", ns.db.someSavedData and ns.db.someSavedData[123] == 4)
 
 -- After the reload: said once.
 local said = {}
-local print_ = ns.Print
 ns.Print = function(text) said[#said + 1] = text end
 SettingsUI:SayRestored()
 SettingsUI:SayRestored()
-ns.Print = print_
 suite.check("chat says it once after the reload", #said == 1
     and said[1] == "Every Equipment setting is back to how it started.", table.concat(said, " | "))
 suite.check("and forgets it said so", ns.db.settingsRestored == nil)

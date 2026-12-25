@@ -84,14 +84,6 @@ suite.check("ticking saves it", ns.db.upgradeQuestStepOnly == true and Quest:Ste
 suite.check("and looks for nothing again", scans == 0 and refreshes == 0, scans .. " " .. refreshes)
 suite.check("the steps are all still there to open", #(Quest:Steps()) == #steps)
 
--- The small panel opens and closes its steps with a click, so its menu
--- leaves the line out; the saved choice stays.
-local hasLine = false
-for _, line in ipairs(ns.SmallPanel:OptionLines()) do
-    if line.text == "Current Step Only" then hasLine = line.checked == true end
-end
-suite.check("the saved choice still reads ticked", hasLine)
-
 Quest:SetStepOnly(false)
 suite.check("unticked again", ns.db.upgradeQuestStepOnly == false and not Quest:StepOnly())
 

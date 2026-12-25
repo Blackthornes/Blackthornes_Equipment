@@ -37,8 +37,8 @@ import sys
 
 from lupa import lua51
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from forever_npcs import READ_SAVE, lua_string, num, run_file  # noqa: E402
+from forever_drops import load_facts  # noqa: E402
+from forever_npcs import lua_string, num, read_save, run_file, shared_parts  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT = os.path.join(ROOT, "Data", "ForeverQuests.lua")
@@ -65,8 +65,7 @@ def classic(lua):
 def opens_at(rec):
     """Keep the level a quest opens at at or below its own level. A save
     keeps the level of the character who first saw the quest, so a level 20
-    quest first seen at 49 said 49 and stayed hidden until then (deep audit,
-    2026-12-07)."""
+    quest first seen at 49 said 49 and stayed hidden until then."""
     if rec.get("min") and rec.get("level") and rec["min"] > rec["level"]:
         rec["min"] = rec["level"]
     return rec
@@ -137,7 +136,6 @@ def table_to_records(lua_table):
 def known_givers():
     """Every NPC and quest giver the addon's own data and
     tools/forever_facts.json name."""
-    import json
     lua = lua51.LuaRuntime(unpack_returned_tuples=True, register_eval=False)
     lua.execute("ns = {}")
     for name in ("Sources", "DungeonQuests", "ForeverNPCs", "ForeverVendors", "ForeverQuests",
@@ -150,11 +148,9 @@ def known_givers():
                          ("ForeverVendors", "name"), ("ForeverQuests", "giver"), ("FOREVER_DUNGEON_QUESTS", 7)):
         rows = lua.eval("ns." + table)
         names |= {rows[key][field] for key in rows or {}}
-    if os.path.exists(FACTS):
-        with open(FACTS, encoding="utf-8") as f:
-            raw = json.load(f) or {}
-        for part in ("quests", "rewards"):
-            names |= {rec.get("giver") for rec in (raw.get(part) or {}).values() if isinstance(rec, dict)}
+    raw = load_facts(FACTS)
+    for part in ("quests", "rewards"):
+        names |= {rec.get("giver") for rec in raw[part].values()}
     return names - {None, ""}
 
 
@@ -181,17 +177,13 @@ def keep_npcs(records):
 
 
 def from_save(lua, path):
-    with open(path, encoding="utf-8") as f:
-        db, why = lua.eval(READ_SAVE)(f.read())
-    if why:
-        print(f"could not read {path}: {why}", file=sys.stderr)
+    db = read_save(lua, path)
     return keep_npcs(table_to_records(db and db.learnedQuests))
 
 
 def own_names(lua, path):
     """The names of the characters in one account save."""
-    with open(path, encoding="utf-8") as f:
-        db, _ = lua.eval(READ_SAVE)(f.read())
+    db = read_save(lua, path)
     gear = db and db.characterGear
     return {str(gear[key]["name"]) for key in gear or {} if gear[key]["name"]}
 
@@ -203,21 +195,7 @@ def drop_own_givers(records, names):
 
 
 def shared_from_save(lua, path):
-    """What players sent, by Logic/Contribute.lua, in one account save: each
-    sender's `quests` from `sharedData`. The sender ids are only keys."""
-    with open(path, encoding="utf-8") as f:
-        db, why = lua.eval(READ_SAVE)(f.read())
-    if why:
-        print(f"could not read {path}: {why}", file=sys.stderr)
-    found = []
-    shared = db and db.sharedData
-    for sender in shared or {}:
-        entry = shared[sender]
-        try:
-            found.append(keep_npcs(table_to_records(entry["quests"])))
-        except (TypeError, KeyError):
-            print("skipped a share that could not be read", file=sys.stderr)
-    return found
+    return shared_parts(lua, path, "quests", lambda part: keep_npcs(table_to_records(part)))
 
 
 def shipped(lua):
@@ -262,11 +240,7 @@ def merge(old, new):
 def facts():
     """The quest records in tools/forever_facts.json, each checked as a
     saved one is; {} when there are none."""
-    import json
-    if not os.path.exists(FACTS):
-        return {}
-    with open(FACTS, encoding="utf-8") as f:
-        raw = (json.load(f) or {}).get("rewards") or {}
+    raw = load_facts(FACTS)["rewards"]
     found = {}
     for quest_id, rec in raw.items():
         if not isinstance(rec, dict):
@@ -293,11 +267,7 @@ def dungeon_sides():
     (Forever's dungeon quests), "A" or "H"; {} when there are none. A quest
     listed there may sit in the rewards part without its side (Remember
     That I Love You did, and was offered to Horde)."""
-    import json
-    if not os.path.exists(FACTS):
-        return {}
-    with open(FACTS, encoding="utf-8") as f:
-        raw = (json.load(f) or {}).get("quests") or {}
+    raw = load_facts(FACTS)["quests"]
     found = {}
     for quest_id, rec in raw.items():
         try:
@@ -317,8 +287,7 @@ def checked_both(records, checked):
     """Quests the "rewards" part of tools/forever_facts.json lists with no
     side that already ship with no side, so open to both. A save shows only
     the side of the character who took a quest, so it never narrows one of
-    these (bug pass, 2026-12-10: a Horde save narrowed ten Mount Hyjal
-    quests to Horde, and Alliance lost them). One already shipped for one
+    these. One already shipped for one
     side keeps that side."""
     return {quest_id for quest_id, rec in checked.items()
             if "side" not in rec and quest_id in records and "side" not in records[quest_id]}

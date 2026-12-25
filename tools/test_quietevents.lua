@@ -72,6 +72,5 @@ for _ = 1, 10 do
     Fire("BAG_UPDATE_DELAYED")
 end
 suite.check("the upgrade finder does not look again per arrow", scans == after, scans - after)
-ns.Finder.MarkStale = realScan
 
 suite.done()

@@ -31,16 +31,6 @@ _G.UnitRace = function() return "Human", "Human", 1 end
 env.InstallItems(ITEMS, { [16] = "item:3", [17] = "item:4", [5] = "item:12" },
     { [0] = { [1] = "item:1", [2] = "item:10", [3] = false, [4] = false, [5] = false } }, 40)
 
-local realInfo = _G.C_Item.GetItemInfo
-_G.C_Item.GetItemInfo = function(link)
-    local item = ITEMS[link]
-    if not item then return realInfo(link) end
-    local values = { realInfo(link) }
-    values[1] = "Item " .. link:match("%d+")
-    values[14] = item.bind
-    return unpack(values, 1, 14)
-end
-
 local S = ns.Sources
 ns.Crafts.ITEMS = {}
 ns.RollData.ITEMS = {}
@@ -100,7 +90,6 @@ suite.check("Switch Gear says so", state and state.on == "off")
 
 -- A better Protection chest lands.
 equipped = {}
-local before = #env.chat
 env.bags[0][4] = "item:13"
 UpgradeChat:Scan()
 suite.check("it is a Main Spec upgrade", (function()

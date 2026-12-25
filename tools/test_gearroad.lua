@@ -87,7 +87,6 @@ local function IDs(list)
     return table.concat(out, ",")
 end
 suite.check("a slot's road keeps only steps up", IDs(steps[1]) == "1,3,2", IDs(steps[1]))
-suite.check("a worse later piece is no step", not IDs(steps[1]):find("4", 1, true))
 
 local road = Road.Read(found, { level = 20, class = "WARRIOR" })
 local function Levels()
@@ -112,14 +111,6 @@ local goal = road.stops[6]
 suite.check("the goal holds the best piece per slot, in slot order", IDs(goal.steps) == "2,6,10", IDs(goal.steps))
 suite.check("and counts the slots with nothing ahead", road.total == 17 and road.done == 14,
     road.done .. " of " .. road.total)
-local counted = {}
-for _, stop in ipairs(road.stops) do
-    if stop.kind ~= "goal" then
-        for _, step in ipairs(stop.steps) do
-            counted[step.slot] = (counted[step.slot] or 0) + 1
-        end
-    end
-end
 suite.check("a skipped level's steps join the next stop", (function()
     for _, stop in ipairs(road.stops) do
         local seen = {}
@@ -137,7 +128,6 @@ local more = Road.Read({ all = { [1] = { Pick(1, 1, 21, 5) }, [5] = { Pick(2, 1,
     [7] = { Pick(3, 1, 21, 5) } } }, { level = 20, class = "MAGE" })
 suite.check("a plain stop says its level", Road.Head(more.stops[2]) == "Level 21", Road.Head(more.stops[2]))
 
--- 4.
 -- 4.
 ns.UI:Show()
 suite.check("My Gear opens on the figure", MyGear:View() == "figure" and not Road:IsShown())

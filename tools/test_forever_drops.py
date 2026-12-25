@@ -4,7 +4,6 @@ import os
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lupa import lua51  # noqa: E402
 from forever_drops import FACTS, collect, load_facts, render, table_not_worn, worn_only  # noqa: E402
 

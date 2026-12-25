@@ -134,11 +134,9 @@ suite.check("nothing to switch to: the strip says so", strip:IsShown()
 suite.check("with no pieces", not strip.pieces[1]:IsShown() and not strip.pieces[2]:IsShown())
 
 -- 7.
-if ns.GearRoad then
-    MyGear:SetView("road")
-    suite.check("not on Gear Road", not strip:IsShown())
-    MyGear:SetView("figure")
-end
+MyGear:SetView("road")
+suite.check("not on Gear Road", not strip:IsShown())
+MyGear:SetView("figure")
 
 Backup:SetOn(false)
 MyGear:PickSlot(3)

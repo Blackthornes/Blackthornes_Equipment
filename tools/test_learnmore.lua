@@ -121,11 +121,10 @@ _G.GetMerchantItemInfo = function(i)
     local s = stock[i]
     return "Item", "icon", s.price, s.stack, s.avail, true, true, false
 end
-_G.C_MerchantFrame = nil
 _G.UnitGUID = function(unit) return unit == "npc" and "Creature-0-1-2-3-250001-0000A1" or nil end
 _G.UnitName = function(unit) return unit == "npc" and "Aetheen of the Gales" or nil end
 
-suite.check("no vendors learned yet", Spots:VendorCount() == 0)
+suite.check("no vendors learned yet", next(ns.db.learnedVendors or {}) == nil)
 local n = Spots:LearnStock()
 local vendor = ns.db.learnedVendors and ns.db.learnedVendors[250001]
 suite.check("a merchant's gear the data lacks is learned", n == 2 and vendor ~= nil)
@@ -189,6 +188,5 @@ suite.check("nor laid when an older save kept one", Spots:LayVendor(250005, { na
     items = { [1011] = { 20, 0, 0, false } } }) == true and S.ITEMS[1011] == nil)
 Learn:Lay(92999, { title = "Old record", level = 5, rewards = { { 1011, 0, 1, true } } })
 suite.check("or as a quest reward", S.QUESTS[92999] ~= nil and S.ITEMS[1011] == nil)
-suite.check("and the old records stay saved", true)
 
 suite.done()

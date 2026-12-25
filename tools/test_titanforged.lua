@@ -20,10 +20,6 @@
 
 local ns = {}
 
--- Tests share one Lua state, so the globals replaced here are put back.
-local saved = { CreateFrame = CreateFrame, UIParent = UIParent, CreateColor = CreateColor,
-    GameTooltip = GameTooltip }
-
 local function Region(parent)
     local region = { shown = true, parent = parent, scripts = {}, points = {}, alpha = 1,
         width = 0, height = 0, events = {}, children = {} }
@@ -362,8 +358,6 @@ check("and it glows", square.haloTextures[1].shown, true)
 
 Motion:FinishAll()
 
-for key, value in pairs(saved) do _G[key] = value end
-
 --------------------------------------------------------------------------------
 -- The windows, loaded as the game loads them
 --------------------------------------------------------------------------------
@@ -448,8 +442,6 @@ for _, button in ipairs(made) do
 end
 check("buttons checked across the windows", #made > 20, true)
 check("every one readable at rest and lit", table.concat(unreadable, ", "), "")
--- (Settings' word choices are drop-downs now, so none of its buttons is
--- dimmed; a number stepper elsewhere may dim its - or +.)
 check("bar the few dimmed at the end of a range", dimmed < 16, true)
 
 addon.Widgets.CreateButton = CreateButton

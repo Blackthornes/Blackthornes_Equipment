@@ -44,16 +44,7 @@ Card.SETTLE = 1
 
 local ARMOR, MAIL, PLATE = 4, 3, 4
 
-local function Colored(key, text)
-    local r, g, b = Theme.Unpack(key)
-    return ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, text)
-end
-
-local function Shown(frame)
-    if not frame then return false end
-    local ok, shown = pcall(frame.IsShown, frame)
-    return ok and shown == true
-end
+local Colored, Shown = Theme.Colored, Theme.Shown
 
 local function InFight()
     local fn = _G.InCombatLockdown
@@ -62,12 +53,7 @@ local function InFight()
     return ok and fighting == true
 end
 
-local function TextHeight(label, fallback)
-    local ok, height = pcall(label.GetStringHeight, label)
-    if ok and type(height) == "number" and height > 0 then return height end
-    local text = label:GetText()
-    return (text and text ~= "") and fallback or 0
-end
+local TextHeight = ns.GearRoad.TextHeight
 
 --- Is the card switched on? On unless switched off.
 function Card:IsOn()
@@ -165,14 +151,6 @@ end
 -- Building
 --------------------------------------------------------------------------------
 
-local function UpArrow(parent, size)
-    local arrow = parent:CreateTexture(nil, "OVERLAY")
-    if ns.Titanforged then arrow:SetTexture(ns.Titanforged.MEDIA .. "SortArrow") end
-    arrow:SetSize(size, size)
-    pcall(arrow.SetTexCoord, arrow, 0, 1, 1, 0)
-    return arrow
-end
-
 --- One line: its words, a second line and a button. No number: the
 --- lines are not steps in order.
 function Card:BuildRow(index)
@@ -224,8 +202,6 @@ function Card:Build()
             local left, right, top, bottom = ns.Titanforged.Reach(trim)
             frame:SetClampRectInsets(-left, right, top, -bottom)
         end
-    else
-        Theme.Border(frame, "accent")
     end
     if Theme.Halo then Theme.Halo(frame, 12, 0.18) end
     frame:Hide()
@@ -371,7 +347,6 @@ function Card:Fill(read)
             row:Hide()
         end
     end
-    self.lines = #lines
     self.frame:SetHeight(math.ceil(y + PAD))
 end
 
@@ -394,8 +369,6 @@ function Card:Show(read)
     frame:Show()
     if level ~= "off" and Motion then
         Motion:Run(frame, "fade", level == "full" and 0.35 or 0.2, function(p) frame:SetAlpha(p) end)
-    else
-        frame:SetAlpha(1)
     end
     return true
 end

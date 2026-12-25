@@ -19,7 +19,6 @@ local ns = env.Load()
 _G.UnitClass = function() return "Hunter", "HUNTER", 3 end
 _G.UnitFactionGroup = function() return "Horde", "Horde" end
 _G.UnitRace = function() return "Tauren", "Tauren", 6 end
-_G.UnitLevel = function() return 10 end
 _G.GetRealZoneText = function() return "Mulgore" end
 env.InstallItems(ITEMS, { [5] = "item:900" }, { [0] = {} }, 10)
 

@@ -1,6 +1,6 @@
 """Draw Media/Frame/*.tga, the Titanforged window art: the corner pieces with
 their gems, the round portrait and the light that runs round it, the addon's
-emblem, the title plate, the close gem and a soft glow.
+emblem, the close gem and a soft glow.
 
     python tools/make_frame_art.py
 
@@ -10,8 +10,7 @@ gradient cannot make live here.
 
 Uncompressed 32-bit TGA with power-of-two sides,
 supersampled 4x4 per pixel. Every shape is a polygon, a circle or a band, so
-the whole set can be adjusted by changing a number and rebuilt. Blackthornes
-Farmer, Equipment and Pets copy this file and change EMBLEM.
+the whole set can be adjusted by changing a number and rebuilt.
 """
 
 import math
@@ -19,9 +18,6 @@ import os
 import struct
 
 SAMPLES = 4
-
-# Which of the four emblems this addon wears in its portrait.
-EMBLEM = "shield"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "Media", "Frame")
@@ -63,14 +59,10 @@ def ramp(stops, t):
 
 def over(top, bottom):
     """Paint (r, g, b, a) `top` over `bottom`."""
-    if top is None:
-        return bottom
     if bottom is None:
         return top
     ta, ba = top[3], bottom[3]
     a = ta + ba * (1 - ta)
-    if a <= 0:
-        return (0.0, 0.0, 0.0, 0.0)
     rgb = tuple((top[i] * ta + bottom[i] * ba * (1 - ta)) / a for i in range(3))
     return rgb + (a,)
 
@@ -263,95 +255,32 @@ def heater_shield():
     return points
 
 
-EMBLEMS = {
-    "anvil": [
-        [(10, 30), (46, 30), (44, 35.5), (36, 40), (36, 45), (42, 45), (42, 51),
-         (16, 51), (16, 45), (22, 45), (22, 40), (14, 36.5)],
-        [(46, 30), (55, 30), (51.5, 33), (46, 34)],
-        rotated_rect(43, 10.5, 18, 9, -25),
-        rotated_rect(28.5, 22, 5, 18, -25),
-    ],
-    "pick": [
-        [(8, 24), (16, 15), (26, 11.5), (32, 11), (38, 11.5), (48, 15), (56, 24),
-         (48, 21), (38, 19), (36, 23), (28, 23), (26, 19), (16, 21)],
-        [(29, 21), (35, 21), (33.5, 58), (30.5, 58)],
-    ],
-    "shield": [heater_shield()],
-    "paw": [],
-}
-# The cut-outs drawn in the dark of the portrait over an emblem.
-EMBLEM_HOLES = {
-    "shield": [[(32, 14), (45, 29), (37.5, 29), (37.5, 47), (26.5, 47), (26.5, 29), (19, 29)]],
-}
-# A darker band of gold just inside an emblem's edge, so it reads as a
+# The cut-out drawn in the dark of the portrait over the emblem.
+EMBLEM_HOLE = [(32, 14), (45, 29), (37.5, 29), (37.5, 47), (26.5, 47), (26.5, 29), (19, 29)]
+# A darker band of gold just inside the emblem's edge, so it reads as a
 # rimmed piece of metal rather than a flat badge: how wide it is.
-EMBLEM_RIM = {
-    "shield": 3.2,
-}
-EMBLEM_BLOBS = {
-    # (cx, cy, rx, ry, degrees)
-    "paw": [(32, 42, 14, 12, 0), (16, 28, 6, 8, -20), (26, 17, 6, 8.5, 0),
-            (38, 17, 6, 8.5, 0), (48, 28, 6, 8, 20)],
-}
+EMBLEM_RIM = 3.2
 
 
 def emblem():
     """The addon's own sign in flat gold, as on its CurseForge logo, lit from
     above, with a soft gold light round it."""
-    shapes = EMBLEMS[EMBLEM]
-    holes = EMBLEM_HOLES.get(EMBLEM, [])
-    blobs = EMBLEM_BLOBS.get(EMBLEM, [])
-
-    def covered(x, y):
-        if any(inside(hole, x, y) for hole in holes):
-            return False
-        if any(inside(shape, x, y) for shape in shapes):
-            return True
-        for cx, cy, rx, ry, degrees in blobs:
-            a = math.radians(-degrees)
-            px, py = x - cx, y - cy
-            px, py = px * math.cos(a) - py * math.sin(a), px * math.sin(a) + py * math.cos(a)
-            if (px / rx) ** 2 + (py / ry) ** 2 <= 1:
-                return True
-        return False
-
-    rim = EMBLEM_RIM.get(EMBLEM, 0)
+    shape = heater_shield()
 
     def shade(x, y):
-        if not covered(x, y):
+        if inside(EMBLEM_HOLE, x, y) or not inside(shape, x, y):
             return None
         fill = mix(GOLD_HI, GOLD, y / 40.0)
-        if rim and any(inside(shape, x, y) and edge_distance(shape, x, y) < rim for shape in shapes):
+        if edge_distance(shape, x, y) < EMBLEM_RIM:
             # The rim, lit along its top left and shaded along its bottom right.
             light = 0.5 - 0.5 * ((x - 32) / 22.0 + (y - 32) / 28.0) / 2
             return mix(METAL_LO, METAL, 0.15 + 0.85 * light) + (1.0,)
-        if rim and x > 32:
+        if x > 32:
             # The field's right half a shade darker, as if lit from the left.
             fill = mix(fill, METAL, 0.35)
         return fill + (1.0,)
 
     render("Emblem", 64, 64, shade)
-
-
-def title_plate():
-    """The plate the window's name sits on: a long hexagon, metal edged, dark
-    inside. The window stretches its middle and keeps its ends."""
-    outer = [(22, 4), (234, 4), (254, 32), (234, 60), (22, 60), (2, 32)]
-    inner = [(23, 7), (233, 7), (250.5, 32), (233, 57), (23, 57), (5.5, 32)]
-
-    def shade(x, y):
-        if not inside(outer, x, y):
-            return None
-        if edge_distance(outer, x, y) < 1.0:
-            return EDGE + (1.0,)
-        if not inside(inner, x, y):
-            return ramp([(0, hexrgb("#f6dc8e")), (0.5, METAL_MID), (1, METAL_LO)], (y - 4) / 56.0) + (1.0,)
-        fill = mix(hexrgb("#1d2230"), hexrgb("#0b0d12"), (y - 7) / 50.0)
-        if edge_distance(inner, x, y) < 1.0:
-            return mix(fill, GOLD, 0.6) + (1.0,)
-        return fill + (1.0,)
-
-    render("TitlePlate", 256, 64, shade)
 
 
 def close_gem():
@@ -414,7 +343,6 @@ def main():
     portrait()
     sweep()
     emblem()
-    title_plate()
     close_gem()
     glow()
     sort_arrow()

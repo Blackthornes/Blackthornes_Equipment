@@ -52,9 +52,7 @@ local function Clear()
     width = ok and tonumber(width) or 70
     return math.max(PORTRAIT_CLEAR, math.ceil(NAME_X + width * 1.1 + 30))
 end
-Gear.Clear = Clear
 
-Gear.BAR = BAR + BAR_GAP
 -- What its own frame adds round a page: the rim at the sides, and the
 -- plate's room, the tab bar and the rim top to bottom.
 Gear.CHROME_WIDTH = SIDE * 2
@@ -83,10 +81,8 @@ for _, tab in ipairs(TABS) do IS_TAB[tab.key] = true end
 Gear.FORMER = { upgrades = "find", enchant = "gear", dungeons = "instances", loot = "instances" }
 
 -- The room a page has, the same on every tab, so the window never jumps as
--- the tabs are clicked: what the old gear list took, or more when a page
--- says it needs it (Gear:Need).
+-- the tabs are clicked.
 Gear.WIDTH, Gear.HEIGHT = 1040, 668
-Gear.needs = {}
 
 -- The page a tab built here shows: { key = module }, each with Build(area),
 -- Show(), Hide() and IsShown(). Later steps add theirs.
@@ -99,11 +95,7 @@ Gear.wanted = nil
 -- The tab showing.
 Gear.tab = nil
 
-local function Shown(frame)
-    if not frame then return false end
-    local ok, shown = pcall(frame.IsShown, frame)
-    return ok and shown == true
-end
+local Shown = Theme.Shown
 
 local function Size(frame)
     local okW, width = pcall(frame.GetWidth, frame)
@@ -141,26 +133,6 @@ end
 -- Building
 --------------------------------------------------------------------------------
 
---- The room a page has: the usual, or the most any page asked for.
-function Gear:PageSize()
-    local width, height = Gear.WIDTH, Gear.HEIGHT
-    for _, need in pairs(self.needs) do
-        if type(need[1]) == "number" and need[1] > width then width = need[1] end
-        if type(need[2]) == "number" and need[2] > height then height = need[2] end
-    end
-    return math.ceil(width), math.ceil(height)
-end
-
---- A page says how much room it needs; nil for either keeps the usual.
---- The window grows when that moves the size the pages share.
-function Gear:Need(key, width, height)
-    local beforeWidth, beforeHeight = self:PageSize()
-    self.needs[key] = { width, height }
-    local afterWidth, afterHeight = self:PageSize()
-    if beforeWidth == afterWidth and beforeHeight == afterHeight then return end
-    if self.frame then self:Grow() end
-end
-
 --- Where the bar and the page sit: under the plate and inside the rim in
 --- its own frame, edge to edge inside the one window.
 function Gear:Lay()
@@ -197,7 +169,7 @@ function Gear:Build()
     if self.frame then return self.frame end
 
     local frame = CreateFrame("Frame", "BlackthornesEquipmentWindow", UIParent)
-    local width, height = self:PageSize()
+    local width, height = Gear.WIDTH, Gear.HEIGHT
     frame:SetWidth(width + Gear.CHROME_WIDTH)
     frame:SetHeight(height + Gear.CHROME_HEIGHT)
     frame:SetFrameStrata("HIGH")
@@ -210,19 +182,15 @@ function Gear:Build()
 
     -- The house frame (UI/Titanforged.lua): gold rim, the name on its
     -- plate, the portrait and the red close gem.
-    if ns.Titanforged then
-        local trim = ns.Titanforged:Dress(frame, {
-            title = "Blackthornes Equipment",
-            portrait = true,
-            cornerName = CORNER_NAME,
-            cornerAt = { NAME_X, -(TOP + 6) },
-            close = function() Gear:Close() end,
-        })
-        local left, right, top, bottom = ns.Titanforged.Reach(trim)
-        if frame.SetClampRectInsets then frame:SetClampRectInsets(-left, right, top, -bottom) end
-    else
-        Theme.Border(frame, "borderLit")
-    end
+    local trim = ns.Titanforged:Dress(frame, {
+        title = "Blackthornes Equipment",
+        portrait = true,
+        cornerName = CORNER_NAME,
+        cornerAt = { NAME_X, -(TOP + 6) },
+        close = function() Gear:Close() end,
+    })
+    local left, right, top, bottom = ns.Titanforged.Reach(trim)
+    if frame.SetClampRectInsets then frame:SetClampRectInsets(-left, right, top, -bottom) end
     Theme.Halo(frame, 12, 0.14)
 
     -- The fold gem left of the close gem, and the swap gem left of that.
@@ -277,7 +245,6 @@ function Gear:Build()
     end
 
     local area = CreateFrame("Frame", nil, frame)
-    area.blackthornesGear = true
     self.area = area
 
     self.frame = frame
@@ -299,7 +266,7 @@ end
 function Gear:Grow()
     local frame = self.frame
     if not frame then return end
-    local width, height = self:PageSize()
+    local width, height = Gear.WIDTH, Gear.HEIGHT
     local host = self.hostArea
     if not host then
         local oldWidth = Size(frame)
@@ -552,10 +519,6 @@ function Gear:Closed()
     self.closing = false
 end
 
-function Gear:Toggle()
-    if self:IsShown() then self:Close() else self:Open() end
-end
-
 --- Redraw the page showing.
 function Gear:Refresh()
     if not self:IsShown() then return end
@@ -598,9 +561,7 @@ end
 function Gear:Leave()
     local frame = self.frame
     if not (frame and self.hostArea) then return end
-    self.closing = true
     pcall(frame.Hide, frame)
-    self.closing = false
     self:Closed()
     self.hostArea = nil
     frame:SetParent(UIParent)

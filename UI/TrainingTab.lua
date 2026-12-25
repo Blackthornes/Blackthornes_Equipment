@@ -46,23 +46,7 @@ local GAP = 8
 
 local DONE_ICON = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
 
-local function Shown(frame)
-    if not frame then return false end
-    local ok, shown = pcall(frame.IsShown, frame)
-    return ok and shown == true
-end
-
-local function TextHeight(label, size, width)
-    local text = label:GetText() or ""
-    if text == "" then return 0 end
-    local ok, height = pcall(label.GetStringHeight, label)
-    if ok and type(height) == "number" and height > 0 then return height end
-    local lines = 0
-    for part in (text .. "\n"):gmatch("(.-)\n") do
-        lines = lines + math.max(1, math.ceil(Theme.TextWidth(size, part) / math.max(1, width)))
-    end
-    return lines * ((Theme.sizes[size] or 10) + 2)
-end
+local Shown, TextHeight = Theme.Shown, Theme.TextHeight
 
 local function Training() return ns.ClassTraining end
 
@@ -182,7 +166,6 @@ end
 function Train:Skills()
     local skills = ns.WeaponSkills
     local lines = {}
-    if not skills then return lines end
     local ok, all = pcall(skills.All, skills)
     local waited = Train.Waited()
     for _, skill in ipairs(ok and all or {}) do
@@ -224,24 +207,7 @@ end
 -- Building
 --------------------------------------------------------------------------------
 
-local function Glass(parent, index)
-    local row = CreateFrame("Button", nil, parent)
-    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-    row.background = Theme.Fill(row, row.restKey)
-    local under = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    under:SetPoint("BOTTOMLEFT")
-    under:SetPoint("BOTTOMRIGHT")
-    under:SetHeight(1)
-    under:SetColorTexture(Theme.Unpack("border", 0.6))
-    local edge = row:CreateTexture(nil, "ARTWORK")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(3)
-    edge:Hide()
-    row.edge = edge
-    if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-    return row
-end
+local Glass = Theme.GlassRow
 
 local function Paint(row)
     local over = rawget(row, "over") == true and rawget(row, "plain") ~= true
@@ -490,12 +456,6 @@ end
 -- Drawing
 --------------------------------------------------------------------------------
 
-local function Room(self, taken)
-    local ok, height = pcall(self.page.GetHeight, self.page)
-    if not (ok and type(height) == "number" and height > 200) then height = 620 end
-    return height - self.bodyTop - 12 - FOOT - taken
-end
-
 --- The game's own spell tooltip, then what it costs and how to skip it.
 function Train:SpellTip(row)
     local line = rawget(row, "line")
@@ -563,7 +523,7 @@ end
 
 function Train:PaintLines(lines)
     self.lines = lines
-    local room = Room(self, HEAD + 2 + NOTE)
+    local room = ns.DungeonsTab.Room(self, HEAD + 2 + NOTE)
     local offset = math.max(0, math.min(self.offset or 0, math.max(0, #lines - 1)))
     self.offset = offset
     local y, shown = 0, 0
@@ -593,14 +553,13 @@ function Train:PaintLines(lines)
             end
         end
     end
-    self.linesShown = shown
 end
 
 function Train:PaintSkills()
     local other = self:Other()
     local lines = other and {} or self:Skills()
     self.skills = lines
-    local room = Room(self, HEAD + 2)
+    local room = ns.DungeonsTab.Room(self, HEAD + 2)
     local y = 0
     for index = 1, MOST_SKILLS do
         local line = lines[index]
@@ -635,7 +594,6 @@ function Train:PaintSkills()
             row.name:SetWidth(width)
             row.name:SetText(line.name)
             row.name:SetTextColor(Theme.Unpack(line.waited and "warn" or "text"))
-            row.sub:SetText("")
             local height = math.max(ROW, 6 + TextHeight(row.name, "normal", width) + 6)
             if index == 1 or y + height <= room then
                 row.restKey = index % 2 == 0 and "glassAlt" or "glass"
@@ -739,11 +697,7 @@ end
 --------------------------------------------------------------------------------
 
 function Train:IsShown()
-    local page = self.page
-    if not Shown(page) then return false end
-    local ok, visible = pcall(page.IsVisible, page)
-    if ok and type(visible) == "boolean" then return visible end
-    return true
+    return Theme.OnScreen(self.page)
 end
 
 --- The tab's name takes the count, whether or not the page shows.
@@ -755,21 +709,13 @@ end
 --- Once for a burst, and only while the page shows; the tab's name always.
 function Train:RefreshSoon()
     if self.pending then return end
-    local after = C_Timer and C_Timer.After
-    if type(after) ~= "function" then
-        self:PaintTab()
-        return self:Refresh()
-    end
     self.pending = true
-    after(0.2, function()
+    C_Timer.After(0.2, function()
         Train.pending = false
         Train:PaintTab()
         Train:Refresh()
     end)
 end
-
-function Train:OnTrackingChanged() end
-function Train:OnUpgradeQuestChanged() end
 
 function Train:Show()
     if not self.page then return end
@@ -814,10 +760,8 @@ function Train:OnEnable()
     -- training's own change call, and a weapon skill learned through
     -- WeaponSkills:Look. Neither is read on every spell event.
     local training = ns.ClassTraining
-    if training then
-        training.Guide = Train.Guide
-        training.OnChanged = function() Train:RefreshSoon() end
-    end
+    training.Guide = Train.Guide
+    training.OnChanged = function() Train:RefreshSoon() end
     ns.RegisterEvent(self, "PLAYER_LEVEL_UP", function() Train:RefreshSoon() end)
     self:PaintTab()
 end

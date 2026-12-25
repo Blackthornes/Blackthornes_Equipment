@@ -45,7 +45,6 @@ local function IDOf(link)
     if type(link) == "number" then return link end
     return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
 end
-ItemSets.IDOf = IDOf
 
 --- The set an item is in, or nil.
 function ItemSets:SetOf(item)

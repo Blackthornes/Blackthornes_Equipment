@@ -43,8 +43,6 @@ def classic_spots(lua):
         lua.execute("ns = {}")
         run_file(lua, os.path.join(ROOT, "Data", name))
         data = lua.eval("ns." + table)
-        if data is None or data.NPCS is None:
-            continue
         for npc_id in data.NPCS:
             row = data.NPCS[npc_id]
             spots[int(npc_id)] = (data.ZONES[row[2]], float(row[3]), float(row[4]))
@@ -82,12 +80,33 @@ end
 """
 
 
-def from_save(lua, path):
-    """The npcSpots table in one account save, checked row by row."""
+def read_save(lua, path):
     with open(path, encoding="utf-8") as f:
         db, why = lua.eval(READ_SAVE)(f.read())
     if why:
         print(f"could not read {path}: {why}", file=sys.stderr)
+    return db
+
+
+def shared_parts(lua, path, part, read):
+    """What players sent, by Logic/Contribute.lua, in one account save: each
+    sender's `part` of `sharedData`, through `read`. The sender ids are only
+    keys."""
+    db = read_save(lua, path)
+    found = []
+    shared = db and db.sharedData
+    for sender in shared or {}:
+        entry = shared[sender]
+        try:
+            found.append(read(entry[part]))
+        except (TypeError, KeyError):
+            print("skipped a share that could not be read", file=sys.stderr)
+    return found
+
+
+def from_save(lua, path):
+    """The npcSpots table in one account save, checked row by row."""
+    db = read_save(lua, path)
     spots = db and db.npcSpots
     found = {}
     for npc_id in spots or {}:

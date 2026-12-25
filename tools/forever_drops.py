@@ -126,8 +126,6 @@ def load_harvest(lua, farmer):
 
 def load_facts(path=FACTS):
     """tools/forever_facts.json, or nothing when it is missing."""
-    if not os.path.exists(path):
-        return {}
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 

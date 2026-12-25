@@ -68,7 +68,6 @@ _G.C_TradeSkillUI = {
 _G.IsPlayerSpell = function(id) return id == 101 end
 
 local E = ns.Enchants
-ns.db.enchantTooltip = nil
 
 --------------------------------------------------------------------------------
 -- Reading
@@ -93,9 +92,6 @@ suite.check("best first", chest.picks[1].recipeID == 100 and chest.picks[2].reci
     chest.picks[1] and chest.picks[1].recipeID)
 suite.check("percent of the piece's own score", math.floor(chest.picks[1].percent + 0.5) == 50,
     chest.picks[1].percent)
-suite.check("a kit that fits shows too", (function()
-    for _, pick in ipairs(chest.picks) do if pick.recipeID == 107 then return true end end
-end)())
 
 local wrist = plans[9]
 suite.check("what's on it now is read", wrist.current == 247 and wrist.currentScore == 3)

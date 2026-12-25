@@ -67,7 +67,6 @@ Quest:Update()
 suite.check("no weight change, no new pick", Quest:Current().itemID == 1001)
 
 -- A quest followed by hand stays the player's pick.
-local finder = ns.Finder
 local found = Quest:FreshScan()
 local pick
 for _, list in pairs(found and found.all or found and found.slots or {}) do
@@ -117,7 +116,5 @@ ns.SettingsUI:Hide()
 ns.HandleSlash("weights")
 page = ns.OnePages.weights
 suite.check("a spec picked on the page stays", page.spec == spec, page.spec)
-ns.charDB.spec = nil
-_ = finder
 
 suite.done()

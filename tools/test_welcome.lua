@@ -17,7 +17,6 @@ local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("welcome")
 
 -- 1. New and old saves.
-_G.BlackthornesEquipmentDB = nil
 local ns = env.Load()
 -- env.Load marks the card seen for every other suite; read it again fresh.
 _G.BlackthornesEquipmentDB = nil

@@ -54,6 +54,18 @@ suite.check("on My Gear", Gear.tab == "gear" and ns.MyGear:IsShown())
 suite.check("without its own rim", Gear.frame.titan == nil or not Gear.frame.titan:IsShown())
 suite.check("or its own size grip", Gear.sizeGrip and not Gear.sizeGrip:IsShown())
 suite.check("its tab bar still along the top", Gear.strip ~= nil and Gear.strip.selected == "gear")
+-- The one window grows to hold a page, which is wider than it starts.
+Gear.host.leave()
+local one, size = area:GetParent(), { SW.WIDTH, SW.HEIGHT }
+rawset(one, "SetWidth", function(_, width) size[1] = width end)
+rawset(one, "SetHeight", function(_, height) size[2] = height end)
+rawset(one, "GetWidth", function() return size[1] end)
+rawset(one, "GetHeight", function() return size[2] end)
+rawset(area, "GetWidth", function() return size[1] - 100 end)
+rawset(area, "GetHeight", function() return size[2] - 60 end)
+Gear.host.enter(area)
+suite.check("the one window grew to hold a page", area:GetWidth() >= Gear.WIDTH and area:GetHeight() >= Gear.HEIGHT,
+    area:GetWidth() .. "x" .. area:GetHeight())
 
 -- 3.
 Gear:ShowTab("dungeons")
@@ -119,6 +131,5 @@ SettingsUI:ResetPositions()
 suite.check("Set Default keeps the window in the one window", Hosted()
     and Gear.frame:GetParent() == hub.frame.area and rawget(Gear.frame, "_point") == nil)
 
-SW.SetOn(false)
 _G.BlackthornesWindow = nil
 suite.done()

@@ -5,7 +5,6 @@ import struct
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lupa import lua51  # noqa: E402
 from forever_dungeon_quests import (STRING_BITS, from_cache, from_facts, from_save,  # noqa: E402
                                     known_dungeons, merge, read_cache, render, shared_from_save)
@@ -70,7 +69,6 @@ save = """BlackthornesEquipmentDB = {
         [95002] = { dungeon = "2999", title = "Deeper Still", level = 26, min = 37, side = "H",
             giver = "Someone", npc = true, zone = "Tirisfal Glades", x = 61.5, y = 50.2, at = 1 },
         [95009] = { dungeon = "nowhere", title = "Lost" },
-        [95010] = { dungeon = "2999", title = 7 },
     },
     characterGear = { ["Player-1"] = { name = "Never Copied" } },
 }"""

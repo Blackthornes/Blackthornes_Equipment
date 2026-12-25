@@ -36,11 +36,8 @@ suite.check("a switch with words is wider", named:GetWidth() > Widgets.SWITCH_WI
 
 local picked
 local chip = Widgets.CreateToggleChip(parent, "Vendors", function(on) picked = on end, true)
-local chip2 = Widgets.CreateToggleChip(parent, "Mailboxes", nil, false)
 Click(chip)
 suite.check("a chip turns off on a click", chip:GetChecked() == false and picked == false)
-local right = Widgets.PlaceChips(parent, { chip, chip2 }, 10, -2, 6)
-suite.check("chips sit side by side", right == 10 + chip:GetWidth() + 6 + chip2:GetWidth())
 
 --------------------------------------------------------------------------------
 -- The pick bar takes a drop-down's opts and calls

@@ -1,17 +1,12 @@
 -- Blackthornes Equipment -- UI/QuestLogTab.lua
 -- What the small panel's Log (UI/SmallPanel.lua) needs beside the list it
--- draws itself: the character's quests as the game's tracker shows them
--- (the owner asked 2026-10-10: one place for every quest, with the same
--- clicks).
+-- draws itself: the character's quests as the game's tracker shows them.
 --
 --   * "Tracked Only" and "Hide Game's Tracker", and their saved choices.
 --   * A quest's right-click menu: Show on map, Point the arrow here, Track
 --     or Untrack, Open in quest log, Share with party, Abandon quest.
 --   * A button for a quest's item to use.
 --   * The green mark on a quest whose reward is an upgrade.
---
--- The list itself was a tab on the old upgrade quest panel; rework step 6
--- (2026-11-23) took that panel out, and the small panel lists the quests.
 --
 -- Nothing of the game's tracker is moved, re-parented, hidden or shown.
 -- "Hiding" it is ns.Veil (UI/Veil.lua): see-through, its lines no longer
@@ -37,13 +32,6 @@ local Theme = ns.Theme
 local ITEM = 30
 QuestLogUI.ITEM = ITEM
 local MOST_ITEMS = 8
-
-local function InCombat()
-    local fn = _G.InCombatLockdown
-    if type(fn) ~= "function" then return false end
-    local ok, value = pcall(fn)
-    return ok and value == true
-end
 
 --------------------------------------------------------------------------------
 -- Settings
@@ -126,7 +114,7 @@ function QuestLogUI:Act(what, quest)
     end
     if what == "track" or what == "untrack" then
         local ok = log:SetTracked(quest, what == "track")
-        self:LogChanged()
+        ns.SmallPanel:LogChanged()
         return ok
     end
     if what == "share" then return log:Share(quest) end
@@ -157,7 +145,6 @@ function QuestLogUI:BuildMenu()
     menu.title:SetWordWrap(true)
     menu.title:SetJustifyV("TOP")
     menu.line = menu:CreateTexture(nil, "ARTWORK")
-    menu.line:SetPoint("TOPLEFT", 10, -26)
     menu.line:SetSize(MENU_WIDTH - 20, 1)
     menu.line:SetColorTexture(Theme.Unpack("metal", 0.7))
     menu.entries = {}
@@ -323,7 +310,7 @@ function QuestLogUI:PlaceItems()
     if small and not self.dragging then wanted = small:ItemSpots(MOST_ITEMS) end
     local over = small and small.frame
 
-    if InCombat() then
+    if ns.Worker.InCombat() then
         for index, button in ipairs(self.items) do
             local want = wanted[index]
             local same = want and button:IsShown() and button.link == want.row.quest.item.link
@@ -398,23 +385,11 @@ end
 -- The tracker on a retail client, and on a classic one.
 QuestLogUI.TRACKERS = { "ObjectiveTrackerFrame", "QuestWatchFrame" }
 
--- The tracker is never hidden with Hide: that would run the game's own
--- OnHide code as this addon, and the tracker is an Edit Mode frame, so the
--- taint ends up in Edit Mode's layout (UI/Veil.lua says more). It is made
--- see-through and stops taking the mouse instead, and the game goes on
--- running it as before.
-
 --- Should the game's tracker be out of sight now: the setting on and the
 --- panel up?
 function QuestLogUI:WantsTrackerHidden()
     local panel = ns.SmallPanel
     return self:HidesTracker() and panel and panel.frame ~= nil and panel.frame:IsShown() == true
-end
-
---- Is a tracker out of sight through this addon?
-function QuestLogUI:TrackerHidden(name)
-    local frame = rawget(_G, name)
-    return type(frame) == "table" and ns.Veil:Covers(frame)
 end
 
 --- Put the game's tracker out of sight or bring it back, as the setting and
@@ -450,19 +425,6 @@ end
 --------------------------------------------------------------------------------
 -- Events
 --------------------------------------------------------------------------------
-
---- Is the small panel's Log on screen?
-function QuestLogUI:Showing()
-    local panel = ns.SmallPanel
-    return panel ~= nil and panel.frame ~= nil and panel.frame:IsShown() == true
-        and panel:View() == "log" and not panel:OneLine()
-end
-
---- The log changed (a quest tracked or untracked here): the small panel
---- reads it again once the burst is over.
-function QuestLogUI:LogChanged()
-    if ns.SmallPanel then ns.SmallPanel:LogChanged() end
-end
 
 --- The panel was shown or hidden (closed, or the upgrade quest turned off).
 function QuestLogUI:OnPanelShown(shown)

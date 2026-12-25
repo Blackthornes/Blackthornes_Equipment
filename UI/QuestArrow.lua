@@ -245,7 +245,6 @@ function ArrowUI:Build()
     return frame
 end
 
-
 --------------------------------------------------------------------------------
 -- The close gem
 --------------------------------------------------------------------------------
@@ -289,10 +288,6 @@ function ArrowUI:Close()
     ns.QuestArrow:SetOn(false)
     ns.Print(L["quest arrow off. To bring it back, use the Arrow button on the quest panel, /beq arrow or Settings."])
 end
-
---------------------------------------------------------------------------------
--- Drawing
---------------------------------------------------------------------------------
 
 --------------------------------------------------------------------------------
 -- One arrow at a time
@@ -359,13 +354,9 @@ function ArrowUI.Words(state)
     return state.distance or "", state.place or "", state.note or "", state.noteColor or "muted"
 end
 
---- How wide a label's words are: by size and text, or by the label, as the
---- addon's Theme measures.
+--- How wide a label's words are.
 local function Width(size, label)
     local ok, width = pcall(Theme.TextWidth, size, label:GetText())
-    if not (ok and type(width) == "number" and width > 0) then
-        ok, width = pcall(Theme.TextWidth, label)
-    end
     return ok and tonumber(width) or 0
 end
 ArrowUI.Width = Width
@@ -708,24 +699,16 @@ function ArrowUI:AvoidXPBar()
         if not (bar and bar:IsShown()) then return end
         local barLeft, barBottom, barWidth, barHeight = bar:GetRect()
         if not barLeft then return end
-        local left, bottom, right, top
-        for _, part in ipairs({ frame }) do
-            local x, y, w, h = part:GetRect()
-            if x and (part == frame or part:IsShown()) then
-                local scale = ArrowUI.Scale()
-                x, y, w, h = x * scale, y * scale, w * scale, h * scale
-                left = math.min(left or x, x)
-                bottom = math.min(bottom or y, y)
-                right = math.max(right or x + w, x + w)
-                top = math.max(top or y + h, y + h)
-            end
-        end
+        local left, bottom, width, height = frame:GetRect()
         if not left then return end
+        local scale = ArrowUI.Scale()
+        left, bottom = left * scale, bottom * scale
+        local right, top = left + width * scale, bottom + height * scale
         local gap = CLEAR_GAP
         if left < barLeft + barWidth + gap and right > barLeft - gap
             and bottom < barBottom + barHeight + gap and top > barBottom - gap then
             frame:ClearAllPoints()
-            frame:SetPoint("TOP", bar, "BOTTOM", 0, -(gap + 2) / ArrowUI.Scale())
+            frame:SetPoint("TOP", bar, "BOTTOM", 0, -(gap + 2) / scale)
         end
     end)
 end

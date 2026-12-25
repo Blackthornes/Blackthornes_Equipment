@@ -279,84 +279,61 @@ function Probe:Run()
         Line("points per spec", "no talents to read")
     end
 
-    if ns.WeaponSkills then
-        local skills = ns.WeaponSkills
-        Line("faction", skills:Faction() or "unknown")
-        local ok, known = pcall(skills.Known, skills)
-        local names = {}
-        if ok and known then
-            for subclassID in pairs(known) do
-                names[#names + 1] = ns.WeaponTrainers.SKILLS[subclassID].name
-            end
-            table.sort(names)
+    local skills = ns.WeaponSkills
+    Line("faction", skills:Faction() or "unknown")
+    local ok, known = pcall(skills.Known, skills)
+    local names = {}
+    if ok and known then
+        for subclassID in pairs(known) do
+            names[#names + 1] = ns.WeaponTrainers.SKILLS[subclassID].name
         end
-        Line("weapon skills", #names > 0 and table.concat(names, ", ")
-            or "none read, so no trainer lines")
+        table.sort(names)
     end
+    Line("weapon skills", #names > 0 and table.concat(names, ", ")
+        or "none read, so no trainer lines")
 
-    if ns.Enchants then
-        -- The enchant on each worn piece, read off its link, and how many
-        -- of them the enchant data knows.
-        local parts, known = {}, 0
-        for _, slot in ipairs(ns.Enchants.SLOTS) do
-            local ok, link = pcall(function() return ns.Items:Equipped(slot) end)
-            local enchant = ok and link and ns.Enchants.EnchantOf(link) or nil
-            if enchant then
-                parts[#parts + 1] = slot .. "=" .. enchant
-                if ns.EnchantData and ns.EnchantData.EFFECTS[enchant] then known = known + 1 end
-            end
+    -- The enchant on each worn piece, read off its link, and how many
+    -- of them the enchant data knows.
+    local parts, known = {}, 0
+    for _, slot in ipairs(ns.Enchants.SLOTS) do
+        local ok, link = pcall(function() return ns.Items:Equipped(slot) end)
+        local enchant = ok and link and ns.Enchants.EnchantOf(link) or nil
+        if enchant then
+            parts[#parts + 1] = slot .. "=" .. enchant
+            if ns.EnchantData and ns.EnchantData.EFFECTS[enchant] then known = known + 1 end
         end
-        Line("worn enchants", #parts > 0 and (table.concat(parts, ", ") .. " (" .. known .. " known)")
-            or "none read")
     end
+    Line("worn enchants", #parts > 0 and (table.concat(parts, ", ") .. " (" .. known .. " known)")
+        or "none read")
 
-    if ns.DungeonQuests then
-        local ok, text = pcall(ns.DungeonQuests.Describe, ns.DungeonQuests)
-        Line("dungeon quests", ok and text or "could not read")
-        local okTitles, titles = pcall(ns.DungeonQuests.DescribeTitles, ns.DungeonQuests)
-        Line("quest names", okTitles and titles or "could not read")
-    end
-    if ns.DungeonDoors then
-        local ok, text = pcall(ns.DungeonDoors.Describe, ns.DungeonDoors)
-        Line("dungeon doors", ok and text or "could not read")
-    end
+    local ok, text = pcall(ns.DungeonQuests.Describe, ns.DungeonQuests)
+    Line("dungeon quests", ok and text or "could not read")
+    local okTitles, titles = pcall(ns.DungeonQuests.DescribeTitles, ns.DungeonQuests)
+    Line("quest names", okTitles and titles or "could not read")
+    local ok, text = pcall(ns.DungeonDoors.Describe, ns.DungeonDoors)
+    Line("dungeon doors", ok and text or "could not read")
 
-    if ns.GearList then
-        local ok, text = pcall(ns.GearList.Describe, ns.GearList)
-        Line("gear list", ok and text or "could not read")
-    end
+    local ok, text = pcall(ns.GearList.Describe, ns.GearList)
+    Line("gear list", ok and text or "could not read")
 
     local spec, why = Weights:CurrentSpec()
     Line("judged as", spec and (spec .. " (" .. why .. ")") or "no weights for this class")
 
-    if ns.BagIcons then
-        local frames, hooks = ns.BagIcons:Describe()
-        Line("bag windows", frames)
-        Line("bag hooks", hooks)
-        Line("arrows showing", ns.BagIcons.lastShown or "bags not looked at yet")
-    end
-    if ns.LootRolls then
-        local frames, hooks = ns.LootRolls:Describe()
-        Line("loot roll windows", frames)
-        Line("loot roll hooks", hooks)
-    end
-    if ns.Tooltip and ns.Tooltip.fired then
-        local parts = {}
-        for source, count in pairs(ns.Tooltip.fired) do
-            parts[#parts + 1] = ("%s %d"):format(source, count)
-        end
-        Line("tooltip lines added", #parts > 0 and table.concat(parts, ", ") or "none yet")
-    end
+    local frames, hooks = ns.BagIcons:Describe()
+    Line("bag windows", frames)
+    Line("bag hooks", hooks)
+    Line("arrows showing", ns.BagIcons.lastShown or "bags not looked at yet")
+    local frames, hooks = ns.LootRolls:Describe()
+    Line("loot roll windows", frames)
+    Line("loot roll hooks", hooks)
     pcall(self.Upgrades, self)
 
     -- The Blizzard window style draws with the game's own art; this says
     -- which pieces the client has (UI/BlizzardLook.lua).
-    if ns.BlizzardLook then
-        local ok, lines = pcall(ns.BlizzardLook.ProbeLines)
-        for _, text in ipairs(ok and lines or {}) do
-            local name, value = text:match("^(.-): (.*)$")
-            Line(name or "window style", value or text)
-        end
+    local ok, lines = pcall(ns.BlizzardLook.ProbeLines)
+    for _, text in ipairs(ok and lines or {}) do
+        local name, value = text:match("^(.-): (.*)$")
+        Line(name or "window style", value or text)
     end
 
     -- Ratings, the hit cap and racials (Weights:RatingPer, Compare:CurrentHit,
@@ -448,7 +425,6 @@ end
 --- found. Only reads.
 function Probe:QuestLog()
     local log = ns.QuestLog
-    if not log then return end
     local present, missing = {}, {}
     for _, name in ipairs(log.CALLS) do
         local value = _G
@@ -471,15 +447,13 @@ end
 --- with a random roll gives that roll's stats, and whether a zone's map
 --- can be found for a pin.
 function Probe:Upgrades()
-    if ns.Crafting then
-        local parts = {}
-        for line, skill in pairs(ns.Crafting:Professions()) do
-            parts[#parts + 1] = ("%s %d"):format(ns.Crafts.PROFESSIONS[line] or line, skill)
-        end
-        table.sort(parts)
-        Line("professions", #parts > 0 and table.concat(parts, ", ") or "none read")
-        Line("Tradeskills recipes", next(ns.Crafting:Known()) and "read" or "none (not loaded, or no window opened yet)")
+    local parts = {}
+    for line, skill in pairs(ns.Crafting:Professions()) do
+        parts[#parts + 1] = ("%s %d"):format(ns.Crafts.PROFESSIONS[line] or line, skill)
     end
+    table.sort(parts)
+    Line("professions", #parts > 0 and table.concat(parts, ", ") or "none read")
+    Line("Tradeskills recipes", next(ns.Crafting:Known()) and "read" or "none (not loaded, or no window opened yet)")
     local data = ns.RollData
     local itemID, group = next(data and data.ITEMS or {})
     if itemID and ns.Rolls then
@@ -488,314 +462,30 @@ function Probe:Upgrades()
         Line("random roll stats", stats and ((name or "unnamed") .. ": " .. stats)
             or "not readable (the item may not be cached yet; try again)")
     end
-    if ns.Waypoints then
-        local zone = _G.GetRealZoneText and select(2, pcall(_G.GetRealZoneText))
-        local mapID = type(zone) == "string" and ns.Waypoints:MapFor(zone)
-        local takes = ""
-        local map = _G.C_Map
-        if mapID and map and type(map.CanSetUserWaypointOnMap) == "function" then
-            local ok, can = pcall(map.CanSetUserWaypointOnMap, mapID)
-            takes = ok and (can == false and ", takes no pin" or ", takes a pin") or ""
-        end
-        Line("map pin", ns.Waypoints:CanPin() and ("can pin; this zone's map " .. tostring(mapID or "not found") .. takes)
-            or "this client cannot pin")
+    local zone = _G.GetRealZoneText and select(2, pcall(_G.GetRealZoneText))
+    local mapID = type(zone) == "string" and ns.Waypoints:MapFor(zone)
+    local takes = ""
+    local map = _G.C_Map
+    if mapID and map and type(map.CanSetUserWaypointOnMap) == "function" then
+        local ok, can = pcall(map.CanSetUserWaypointOnMap, mapID)
+        takes = ok and (can == false and ", takes no pin" or ", takes a pin") or ""
     end
-    if ns.NPCSpots then
-        -- Target a vendor (or any NPC) before probing to see what would be kept.
-        local spots = ns.NPCSpots
-        local zone, x, y, mapID = spots:Here()
-        Line("standing at", zone and ("%s (%s, %s), map %s"):format(zone, x, y, tostring(mapID))
-            or "not readable here (inside an instance?)")
-        local seen = spots:Read("target")
-        Line("target NPC", seen and ("%s, ID %d"):format(seen.name or "unnamed", seen.npcID)
-            or "none (target an NPC to see its ID)")
-        Line("vendor spots learned", spots:Count())
-        Line("vendor prices learned", spots:PriceCount())
-    end
-    if ns.ClassTraining then
-        local ok, text = pcall(ns.ClassTraining.ProbeText, ns.ClassTraining)
-        Line("class training", ok and text or "error")
-    end
-end
-
---------------------------------------------------------------------------------
--- /beq probe looks: can Try It On and Another Player's Gear be built?
---------------------------------------------------------------------------------
--- Try It On wants a frame that draws the player and dresses it, inside our own
--- window. Another Player's Gear wants the item links of an inspected player.
--- This makes the model frames once, hidden and see-through, asks to inspect
--- the target, waits LOOKS_WAIT seconds for the model to load and the inspect
--- to answer, then reports. Nothing is saved but the report, nothing is sent.
-
-Probe.LOOKS_WAIT = 2
-
-Probe.LOOKS_CALLS = {
-    "DressUpItemLink", "DressUpLink", "DressUpFrame_Show", "C_ModelInfo.GetModelSceneInfoByID",
-    "CanInspect", "NotifyInspect", "ClearInspectPlayer", "InspectUnit", "UnitIsPlayer",
-    "GetInspectSpecialization", "C_PaperDollInfo.GetInspectItemLevel", "C_Timer.After",
-    "GetInventoryItemID", "GetInventoryItemTexture", "UnitExists",
-}
-Probe.LOOKS_FRAMES = { "DressUpFrame", "InspectFrame", "CharacterModelScene", "CharacterModelFrame" }
-Probe.MODEL_METHODS = { "SetUnit", "TryOn", "Undress", "Dress", "SetRotation", "GetModelFileID",
-    "SetPortraitZoom", "SetCamDistanceScale", "SetSheathed", "SetAnimation", "RefreshUnit" }
-Probe.ACTOR_METHODS = { "SetModelByUnit", "TryOn", "Dress", "Undress", "SetYaw", "GetModelFileID" }
-
-local function Call(object, method, ...)
-    if type(object) ~= "table" and type(object) ~= "userdata" then return false, "no object" end
-    local ok, fn = pcall(function() return object[method] end)
-    if not ok or type(fn) ~= "function" then return false, "no " .. method end
-    return pcall(fn, object, ...)
-end
-
-local function Methods(object, names)
-    local has, lacks = {}, {}
-    for _, name in ipairs(names) do
-        local ok, fn = pcall(function() return object[name] end)
-        if ok and type(fn) == "function" then has[#has + 1] = name else lacks[#lacks + 1] = name end
-    end
-    return ("has %s; lacks %s"):format(#has > 0 and table.concat(has, ", ") or "none",
-        #lacks > 0 and table.concat(lacks, ", ") or "nothing")
-end
-
-local function Text(ok, ...)
-    if not ok then return "raised: " .. tostring((...)) end
-    local parts = {}
-    for i = 1, select("#", ...) do
-        local okText, text = pcall(tostring, (select(i, ...)))
-        parts[i] = okText and text or "(secret)"
-    end
-    return #parts > 0 and table.concat(parts, ", ") or "nothing"
-end
-
---- A worn item to try on: chest, then legs, main hand, head.
-local function WornLink()
-    if not Has("GetInventoryItemLink") then return nil end
-    for _, slot in ipairs({ 5, 7, 16, 1 }) do
-        local ok, link = pcall(GetInventoryItemLink, "player", slot)
-        if ok and type(link) == "string" then return link end
-    end
-end
-
---- How many of the unit's 19 gear slots give a link, and the first one.
-local function CountLinks(unit)
-    if not Has("GetInventoryItemLink") then return 0, nil, "no GetInventoryItemLink" end
-    local count, first, raised = 0, nil, 0
-    for slot = 1, 19 do
-        local ok, link = pcall(GetInventoryItemLink, unit, slot)
-        if not ok then
-            raised = raised + 1
-        elseif type(link) == "string" then
-            count = count + 1
-            first = first or link
-        end
-    end
-    return count, first, raised > 0 and (raised .. " raised") or nil
-end
-
---- What the unit's 19 gear slots give: links, item IDs and icons, since a
---- client may hand out an ID or icon before (or instead of) a link.
-local function GearSummary(unit)
-    local links, first, note = CountLinks(unit)
-    local ids, icons, firstID = 0, 0, nil
-    for slot = 1, 19 do
-        if Has("GetInventoryItemID") then
-            local ok, id = pcall(GetInventoryItemID, unit, slot)
-            if ok and type(id) == "number" and id > 0 then ids = ids + 1; firstID = firstID or id end
-        end
-        if Has("GetInventoryItemTexture") then
-            local ok, icon = pcall(GetInventoryItemTexture, unit, slot)
-            if ok and icon then icons = icons + 1 end
-        end
-    end
-    local name = type(first) == "string" and (first:match("%[(.-)%]") or first) or "none"
-    return ("links %d, item IDs %d, icons %d of 19; first link %s, first ID %s%s"):format(
-        links, ids, icons, name, tostring(firstID or "none"), note and (", " .. note) or ""), first
-end
-
-local function Plain(link)
-    return type(link) == "string" and (link:match("%[(.-)%]") or link) or "none"
-end
-
---- Makes a model frame once and keeps it, so running the probe again does
---- not leave more frames behind. Hidden from sight: 1 pixel and see-through.
-function Probe:LooksFrame(kind)
-    self.looksFrames = self.looksFrames or {}
-    local made = self.looksFrames[kind]
-    if made then return true, made end
-    local ok, frame = pcall(CreateFrame, kind, nil, UIParent)
-    if not ok or not frame then return false, frame end
-    pcall(frame.SetSize, frame, 1, 1)
-    pcall(frame.SetAlpha, frame, 0)
-    pcall(frame.SetPoint, frame, "TOPLEFT", UIParent, "TOPLEFT", -10, 10)
-    self.looksFrames[kind] = frame
-    return true, frame
-end
-
---- Starts the check: makes and dresses the models, asks to inspect the
---- target, then reports after LOOKS_WAIT seconds.
-function Probe:Looks()
-    local found = { started = {} }
-    self.looks = found
-    local link = WornLink()
-    found.link = link
-
-    for _, kind in ipairs({ "DressUpModel", "PlayerModel" }) do
-        local ok, frame = self:LooksFrame(kind)
-        local entry = { made = ok, frame = ok and frame or nil, err = not ok and tostring(frame) or nil }
-        if ok then
-            pcall(frame.Show, frame)
-            entry.methods = Methods(frame, self.MODEL_METHODS)
-            entry.setUnit = Text(Call(frame, "SetUnit", "player"))
-            if kind == "DressUpModel" then
-                entry.undress = Text(Call(frame, "Undress"))
-                entry.tryOn = link and Text(Call(frame, "TryOn", link)) or "no worn item to try"
-            end
-        end
-        found[kind] = entry
-    end
-
-    local okScene, scene = self:LooksFrame("ModelScene")
-    local sceneEntry = { made = okScene, err = not okScene and tostring(scene) or nil }
-    if okScene then
-        pcall(scene.Show, scene)
-        local okActor, actor = Call(scene, "CreateActor")
-        if okActor and actor then
-            sceneEntry.actor = actor
-            sceneEntry.methods = Methods(actor, self.ACTOR_METHODS)
-            sceneEntry.setUnit = Text(Call(actor, "SetModelByUnit", "player"))
-            sceneEntry.tryOn = link and Text(Call(actor, "TryOn", link)) or "no worn item to try"
-        else
-            sceneEntry.actorErr = Text(okActor, actor)
-        end
-    end
-    found.ModelScene = sceneEntry
-
-    -- The target: a player, which class, and can we inspect them.
-    local target = {}
-    if Has("UnitIsPlayer") then
-        local ok, isPlayer = pcall(UnitIsPlayer, "target")
-        target.isPlayer = ok and isPlayer == true
-        target.read = ok
-    end
-    if target.isPlayer then
-        if Has("UnitClass") then
-            local okMine, mineFile = pcall(function() return select(2, UnitClass("player")) end)
-            local okTheirs, theirFile = pcall(function() return select(2, UnitClass("target")) end)
-            target.sameClass = okMine and okTheirs and mineFile ~= nil and mineFile == theirFile
-            target.class = okTheirs and tostring(theirFile) or "unreadable"
-        end
-        if Has("CanInspect") then
-            target.canInspect = Text(pcall(CanInspect, "target"))
-        end
-        target.gearBefore = GearSummary("target")
-        if Has("NotifyInspect") then
-            ns.RegisterEvent(self, "INSPECT_READY", function(_, _, guid)
-                found.inspectReady = Text(true, guid)
-                -- Read right away too: another addon may let go of the
-                -- inspect before the report runs.
-                found.gearAtReady = GearSummary("target")
-            end)
-            target.notify = Text(pcall(NotifyInspect, "target"))
-        end
-    end
-    found.target = target
-    if Has("IsInInstance") then found.instance = Text(pcall(IsInInstance)) end
-
-    ns.Print("probe looks: checking, the report comes in a moment.")
-    local function Report() ns.KeepCheck("probe looks", Probe.LooksReport, Probe) end
-    if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
-        C_Timer.After(self.LOOKS_WAIT, Report)
-    else
-        Report()
-    end
-end
-
---- The report, once the models had time to load and the inspect to answer.
-function Probe:LooksReport()
-    local found = self.looks or {}
-    ns.Print("probe looks: Try It On and Another Player's Gear")
-
-    local present, missing = {}, {}
-    for _, name in ipairs(self.LOOKS_CALLS) do
-        if Has(name) then present[#present + 1] = name else missing[#missing + 1] = name end
-    end
-    Line("looks has", #present > 0 and table.concat(present, ", ") or "none of them")
-    Line("looks missing", #missing > 0 and table.concat(missing, ", ") or "nothing")
-    local frames = {}
-    for _, name in ipairs(self.LOOKS_FRAMES) do
-        frames[#frames + 1] = name .. (rawget(_G, name) ~= nil and " yes" or " no")
-    end
-    Line("game frames", table.concat(frames, ", "))
-    Line("worn item tried", Plain(found.link))
-
-    for _, kind in ipairs({ "DressUpModel", "PlayerModel" }) do
-        local entry = found[kind] or {}
-        if not entry.made then
-            Line(kind, "could not be made: " .. tostring(entry.err))
-        else
-            Line(kind, "made; " .. entry.methods)
-            Line("  SetUnit player", entry.setUnit)
-            if entry.undress then Line("  Undress", entry.undress) end
-            if entry.tryOn then Line("  TryOn", entry.tryOn) end
-            -- A model file means a body loaded; 0 or nil means nothing drew.
-            Line("  model file", Text(Call(entry.frame, "GetModelFileID")))
-            pcall(entry.frame.Hide, entry.frame)
-        end
-    end
-
-    local scene = found.ModelScene or {}
-    if not scene.made then
-        Line("ModelScene", "could not be made: " .. tostring(scene.err))
-    elseif not scene.actor then
-        Line("ModelScene", "made, but no actor: " .. tostring(scene.actorErr))
-    else
-        Line("ModelScene", "made, actor " .. scene.methods)
-        Line("  SetModelByUnit", scene.setUnit)
-        Line("  TryOn", scene.tryOn)
-        Line("  model file", Text(Call(scene.actor, "GetModelFileID")))
-    end
-    if self.looksFrames and self.looksFrames.ModelScene then
-        pcall(self.looksFrames.ModelScene.Hide, self.looksFrames.ModelScene)
-    end
-
-    local target = found.target or {}
-    if not target.isPlayer then
-        Line("inspect", target.read == false and "target not readable"
-            or "no player targeted (target a player of your class and run it again)")
-    else
-        Line("target", ("player, class %s, %s"):format(tostring(target.class),
-            target.sameClass and "same class as you" or "not your class"))
-        Line("  CanInspect", target.canInspect or "no CanInspect")
-        Line("  NotifyInspect", target.notify or "no NotifyInspect")
-        Line("  inspect ready", found.inspectReady or "no answer in " .. self.LOOKS_WAIT .. " seconds")
-        Line("  gear before", target.gearBefore or "not read")
-        Line("  gear at ready", found.gearAtReady or "no answer")
-        local summary, first = GearSummary("target")
-        Line("  gear after", summary)
-        Line("  target still there", Has("UnitExists") and Text(pcall(UnitExists, "target")) or "no UnitExists")
-        if Has("C_PaperDollInfo.GetInspectItemLevel") then
-            Line("  their item level", Text(pcall(C_PaperDollInfo.GetInspectItemLevel, "target")))
-        end
-        if first then
-            local stats = self:ItemStats(first)
-            Line("  their stats read", stats and next(stats) and "yes" or "no")
-        end
-        if Has("GetInspectSpecialization") then
-            Line("  their spec", Text(pcall(GetInspectSpecialization, "target")))
-        end
-        ns.UnregisterEvent(self, "INSPECT_READY")
-        -- Let go of the inspect, unless the game's own inspect window is open.
-        local inspect = rawget(_G, "InspectFrame")
-        local shown = inspect and select(2, pcall(inspect.IsShown, inspect))
-        if not shown and Has("ClearInspectPlayer") then pcall(ClearInspectPlayer) end
-    end
-    Line("in instance", found.instance or "unknown")
+    Line("map pin", ns.Waypoints:CanPin() and ("can pin; this zone's map " .. tostring(mapID or "not found") .. takes)
+        or "this client cannot pin")
+    -- Target a vendor (or any NPC) before probing to see what would be kept.
+    local spots = ns.NPCSpots
+    local zone, x, y, mapID = spots:Here()
+    Line("standing at", zone and ("%s (%s, %s), map %s"):format(zone, x, y, tostring(mapID))
+        or "not readable here (inside an instance?)")
+    local seen = spots:Read("target")
+    Line("target NPC", seen and ("%s, ID %d"):format(seen.name or "unnamed", seen.npcID)
+        or "none (target an NPC to see its ID)")
+    Line("vendor spots learned", spots:Count())
+    Line("vendor prices learned", spots:PriceCount())
+    local ok, text = pcall(ns.ClassTraining.ProbeText, ns.ClassTraining)
+    Line("class training", ok and text or "error")
 end
 
 ns.RegisterHiddenCommand("probe", function(rest)
-    if (rest or ""):lower():match("^%s*looks") then
-        Probe:Looks()
-        return
-    end
     ns.KeepCheck("probe", Probe.Run, Probe)
 end)

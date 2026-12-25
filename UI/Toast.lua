@@ -83,18 +83,11 @@ local function Shown(object)
     return ok and shown == true
 end
 
-local function GlassOn()
-    local Glass = ns.GlassLook
-    if not (Glass and type(Glass.On) == "function") then return false end
-    local ok, on = pcall(Glass.On)
-    return ok and on == true
-end
-
 --- The red close gem, inside the top right corner.
 local function CloseGem(frame)
     local close
     local Titan = ns.Titanforged
-    if GlassOn() and Titan then
+    if ns.GlassLook.On() and Titan then
         -- The glass look frames it: a glass body, shadow and glass gem.
         local trim = Titan:Dress(frame, { close = function() Toast:Dismiss() end })
         close = trim and rawget(trim, "closeButton")
@@ -162,8 +155,6 @@ function Toast:Build()
     local text = Theme.CreateLabel(frame, "small", "good")
     text:SetPoint("TOPLEFT", item, "BOTTOMLEFT", 0, -LINE_GAP)
     self.text = text
-    -- The banner's title; the second line when it carries no worth.
-    self.title = text
 
     -- An upgrade in the bags can be put on from here, out of combat.
     local wear = Widgets.CreateButton(frame, L["Put It On"], function()
@@ -468,7 +459,6 @@ end
 function Toast.Stale(banner)
     if type(banner) ~= "table" or banner.wear ~= true or not banner.link then return false end
     local Wear, Compare = ns.Wear, ns.Compare
-    if not (Wear and type(Wear.Find) == "function") then return false end
     local found, bag = pcall(Wear.Find, banner.link)
     if found and bag == nil then return true end
     if banner.gain ~= true or not (Compare and type(Compare.JudgeCarried) == "function") then return false end
@@ -514,7 +504,6 @@ function Toast.SlotButton(bag, slot)
         if ok and type(button) == "table" and Shown(button) then return button end
     end
     local Bags = ns.BagIcons
-    if not (Bags and type(Bags.Frames) == "function") then return nil end
     for _, frame in ipairs(Bags:Frames()) do
         if Shown(frame) then
             for _, button in ipairs(Bags:Buttons(frame)) do

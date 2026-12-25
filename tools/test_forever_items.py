@@ -5,7 +5,6 @@ import shutil
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from forever_items import ALL_CLASSES, differences, mask, read_items, read_table, render  # noqa: E402
 
 checks = 0

@@ -27,7 +27,6 @@ local function LoadHunter(ranks, spell, opts)
     local ns = env.Load()
     _G.UnitClass = function() return opts.class or "HUNTER", opts.class or "HUNTER" end
     env.InstallItems(ITEMS, {}, {}, 60)
-    _G.GetNumTalentTabs, _G.GetTalentTabInfo = nil, nil
     _G.UnitRace = function() return "Orc", "Orc", 2 end
     local layout = {
         [CAREFUL] = { posX = CAREFUL, posY = 0, ranksPurchased = ranks, activeEntry = { entryID = 1 } },
@@ -121,5 +120,4 @@ end
 ns.Weights:ForgetPoints()
 suite.check("new points count once the talents change", ns.Weights:ForPlayer().intellect > plain.intellect)
 
-_G.C_ClassTalents, _G.C_Traits, _G.C_Spell = nil, nil, nil
 suite.done()

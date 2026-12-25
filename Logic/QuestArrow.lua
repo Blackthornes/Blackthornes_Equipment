@@ -51,36 +51,7 @@ QuestArrow.REFRESH_FREE = 2
 -- Map types, as the client numbers them (Enum.UIMapType).
 local CONTINENT = 2
 
--- What a pcall gave, without its first word. The reads below make no table or
--- function of their own: some run many times a second.
-local function Passed(ok, ...)
-    if not ok then return nil end
-    return ...
-end
-
-local function Read(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    return Passed(pcall(fn, ...))
-end
-
-local function CopyText(value)
-    if type(value) == "string" and value ~= "" then return value .. "" end
-end
-
-local function Plain(value)
-    local ok, copy = pcall(CopyText, value)
-    return ok and copy or nil
-end
-
-local function CopyNumber(value)
-    local number = tonumber(value)
-    if number and number == number then return number + 0 end
-end
-
-local function Number(value)
-    local ok, copy = pcall(CopyNumber, value)
-    return ok and copy or nil
-end
+local Read, Plain, Number = ns.Read, ns.Plain, ns.Number
 
 local function Map() return type(_G.C_Map) == "table" and _G.C_Map or nil end
 
@@ -289,12 +260,8 @@ function QuestArrow:AimAtQuest(questID, title, place)
         place = { zone = place.zone, x = tonumber(place.x), y = tonumber(place.y), name = place.name } }
     self.pinned, self.choice = nil, nil
     if not QuestArrow.IsOn() then
-        ns.db.questArrow = true
+        self:SetOn(true)
         ns.Print(L["quest arrow on. To hide it, click its red gem, type /beq arrow off or use Settings."])
-        for _, name in ipairs({ "SmallPanel", "QuestTab", "SettingsUI" }) do
-            local module = ns[name]
-            if module and module.OnQuestArrowChanged then pcall(module.OnQuestArrowChanged, module) end
-        end
     end
     if ns.QuestArrowUI and ns.QuestArrowUI.Claim then ns.QuestArrowUI:Claim() end
     self:Changed(false)
@@ -312,33 +279,6 @@ function QuestArrow:ForgetQuest(questID)
         self.free = nil
         self:Changed(true)
     end
-end
-
---- The next tab along that has a quest; it shows on the panel too. Nil when
---- no other tab has one.
-function QuestArrow:NextTab()
-    local upgrade = ns.UpgradeQuest
-    if not upgrade then return nil end
-    -- Pointing at a quest from the log: back to the upgrade quests.
-    if self.free then
-        self.free = nil
-        self:Changed(true)
-        if upgrade:Current() then return { key = upgrade:Tab() } end
-    end
-    local tabs = upgrade.TABS
-    local at = 1
-    for index, tab in ipairs(tabs) do
-        if tab.key == upgrade:Tab() then at = index end
-    end
-    for step = 1, #tabs - 1 do
-        local tab = tabs[(at - 1 + step) % #tabs + 1]
-        if upgrade:QuestOn(tab.key) then
-            upgrade:SelectTab(tab.key)
-            self:Changed(true)
-            return tab
-        end
-    end
-    return nil
 end
 
 --- The next place for the same quest. Nil when there is no other.
@@ -895,12 +835,7 @@ ns.TravelHost = {
     DB = function() return ns.db end,
     Owner = function() return ns.Alts and ns.Alts.PlayerGUID and ns.Alts.PlayerGUID() or nil end,
     ZoneOf = function(zone)
-        local name = zone
-        if type(zone) == "string" and ns.Waypoints and ns.Waypoints.DataZone then
-            local ok, english = pcall(ns.Waypoints.DataZone, ns.Waypoints, zone)
-            if ok and type(english) == "string" then name = english end
-        end
-        return ns.Travel.Defaults.ZoneOf(name)
+        return ns.Travel.Defaults.ZoneOf(ns.Waypoints:DataZone(zone))
     end,
     Here = function() return QuestArrow:Here() end,
     InInstance = function() return QuestArrow.Inside() end,

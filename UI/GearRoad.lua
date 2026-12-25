@@ -49,28 +49,18 @@ local ICON = 24
 local BAR = 96
 local GAIN = 64
 
-Road.MAX_LEVEL = MAX_LEVEL
-Road.MIDDLE = MIDDLE
-
 local ARMOR, MAIL, PLATE = 4, 3, 4
 
-local function Colored(key, text)
-    local r, g, b = Theme.Unpack(key)
-    return ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, text)
-end
+local Colored, Shown = Theme.Colored, Theme.Shown
 
-local function Shown(frame)
-    if not frame then return false end
-    local ok, shown = pcall(frame.IsShown, frame)
-    return ok and shown == true
-end
-
-local function TextHeight(label, fallback)
+--- A label's height, or `fallback` while the client gives none.
+function Road.TextHeight(label, fallback)
     local ok, height = pcall(label.GetStringHeight, label)
     if ok and type(height) == "number" and height > 0 then return height end
     local text = label:GetText()
     return (text and text ~= "") and fallback or 0
 end
+local TextHeight = Road.TextHeight
 
 --- Every slot the road walks, { slot, name }, in the character sheet's
 --- order (UI/MainWindow.lua).
@@ -78,16 +68,9 @@ local function Slots()
     return ns.UI and ns.UI.SLOTS or {}
 end
 
---- Does a piece wait on something (a level, a reputation, a crafter)?
---- Then it shows in amber, as everywhere else.
-local function Later(pick)
-    if ns.MyGear and ns.MyGear.Later then return ns.MyGear.Later(pick) end
-    return (pick.needs or pick.at or pick.remote) and true or false
-end
-
 --- The percent a pick shows, or nil for an empty slot.
 local function Percent(pick)
-    return Finder.Shown and Finder.Shown(pick.result) or nil
+    return Finder.Shown(pick.result)
 end
 
 local function GainText(pick)
@@ -137,24 +120,18 @@ function Road.Short(pick)
     local source = pick.sources and pick.sources[1]
     if not source then return "" end
     if source.kind == "dungeon" and source.dungeon then
-        return Finder.ShownZone and Finder.ShownZone(source.dungeon) or source.dungeon
+        return Finder.ShownZone(source.dungeon)
     end
-    return Finder.Label and Finder.Label(source) or ""
+    return Finder.Label(source)
 end
 
 --------------------------------------------------------------------------------
 -- Reading
 --------------------------------------------------------------------------------
 
---- Only the From boxes of Find Upgrades: the road shows gear for later on
---- purpose, so Only What I Can Get Now and This Zone Only don't apply.
-local function KindPass()
-    local FinderUI = ns.FinderUI
-    if not (FinderUI and FinderUI.KindFilter) then return nil end
-    return FinderUI:KindFilter()
-end
-
-local function Passing(pick, pass)
+--- A pick with only the sources the filters let through, or nil when none
+--- pass. A copy: the scan's own pick is left whole for the other pages.
+function Road.Passing(pick, pass)
     if not pass then return pick end
     local sources = pass(pick)
     if #sources == 0 then return nil end
@@ -195,7 +172,7 @@ function Road.Steps(found, level, pass, skipped)
         local slot = entry[1]
         local picks = {}
         for _, whole in ipairs(found and found.all and found.all[slot] or {}) do
-            local pick = not (skipped and skipped[whole.itemID]) and Passing(whole, pass) or nil
+            local pick = not (skipped and skipped[whole.itemID]) and Road.Passing(whole, pass) or nil
             if pick then picks[#picks + 1] = pick end
         end
         table.sort(picks, function(a, b)
@@ -432,19 +409,9 @@ function Road:BuildRow(index)
     local list = self.list
     local row = CreateFrame("Button", nil, list)
     row:SetHeight(ROW)
-    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-    row.background = Theme.Fill(row, row.restKey)
-    local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    line:SetPoint("BOTTOMLEFT")
-    line:SetPoint("BOTTOMRIGHT")
-    line:SetHeight(1)
-    line:SetColorTexture(Theme.Unpack("border", 0.6))
-    local edge = row:CreateTexture(nil, "ARTWORK")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(2)
-    edge:SetColorTexture(Theme.Unpack("accentHi", 0))
-    row.edge = edge
+    Theme.DressRow(row, index, 2)
+    row.edge:SetColorTexture(Theme.Unpack("accentHi", 0))
+    row.edge:Show()
 
     row.icon = Theme.CreateItemIcon(row, ICON)
     row.icon:SetPoint("LEFT", 10, 0)
@@ -458,9 +425,7 @@ function Road:BuildRow(index)
     row.button = Widgets.CreateButton(row, L["Make It My Quest"], function()
         local pick = rawget(row, "pick")
         if not pick then return end
-        local quest = ns.UpgradeQuest
-        local can, why = true, nil
-        if quest and quest.CanFollow then can, why = quest.CanFollow(pick) end
+        local can, why = ns.UpgradeQuest.CanFollow(pick)
         if can then
             if ns.FinderUI then ns.FinderUI:Follow(pick) end
         elseif why then
@@ -567,7 +532,7 @@ local function SetPiece(piece, step, anchor, width, card)
         return anchor
     end
     local pick = step.pick
-    local tone = Later(pick) and "warn" or "good"
+    local tone = ns.MyGear.Later(pick) and "warn" or "good"
     piece.name:SetWidth(width)
     piece.name:SetText(ns.Items.ShowLink(pick.link))
     piece.name:ClearAllPoints()
@@ -774,7 +739,7 @@ function Road:FillRow(row, step, index, width, top)
     row:SetPoint("TOPRIGHT", self.list, "TOPRIGHT", 0, -(HEAD + (index - 1) * ROW))
     Theme.SetItemIcon(row.icon, pick.link)
 
-    local tone = Later(pick) and "warn" or "good"
+    local tone = ns.MyGear.Later(pick) and "warn" or "good"
     local right = 10 + Width(row.button, 120) + 10 + GAIN + 10 + BAR + 12
     local left = 10 + ICON + 10
     local nameWidth = math.floor((width - left - right) * 0.34)
@@ -839,7 +804,7 @@ function Road:Present(found)
     local player = found and found.player or Finder:Player()
     local quest = ns.UpgradeQuest
     local skipped = quest and quest.Skipped and quest:Skipped() or {}
-    self.road = Road.Read(found, player, KindPass(), skipped)
+    self.road = Road.Read(found, player, ns.FinderUI:KindFilter(), skipped)
     self:Paint()
     return self.road
 end

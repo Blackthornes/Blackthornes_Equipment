@@ -90,9 +90,6 @@ worn[9] = nil
 suite.check("no mail on the wrists, leather wrists show", Verdict("item:13") == "upgrade", Verdict("item:13"))
 worn[1], worn[5] = nil, nil
 
--- Alts keep their own rule, untouched.
-suite.check("alts' check unchanged", Weights:IsBestArmor("WARRIOR", 40, ARMOR, MAIL, "INVTYPE_CHEST") == false)
-
 Compare:SetBestArmorOnly(false)
 suite.check("unticked clears it", ns.charDB.bestArmorOnly == nil)
 suite.check("cloth is back", Verdict("item:4") == "upgrade", Verdict("item:4"))

@@ -19,7 +19,7 @@
 -- A Main Spec piece this character has never worn is no way back: it is a
 -- new upgrade waiting in the bags (bug pass, 2026-12-01). Every piece
 -- seen worn is kept per character in `charDB.wornOnce` ({ [key] = true }
--- by SwitchGear.WornKey: the link without the level the game writes into
+-- by Items.SteadyKey: the link without the level the game writes into
 -- it; never rename it); the first time, what is carried and both outfits
 -- count too, so gear owned before the list began is known.
 --
@@ -66,6 +66,7 @@ local function Equipper()
     if type(fn) ~= "function" then fn = rawget(_G, "EquipItemByName") end
     return type(fn) == "function" and fn or nil
 end
+SwitchGear.Equipper = Equipper
 
 local function Store()
     local db = ns.charDB
@@ -135,16 +136,9 @@ function SwitchGear.Steps(target, only)
     return steps
 end
 
---- A piece's key in the list of pieces worn: its link without the level
---- and spec number the game writes into it (Items.SteadyKey), so a piece
---- worn at one level is still known at the next.
-function SwitchGear.WornKey(link)
-    return Items.SteadyKey(link)
-end
-
 --- Was this piece worn before? `known` is what WornOnce gave.
 function SwitchGear.WasWorn(known, link)
-    local key = SwitchGear.WornKey(link)
+    local key = Items.SteadyKey(link)
     return key ~= nil and type(known) == "table" and known[key] == true
 end
 
@@ -157,17 +151,17 @@ local function Steady(known)
     steadied = known
     local old = {}
     for link in pairs(known) do
-        if SwitchGear.WornKey(link) ~= link then old[#old + 1] = link end
+        if Items.SteadyKey(link) ~= link then old[#old + 1] = link end
     end
     for _, link in ipairs(old) do
         known[link] = nil
-        local key = SwitchGear.WornKey(link)
+        local key = Items.SteadyKey(link)
         if key then known[key] = true end
     end
 end
 
 --- The pieces this character has worn, { [key] = true } by
---- SwitchGear.WornKey, with what is worn now added. `targets` are outfits
+--- Items.SteadyKey, with what is worn now added. `targets` are outfits
 --- whose pieces count the first time. Ask with SwitchGear.WasWorn.
 function SwitchGear:WornOnce(...)
     local db = Store()
@@ -178,7 +172,7 @@ function SwitchGear:WornOnce(...)
         db.wornOnce = known
         for bag = 0, 4 do
             for slot = 1, Items:BagSize(bag) or 0 do
-                local key = SwitchGear.WornKey(Items:InBag(bag, slot))
+                local key = Items.SteadyKey(Items:InBag(bag, slot))
                 if key then known[key] = true end
             end
         end
@@ -186,7 +180,7 @@ function SwitchGear:WornOnce(...)
             local target = select(index, ...)
             if type(target) == "table" then
                 for _, link in pairs(target) do
-                    local key = type(link) == "string" and SwitchGear.WornKey(link)
+                    local key = type(link) == "string" and Items.SteadyKey(link)
                     if key then known[key] = true end
                 end
             end
@@ -194,7 +188,7 @@ function SwitchGear:WornOnce(...)
     end
     Steady(known)
     for slot = 1, 19 do
-        local key = SwitchGear.WornKey(Items:WornNow(slot))
+        local key = Items.SteadyKey(Items:WornNow(slot))
         if key then known[key] = true end
     end
     return known
@@ -424,11 +418,6 @@ end
 
 function SwitchGear:AskAtDoors()
     return type(ns.db) == "table" and ns.db.swapAtDoors == true
-end
-
-function SwitchGear:SetAskAtDoors(on)
-    if type(ns.db) ~= "table" then return end
-    ns.db.swapAtDoors = on and true or nil
 end
 
 -- Every door in a zone, worked out once per zone: { { key, x, y } }.

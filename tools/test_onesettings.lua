@@ -175,7 +175,6 @@ end
 
 -- Step 5: the old pages are gone; the old ways in open the one window on
 -- the page that holds their rows now.
-suite.check("the old page builder is gone", ns.SettingsUI.pages == nil and ns.SettingsPages == nil)
 Window:Hide()
 ns.SettingsUI:Show()
 suite.check("Settings opens Equipment's pages", ns.SettingsUI:IsShown() and Window.addon == "equipment")

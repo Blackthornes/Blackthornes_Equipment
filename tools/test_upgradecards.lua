@@ -43,7 +43,6 @@ local MapPins = ns.MapPins
 MapPins.spotlight = nil
 suite.check("no marker, no click", MapPins:SpotClick("LeftButton") == nil)
 local aimed
-ns.QuestArrow = ns.QuestArrow or {}
 local oldAim = ns.QuestArrow.AimAtQuest
 ns.QuestArrow.AimAtQuest = function(_, id, name, place) aimed = { id, name, place } end
 MapPins.spotlight = { place = { zone = "Elwynn Forest", x = 40, y = 60 }, name = "Leather Vest", questID = 77 }
@@ -66,8 +65,6 @@ suite.check("no upgrade, no mark", MarkText(5) == nil)
 mark = { percent = 6, slot = 1 }
 local text = MarkText(5)
 suite.check("an upgrade shows its gain and slot", type(text) == "string" and text:find("+6%", 1, true) ~= nil)
--- Found 2026-11-24: the gain was cut short, not rounded, so the Log said
--- "+18%" where the tooltip and the panel said 19.
 mark = { percent = 18.6, slot = 1 }
 local okRound, rounded = pcall(MarkText, 5)
 suite.check("a gain is rounded like everywhere else",

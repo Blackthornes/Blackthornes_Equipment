@@ -60,13 +60,10 @@ end
 suite.check("no quest of the other side is open, in all the data", #leaks == 0, table.concat(leaks, ","))
 
 -- The dungeon quest lists and their counts.
-ns.Finder.Player = function() return HORDE end
-DQ:SetMyLevelOnly(false)
-DQ.version = (DQ.version or 0) + 1
 local function Shown(player)
     ns.Finder.Player = function() return player end
     local ids, wrong = {}, {}
-    local data = DQ:Build(true)
+    local data = DQ:Build()
     local counted = 0
     for _, dungeon in ipairs(data.dungeons) do
         counted = counted + dungeon.all

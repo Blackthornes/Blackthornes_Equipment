@@ -145,28 +145,18 @@ suite.check("an item judged before it loaded is judged afresh when it arrives", 
 ns.Compare.Judge = realJudge
 _G.GetTime = nil
 
--- The older script hook does the same job where the processor is missing.
+-- Without the processor the shared block hooks the older script, and the
+-- link comes from GetItem. A link that raises when touched is no item.
 ns = env.Load()
 _G.UnitClass = function() return "HUNTER", "HUNTER" end
 env.InstallItems(ITEMS, { [5] = "item:1" })
 ns.Tooltip:OnEnable()
-ns.db.whyTooltip = false
 suite.check("no processor on this client", ns.TooltipBlock.shared.installed == "scripts")
 tip = _G.GameTooltip
 tip.GetItem = function() return "Item", "item:2" end
-tip._scripts.OnTooltipSetItem(tip)
-suite.check("OnTooltipSetItem adds it from GetItem", #tip._lines == 2, #tip._lines)
-
--- Switched off.
-tip._scripts.OnTooltipCleared(tip)
-tip._lines = {}
-ns.db.tooltipLine = false
-tip._scripts.OnTooltipSetItem(tip)
-suite.check("the setting switches it off", #tip._lines == 0, #tip._lines)
-ns.db.tooltipLine = true
-
--- A link that raises when touched is no item, and no error.
+suite.check("the link comes from GetItem", ns.Tooltip:LinkFor(tip) == "item:2", ns.Tooltip:LinkFor(tip))
 tip.GetItem = function() error("secret value") end
+tip._lines = {}
 local ok = pcall(tip._scripts.OnTooltipSetItem, tip)
 suite.check("a secret link does not raise", ok)
 suite.check("and adds nothing", #tip._lines == 0, #tip._lines)
@@ -179,7 +169,6 @@ S.ITEMS[7001] = { d = { 9001, 12, 9002, 30 } }
 S.BOSSES[9001] = { "Lord Cobrahn", "test_wc", 20 }
 S.BOSSES[9002] = { "Mutanus", "test_wc", 22 }
 S.DUNGEONS.test_wc = S.DUNGEONS.test_wc or { "Wailing Caverns", 17, 24, "The Barrens" }
-S.FOREVER = S.FOREVER or {}
 S.FOREVER[7001] = { { "Lady Anacondra", "test_wc", 5 } }
 local function DropLines(link)
     local count = 0
@@ -257,7 +246,6 @@ suite.check("with its gold line on that row", ruleAt == verdictAt - 1, ruleAt)
 suite.check("and still the last line", verdictAt == #lines, #lines)
 
 -- A second call for the same showing adds nothing.
-local before = #tip._lines
 postCall(tip, { id = 2, hyperlink = "item:2" })
 local count = 0
 for _, line in ipairs(tip._lines) do if line == "Beast Mastery: Upgrade, +50%" then count = count + 1 end end

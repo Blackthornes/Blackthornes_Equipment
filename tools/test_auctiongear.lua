@@ -176,11 +176,9 @@ suite.check("words for how long ago", AG.Ago(clock - 60) == "1 minute" and AG.Ag
     and AG.Ago(clock - 86400) == "1 day")
 
 -- 7.
-local function Steps(n) for _ = 1, n or 20 do if env.RunFrames then env.RunFrames(1) end end end
 changes = Finder.changes or 0
 scannedAt = clock - 300
 watchers[1]({ items = 1 })
-Steps()
 suite.check("the new scan was read without being asked", rawget(AG, "ids") ~= nil and AG.reading == nil
     and table.concat(AG:IDs(), ",") == "3001")
 suite.check("the same gear at the same prices starts no new look", (Finder.changes or 0) == changes,
@@ -194,27 +192,22 @@ notes = Find.sheetNotes:GetText()
 suite.check("and so does the sheet", Find.sheetScanTip == "2 for sale at your last scan, 5 minutes ago.", Find.sheetScanTip)
 onSale[3001] = { price = 39000, count = 2, seen = clock - 300 }
 watchers[1]({ items = 1 })
-Steps()
 suite.check("a new price looks for upgrades again", (Finder.changes or 0) > changes)
 changes = Finder.changes or 0
 onSale[3001] = { price = 39000, count = 3, seen = clock - 300 }
 watchers[1]({ items = 1 })
-Steps()
 suite.check("so does a new count", (Finder.changes or 0) > changes)
 changes = Finder.changes or 0
 onSale[3002] = { price = 7500, count = 1, seen = clock - 300 }
 watchers[1]({ items = 1 })
-Steps()
 suite.check("and a new piece, which joins the list", (Finder.changes or 0) > changes and Listed() == "3001,3002",
     Listed())
 changes = Finder.changes or 0
 onSale[3004] = { price = 90, count = 44, seen = clock - 300 }
 watchers[1]({ items = 1 })
-Steps()
 suite.check("cloth changing price starts no look", (Finder.changes or 0) == changes)
 local before = reads
 watchers[1]({ items = 1 })
-Steps()
 suite.check("each scan asks Tradeskills once", reads - before == 1, reads - before)
 
 -- 6.

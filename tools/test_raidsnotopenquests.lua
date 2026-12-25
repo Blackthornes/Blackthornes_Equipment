@@ -116,7 +116,6 @@ ns.RollData.ITEMS = {}
 ns.db.questLevelsAbove = Finder.QUEST_LEVELS_ANY
 
 local player = Finder:Player()
-player.level = 60
 local function Kinds(itemID)
     local kinds = {}
     for _, source in ipairs(Finder:SourcesFor(itemID, player)) do kinds[#kinds + 1] = source.kind end
@@ -147,12 +146,10 @@ suite.check("with those left out, no bracers wait", found.slots[9] == nil)
 suite.check("so the enchant pick does not wait on a raid not open", not ns.Enchants:UpgradeWaits(9))
 
 -- 7.
-local was = Finder.RAIDS_NOT_OPEN
 Finder.RAIDS_NOT_OPEN = {}
 suite.check("an open raid's listed quest gives its source", Kinds(1102) == "quest", Kinds(1102))
 suite.check("and the one after it", Kinds(1103) == "quest", Kinds(1103))
 suite.check("and its named quest", Kinds(1101) == "quest", Kinds(1101))
 suite.check("and its crafted gear", Kinds(1201) == "craft", Kinds(1201))
-Finder.RAIDS_NOT_OPEN = was
 
 suite.done()

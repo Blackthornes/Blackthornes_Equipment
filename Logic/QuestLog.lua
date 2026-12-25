@@ -5,15 +5,8 @@
 -- map, open the quest, share it, abandon it, and the quest item buttons.
 --
 -- The game's own tracker is never moved or taken over; this reads the log
--- and draws its own list. Two ways of reading the log are tried, newest
--- first, since Forever is a retail client running Classic's world:
+-- and draws its own list.
 --
---   * C_QuestLog.GetNumQuestLogEntries / GetInfo / GetQuestObjectives,
---     tracking with C_QuestLog.AddQuestWatch (by quest ID).
---   * GetNumQuestLogEntries / GetQuestLogTitle / GetQuestLogLeaderBoard,
---     tracking with AddQuestWatch (by log index).
---
--- Neither has been seen on Forever yet; /beq probe lists which are there.
 -- Every value the client hands back is copied inside a pcall, because
 -- instances hand out secret values that raise when touched.
 --
@@ -27,36 +20,7 @@ local L = ns.L
 
 local QuestLog = ns.NewModule("QuestLog")
 
--- What a pcall gave, without its first word. The reads below make no table or
--- function of their own: some run many times a second.
-local function Passed(ok, ...)
-    if not ok then return nil end
-    return ...
-end
-
-local function Read(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    return Passed(pcall(fn, ...))
-end
-
-local function CopyText(value)
-    if type(value) == "string" and value ~= "" then return value .. "" end
-end
-
-local function Plain(value)
-    local ok, copy = pcall(CopyText, value)
-    return ok and copy or nil
-end
-
-local function CopyNumber(value)
-    local number = tonumber(value)
-    if number and number == number then return number + 0 end
-end
-
-local function Number(value)
-    local ok, copy = pcall(CopyNumber, value)
-    return ok and copy or nil
-end
+local Read, Plain, Number = ns.Read, ns.Plain, ns.Number
 
 local function CopyFlag(value)
     if value == nil then return nil end
@@ -348,27 +312,6 @@ function QuestLog.HandIn(quest)
     local upgrade = ns.UpgradeQuest
     local ends = quest.questID and upgrade and upgrade.Ender and upgrade.Ender(quest.questID)
     return ends and ends.hand and ends.hand.name or nil
-end
-
---- Quests the upgrade quests lead through: { [questID] = item link } for
---- every tab's quest reward and the quests before it in its chain.
-function QuestLog.ForUpgrades()
-    local found = {}
-    local upgrade = ns.UpgradeQuest
-    if not (upgrade and upgrade:IsEnabled()) then return found end
-    for _, quest in pairs(upgrade:Quests()) do
-        local source = type(quest) == "table" and quest.source
-        if type(source) == "table" and source.kind == "quest" and source.questID then
-            found[source.questID] = quest.link or true
-            local ok, chain = pcall(ns.Finder.Chain, ns.Finder, source.questID)
-            if ok and type(chain) == "table" then
-                for _, before in ipairs(chain) do
-                    if before.questID then found[before.questID] = quest.link or true end
-                end
-            end
-        end
-    end
-    return found
 end
 
 --------------------------------------------------------------------------------

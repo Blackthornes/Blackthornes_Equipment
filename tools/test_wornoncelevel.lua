@@ -34,9 +34,6 @@ local ITEMS = {
     -- In the bank: a chest a little worse than the Resto set's.
     ["item:20"] = { loc = "INVTYPE_CHEST", class = ARMOR, subclass = LEATHER,
         stats = { ITEM_MOD_STRENGTH_SHORT = 3, ITEM_MOD_INTELLECT_SHORT = 8, ITEM_MOD_SPIRIT_SHORT = 14 } },
-    -- On offer: a better polearm for Feral, and a better Resto chest.
-    ["item:21"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = POLEARM, stats = Feral(24) },
-    ["item:22"] = { loc = "INVTYPE_CHEST", class = ARMOR, subclass = LEATHER, stats = Resto(20) },
 }
 
 local FERAL_ON = { [5] = "item:1", [1] = "item:2", [16] = "item:3" }
@@ -78,13 +75,6 @@ local function WearFeral() Wear(FERAL_ON, RESTO_BAGS, { 7, 25, 5 }) end
 local function WearResto() Wear(RESTO_ON, FERAL_BAGS, { 7, 5, 25 }) end
 
 local function Verdict(result) return type(result) == "table" and result.verdict or tostring(result) end
-local function Percent(result) return type(result) == "table" and tonumber(result.percent) or nil end
-local function Spoken(link, carried)
-    local lines = Tooltip.SpecLines(link, carried, (carried and Compare.JudgeCarried or Compare.Judge)(Compare, link))
-    if not lines then return "none" end
-    return lines[1].label .. " " .. lines[1].answer .. " / " .. lines[2].label .. " " .. lines[2].answer
-end
-
 
 -- Links as the game writes them, with the level and the spec number in.
 local LEVEL = 45

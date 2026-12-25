@@ -218,7 +218,6 @@ function MapPins:MakeSpot(canvas)
     local size = self.SPOT_SIZE
     local spot = CreateFrame("Frame", nil, canvas)
     spot:SetSize(size, size)
-    pcall(spot.EnableMouse, spot, false)
 
     local glow = spot:CreateTexture(nil, "BACKGROUND")
     glow:SetPoint("CENTER")

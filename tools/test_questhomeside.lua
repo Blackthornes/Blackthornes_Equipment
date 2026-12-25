@@ -23,7 +23,6 @@ _G.UnitFactionGroup = function() return "Horde", "Horde" end
 _G.UnitRace = function() return "Orc", "Orc", 2 end
 _G.GetRealZoneText = function() return "The Barrens" end
 env.InstallItems(ITEMS, {}, { [0] = {} }, 20)
-_G.UnitLevel = function() return 20 end
 _G.C_QuestLog = {
     IsQuestFlaggedCompleted = function() return false end,
     IsOnQuest = function() return false end,

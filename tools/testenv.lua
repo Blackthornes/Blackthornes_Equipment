@@ -107,7 +107,6 @@ local function Stub(fields)
     function frame:CreateTexture() return Stub() end
     function frame:CreateFontString() return Stub() end
 
-    function frame:SetMinMaxValues(low, high) self._min, self._max = low, high end
     function frame:SetValue(value) self._value = value end
     function frame:SetFrameStrata(value) self._strata = value end
     function frame:GetFrameStrata() return rawget(self, "_strata") or "MEDIUM" end
@@ -171,7 +170,6 @@ function env.InstallClient()
     -- own, so leaving GameFontNormal absent exercises that path.
     _G.GameFontNormal = nil
     _G.Settings = nil
-    _G.InterfaceOptions_AddCategory = nil
 
     _G.CreateFrame = function(_, name, parent)
         local frame = Stub()
@@ -197,7 +195,6 @@ function env.InstallClient()
     _G.UnitFactionGroup = nil
     _G.UnitRace = nil
     _G.C_Reputation = nil
-    _G.GetFactionInfoByID = nil
     _G.GetRealZoneText = nil
     _G.GetLocale = nil
     _G.GetInstanceInfo = nil
@@ -205,7 +202,6 @@ function env.InstallClient()
     _G.QuestFrame = nil
     _G.GossipFrame = nil
     _G.IsQuestFlaggedCompleted = nil
-    _G.C_SpellBook = nil
     _G.IsPlayerSpell = nil
     _G.IsSpellKnown = nil
     _G.GetNumSkillLines = nil
@@ -235,7 +231,6 @@ function env.InstallClient()
     _G.GetItemInfo = nil
     _G.GetItemInfoInstant = nil
     _G.TooltipDataProcessor = nil
-    _G.TooltipUtil = nil
     _G.C_TooltipInfo = nil
     _G.Enum = nil
     _G.C_Texture = nil
@@ -258,10 +253,7 @@ function env.InstallClient()
     _G.GetMoney = nil
     _G.C_MerchantFrame = nil
     _G.MerchantFrame = nil
-    _G.MerchantFrame_UpdateMerchantInfo = nil
-    _G.MerchantFrame_Update = nil
     _G.GetLootSlotLink = nil
-    _G.LootFrame_Update = nil
     for i = 1, 12 do _G["MerchantItem" .. i .. "ItemButton"] = nil end
     for i = 1, 4 do _G["LootButton" .. i] = nil end
     for _, slot in ipairs({ "Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist", "Hands",
@@ -385,7 +377,6 @@ function env.Load(locale)
     if ns.SharedChoices and type(ns.SharedChoices.board) == "table" then
         ns.SharedChoices.board.glassCard = true
     end
-    env.ns = ns
     return ns
 end
 

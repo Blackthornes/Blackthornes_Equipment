@@ -18,7 +18,6 @@ local ns = env.Load()
 _G.UnitClass = function() return "Hunter", "HUNTER", 3 end
 _G.UnitFactionGroup = function() return "Horde", "Horde" end
 _G.UnitRace = function() return "Tauren", "Tauren", 6 end
-_G.UnitLevel = function() return 26 end
 _G.GetRealZoneText = function() return "Ashenvale" end
 env.InstallItems(ITEMS, { [8] = "item:900" }, { [0] = {} }, 26)
 

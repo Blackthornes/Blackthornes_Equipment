@@ -130,7 +130,6 @@ suite.check("new talents or weapon skills judge them again", judges == 3, judges
 -- An item whose details have not arrived is asked again next time.
 ITEMS["item:1004"] = nil
 S.ITEMS[1004] = { 15, 15, 0, 0, 100, v = { 1, 0 } }
-judges = 0
 found = Finder:Scan()
 suite.check("an item not loaded yet is waited on", found.waiting == 1, found.waiting)
 suite.check("and asked for", Finder:Asked(1004) and not Finder:Asked(4242))
@@ -271,7 +270,7 @@ do
     local shared, own
     Finder:ScanInBackground(function(found) shared = found end)
     Finder:ScanSliced(nil, 0, function(found) own = found end)
-    suite.check("both scans are under way", Finder.SlicedNow() == 2, Finder.SlicedNow())
+    suite.check("both scans are under way", ns.Worker.Count() == 2, ns.Worker.Count())
     local most, turns = 0, 0
     while #frames > 0 and turns < 500 do
         local due = frames
@@ -282,7 +281,7 @@ do
         most = math.max(most, tick - before)
         turns = turns + 1
     end
-    suite.check("both scans finish", shared ~= nil and own ~= nil and Finder.SlicedNow() == 0)
+    suite.check("both scans finish", shared ~= nil and own ~= nil and ns.Worker.Count() == 0)
     suite.check("and find the same upgrades", shared.count == own.count and shared.count > 0, shared.count)
     suite.check("no frame took more than one scan's share", most <= 12, most)
     local row = ns.Perf.rows["Finder:background slice"]
@@ -419,7 +418,6 @@ do
     suite.check("an answer nobody asked for is left alone", Finder:OnItemAnswer(4242) == false)
     _G.C_Timer.After = realAfter
 
-    stales = 0
     Finder.carriedSeen = nil
     env.bags[0] = { [1] = "item:1001" }
     Finder:OnBags()
@@ -465,7 +463,6 @@ end
 --------------------------------------------------------------------------------
 
 do
-    local S = ns.Sources
     local realItems = S.ITEMS
     local items = {}
     for id, row in pairs(realItems) do items[id] = row end

@@ -32,36 +32,7 @@ local _, ns = ...
 
 local NPCSpots = ns.NewModule("NPCSpots")
 
--- What a pcall gave, without its first word. The reads below make no table or
--- function of their own: some run many times a second.
-local function Passed(ok, ...)
-    if not ok then return nil end
-    return ...
-end
-
-local function Read(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    return Passed(pcall(fn, ...))
-end
-
-local function CopyText(value)
-    if type(value) == "string" and value ~= "" then return value .. "" end
-end
-
-local function Plain(value)
-    local ok, copy = pcall(CopyText, value)
-    return ok and copy or nil
-end
-
-local function CopyNumber(value)
-    local number = tonumber(value)
-    if number and number == number then return number + 0 end
-end
-
-local function Number(value)
-    local ok, copy = pcall(CopyNumber, value)
-    return ok and copy or nil
-end
+local Read, Plain, Number = ns.Read, ns.Plain, ns.Number
 
 --- The NPC ID in a creature's GUID ("Creature-0-1-2-3-3079-0000A1B2C3"),
 --- or nil for players, pets and anything unreadable.
@@ -172,6 +143,7 @@ local function ItemIDFromLink(link)
     end)
     return ok and id or nil
 end
+NPCSpots.ItemIDFromLink = ItemIDFromLink
 
 --- One merchant slot as item ID, gold price in copper, stack size and
 --- whether the vendor has only a few (true or false), or nil when it is
@@ -270,12 +242,6 @@ function NPCSpots.VendorSide(unit)
     local faction = Plain(Read(_G.UnitFactionGroup, unit or "npc"))
     if faction == "Alliance" then return "A" end
     if faction == "Horde" then return "H" end
-    return "AH"
-end
-
-local function JoinSides(a, b)
-    if a == nil or a == b then return b end
-    if b == nil then return a end
     return "AH"
 end
 
@@ -380,7 +346,7 @@ function NPCSpots:LearnStock()
     end
     rec.name = seen.name or rec.name
     rec.zone, rec.x, rec.y = seen.zone, seen.x, seen.y
-    rec.side = JoinSides(rec.side, self.VendorSide("npc"))
+    rec.side = ns.QuestLearn.JoinSides(rec.side, self.VendorSide("npc"))
     local n = 0
     for itemID, row in pairs(fresh) do
         rec.items[itemID] = row
@@ -388,15 +354,6 @@ function NPCSpots:LearnStock()
     end
     if self:LayVendor(npcID, rec) and ns.Finder and ns.Finder.MarkStale then
         pcall(ns.Finder.MarkStale, ns.Finder)
-    end
-    return n
-end
-
---- How many vendors this account has learned gear from.
-function NPCSpots:VendorCount()
-    local n = 0
-    for _ in pairs(type(ns.db) == "table" and type(ns.db.learnedVendors) == "table" and ns.db.learnedVendors or {}) do
-        n = n + 1
     end
     return n
 end

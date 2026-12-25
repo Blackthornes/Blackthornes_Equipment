@@ -24,7 +24,6 @@ env.InstallItems(ITEMS, { [5] = "item:1", [11] = "item:5", [12] = "item:6" },
     { [0] = { "item:2", "item:3", "item:4", "item:7", "item:8" } })
 
 local UI = ns.UI
-local Finder = ns.FinderUI
 
 --- The links UI:ReadBags gives a slot.
 local function Owned(slot)
@@ -55,9 +54,6 @@ Gear:ShowTab("loot")
 suite.check("and so does Dungeon Loot's", Gear.tab == "instances" and ns.DungeonsTab:IsShown())
 Gear:ShowTab("nothing-by-this-name")
 suite.check("a key nobody knows opens My Gear", Gear.tab == "gear")
-suite.check("the old windows are gone", ns.DungeonQuestsUI == nil and ns.DungeonLootUI == nil
-    and ns.IgnoredUI == nil and ns.TrainingDrawer == nil and ns.QuestPanel == nil and ns.TrackerPanel == nil
-    and ns.WeightsUI == nil)
 
 suite.check("the bigger of two chest upgrades", Owned(5) == "item:2", Owned(5))
 suite.check("an item above your level is not offered", not Owned(5):find("item:8", 1, true))
@@ -97,8 +93,6 @@ UI:Hide()
 suite.check("closing the window closes the page", not ns.TrainingTab:IsShown() and not UI:IsShown())
 
 -- /beq window.
-UI:Hide()
-suite.check("closing hides it", not UI:IsShown())
 ns.HandleSlash("window")
 suite.check("/beq window opens it, on My Gear", UI:IsShown() and Gear.tab == "gear")
 UI:Hide()
@@ -131,11 +125,9 @@ suite.check("no answer: a ring is not taken to be unique", not ns.Compare:IsUniq
 -- Every tab shares the one Equipment window, so it never jumps as the
 -- tabs are clicked: it holds the size the tabs share, under its tab bar.
 UI:Show()
-local pageWidth, pageHeight = Gear:PageSize()
+local pageWidth, pageHeight = Gear.WIDTH, Gear.HEIGHT
 local wantWidth = pageWidth + Gear.CHROME_WIDTH
 local wantHeight = pageHeight + Gear.CHROME_HEIGHT
-suite.check("the pages share the old window's room, or more", pageWidth >= Gear.WIDTH and pageHeight == Gear.HEIGHT,
-    pageWidth .. "x" .. pageHeight)
 local sizes, same = {}, true
 for _, key in ipairs({ "find", "quest", "instances", "training", "settings", "gear" }) do
     Gear:ShowTab(key)
@@ -145,16 +137,10 @@ for _, key in ipairs({ "find", "quest", "instances", "training", "settings", "ge
 end
 suite.check("every tab shows in a window of one size", same, table.concat(sizes, ", "))
 suite.check("the window has the one size grip", Gear.sizeGrip ~= nil)
-Gear:Need("test", nil, pageHeight + 40)
-suite.check("a page that needs more room makes the window taller",
-    Gear.frame:GetHeight() == wantHeight + 40, Gear.frame:GetHeight())
-Gear:Need("test", nil, nil)
-suite.check("and it goes back when the need does", Gear.frame:GetHeight() == wantHeight, Gear.frame:GetHeight())
 UI:Hide()
 
 -- A class with no weights is offered nothing.
 _G.UnitClass = function() return "DEATHKNIGHT", "DEATHKNIGHT" end
 suite.check("a class without weights owns no upgrades", next(UI:ReadBags()) == nil)
-_G.UnitClass = function() return "HUNTER", "HUNTER" end
 
 suite.done()

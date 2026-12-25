@@ -37,9 +37,6 @@ import re
 import sys
 from pathlib import Path
 
-from lupa import lua51
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from classic_maps import MARK, forever_spot  # noqa: E402
 
 # Equippable inventory types, by item_template.InventoryType. Shirts (4),
@@ -217,8 +214,6 @@ def place(entry):
     if not coords:
         return None
     spots = [coords[i] for i in coords]
-    if not spots:
-        return None
     zones = collections.Counter(s[3] for s in spots)
     zone = zones.most_common(1)[0][0]
     for s in spots:
@@ -226,7 +221,6 @@ def place(entry):
             # Classic's numbers on Forever's own map (only Mulgore's differ).
             x, y = forever_spot(zone, float(s[1]), float(s[2]))
             return zone, round(x, 1), round(y, 1)
-    return None
 
 
 def faction_of(entry):
@@ -502,10 +496,6 @@ def main():
         for item, _, _, mincount, _ in creature_loot.get(loot_id, []):
             if mincount < 0:
                 ref_users[-mincount].add(uid)
-    for entries in creature_loot.values():
-        for _, _, _, mincount, _ in entries:
-            if mincount < 0:
-                ref_users[-mincount]   # make sure every reference is known
 
     bosses = {}   # npcID -> (name, dungeon key, level)
     for uid, m in where_map.items():

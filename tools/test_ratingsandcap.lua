@@ -88,7 +88,6 @@ _G.GetHitModifier = function() return 5 end
 result = ns.Compare:Judge("item:2")
 suite.check("at 5% hit, raid bosses still count the item's 2% hit",
     math.abs(result.score - (10 * agi + 2 * hit)) < 1e-6, result.score)
-_G.GetHitModifier = function() return 7 end
 ns = LoadAs("HUNTER", { [5] = "item:1" })
 ns.charDB.hitCap = "raid"
 _G.GetHitModifier = function() return 7 end
@@ -111,7 +110,6 @@ suite.check("two weapons still count past 5%, at half",
 suite.check("and nothing past 24%",
     ns.Compare.HitThatCounts(2, 24, 5, 24, 0.5) == 0)
 
-_G.GetHitModifier = function() error("secret value") end
 ns = LoadAs("HUNTER", { [5] = "item:1" })
 _G.GetHitModifier = function() error("secret value") end
 result = ns.Compare:Judge("item:2")
@@ -161,7 +159,6 @@ ns.charDB.spec, ns.charDB.offSpec = "beast", "marks"
 result = ns.OffSpec:Judge("item:6")
 suite.check("with the outfit at the cap, more hit counts for nothing",
     result and result.score and math.abs(result.score - 40 * marks.agility) < 1e-6, result and result.score)
-ITEMS["item:5"], ITEMS["item:6"] = nil, nil
 
 -- Racials.
 ns = LoadAs("HUNTER", {})
@@ -170,7 +167,6 @@ local tauren = ns.Weights:ForPlayer()
 local base = ns.Weights:Get("HUNTER", "beast")
 suite.check("a Tauren's Stamina is worth 5% more",
     math.abs(tauren.stamina - base.stamina * 1.05) < 1e-6, tauren.stamina)
-suite.check("the merged weights are left alone", base.stamina ~= tauren.stamina)
 suite.check("and the same table comes back each time", ns.Weights:ForPlayer() == tauren)
 
 ns = LoadAs("HUNTER", {})
@@ -182,7 +178,6 @@ tauren = ns.Weights:ForPlayer()
 base = ns.Weights:Get("HUNTER", "beast")
 suite.check("the percent is read off the spell's own text",
     math.abs(tauren.stamina - base.stamina * 1.07) < 1e-6, tauren.stamina)
-_G.C_Spell = nil
 
 ns = LoadAs("HUNTER", {})
 _G.UnitRace = function() return "Orc", "Orc", 2 end

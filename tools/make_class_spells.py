@@ -276,7 +276,6 @@ def main(argv):
             options[flag] = argv[index + 1]
             del argv[index:index + 2]
     spells = build(argv[0])
-    prices = None
     if options.get("--prices") and options.get("--learn"):
         prices = classic_prices(options["--prices"], options["--learn"])
     else:

@@ -26,6 +26,7 @@ local function TSQueueModule()
     if type(queue.Ensure) ~= "function" or type(queue.EnsureBuy) ~= "function" then return nil end
     return queue
 end
+TSQueue.Module = TSQueueModule
 
 --- Can the button do anything?
 function TSQueue:Available()
@@ -115,28 +116,6 @@ local function PlainName(itemID)
             or (GetItemInfo and GetItemInfo(itemID))
     end)
     return ok and type(name) == "string" and name or nil
-end
-
---- The button's tooltip: a title and what a click does.
-function TSQueue:Explain(source)
-    source = TSQueue.Fresh(source)
-    if not source then return L["Queue It"], nil end
-    local held = self:Holds(source.itemID)
-    if held and not CanQueueCraftNow(held, source) then
-        return L["In Tradeskills' queue"], L["Click to open Tradeskills on the Queue tab."]
-    end
-    local plan = TSQueue.Plan(source)
-    if plan == "craft" then
-        local who = source.state == "alt" and source.who and source.who[1]
-        return L["Queue the craft"],
-            who and L.Format("Adds it to Tradeskills' queue and its materials to the shopping list. %s makes it.", who)
-                or L["Adds it to Tradeskills' queue and its materials to the shopping list."]
-    elseif plan == "materials" then
-        return L["Queue the materials"],
-            L["Puts its materials on Tradeskills' shopping list for when you can make it."]
-    end
-    return L["Put it on the shopping list"],
-        L["Nobody on your account makes it, so it goes on Tradeskills' shopping list to buy."]
 end
 
 --- Every material of a crafted item onto the list to buy. Tied to its

@@ -18,9 +18,6 @@ local function LoadAs(class, points, shape)
             end
             return "Tree " .. tab, "icon", points[tab]
         end
-    else
-        _G.GetNumTalentTabs = nil
-        _G.GetTalentTabInfo = nil
     end
     return ns
 end
@@ -200,8 +197,6 @@ ns.Finder.stale = false
 Talents()
 suite.check("talents that can't be read hold no event back",
     ns.Finder.judgeGeneration ~= generation and ns.Finder.stale == true)
-
-_G.C_ClassTalents, _G.C_Traits = nil, nil
 
 -- Scoring.
 ns = LoadAs("HUNTER", nil)

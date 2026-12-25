@@ -88,8 +88,6 @@ local ROWS = 12
 -- How many pieces to go and get a slot shows; See All has the rest.
 local TOP = 3
 
-MyGear.TOP = TOP
-
 local MAIN_HAND, OFF_HAND = 16, 17
 
 -- The figure: seven down the left, seven down the right, three along the
@@ -103,27 +101,7 @@ local function Slots()
     return ns.UI and ns.UI.SLOTS or {}
 end
 
-local function Colored(key, text)
-    local r, g, b = Theme.Unpack(key)
-    return ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, text)
-end
-
-local function Shown(frame)
-    if not frame then return false end
-    local ok, shown = pcall(frame.IsShown, frame)
-    return ok and shown == true
-end
-
---- How tall a label's text runs at its width: the client's answer, else a
---- measure of its words.
-local function TextHeight(label, size, width)
-    local text = label:GetText() or ""
-    if text == "" then return 0 end
-    local ok, height = pcall(label.GetStringHeight, label)
-    if ok and type(height) == "number" and height > 0 then return height end
-    local lines = math.max(1, math.ceil(Theme.TextWidth(size, text) / math.max(1, width)))
-    return lines * ((Theme.sizes[size] or 10) + 2)
-end
+local Colored, Shown, TextHeight = Theme.Colored, Theme.Shown, Theme.TextHeight
 
 --- Does a piece wait on something (a level, a reputation, a crafter)? Then
 --- it shows in amber, as in the old list.
@@ -140,7 +118,7 @@ function MyGear.Badge(result)
 end
 
 --- The gain a row shows, as the old list words it.
-local function Gain(result)
+function MyGear.GainText(result)
     result = result or {}
     if result.empty then return L["empty slot"] end
     if result.percent then return ("%+d%%"):format(math.floor(result.percent + 0.5)) end
@@ -151,10 +129,6 @@ end
 -- Reading
 --------------------------------------------------------------------------------
 
---- Lay out what the page shows from a finder scan (nil before the first):
---- per slot what is worn, what you own that beats it, the best enchant and
---- the pieces to go and get, then the cards. Read once a look; every draw
---- after reads this.
 --- The better pieces in the bags by slot, judged once for each scan: gear
 --- coming or going makes a new scan, so asking again judges nothing. The
 --- character sheet's arrows read it too (UI/SlotUpgrades.lua).
@@ -179,18 +153,7 @@ function MyGear.Filter(found)
     return FinderUI:SourceFilter(found)
 end
 
---- A pick with only the sources the filters let through, or nil when none
---- pass. A copy: the scan's own pick is left whole for the other pages.
-local function Passing(pick, pass)
-    if not pass then return pick end
-    local sources = pass(pick)
-    if #sources == 0 then return nil end
-    if #sources == #(pick.sources or {}) then return pick end
-    local copy = {}
-    for key, value in pairs(pick) do copy[key] = value end
-    copy.sources = sources
-    return copy
-end
+local Passing = ns.GearRoad.Passing
 
 --- A slot's pieces to go and get, from a scan: those to wear now, then
 --- those for later, each best first and at most TOP. Only those Find
@@ -534,7 +497,7 @@ function MyGear:PaintCards(state)
     if pick then
         local tone = MyGear.Later(pick) and "warn" or "good"
         SetCard(cards.next, L["Next to Go Get"],
-            ns.Items.ShowLink(pick.link) .. "  " .. Colored(tone, Gain(pick.result)),
+            ns.Items.ShowLink(pick.link) .. "  " .. Colored(tone, MyGear.GainText(pick.result)),
             L["Show Me How"], function() MyGear:ShowMeHow() end, pick.link)
         cards.next.pick = pick
         shown[#shown + 1] = cards.next
@@ -561,7 +524,6 @@ function MyGear:PaintCards(state)
         if rule then rule:SetShown(index < #shown) end
         card:Show()
     end
-    self.cardsShown = #shown
     return #shown
 end
 
@@ -706,16 +668,6 @@ end
 --------------------------------------------------------------------------------
 -- The figure
 --------------------------------------------------------------------------------
-
---- A sorted heading's arrow: the house's small triangle, pointing up. A
---- gain's arrow is Widgets.CreateGainArrow.
-local function SortMark(parent, size)
-    local arrow = parent:CreateTexture(nil, "OVERLAY")
-    if ns.Titanforged then arrow:SetTexture(ns.Titanforged.MEDIA .. "SortArrow") end
-    arrow:SetSize(size, size)
-    pcall(arrow.SetTexCoord, arrow, 0, 1, 1, 0)
-    return arrow
-end
 
 local function Tint(texture, key)
     pcall(texture.SetVertexColor, texture, Theme.Unpack(key))
@@ -1152,8 +1104,7 @@ function MyGear:CharacterChanged()
     if self.state and self:View() ~= "list" and self.slotButtons then self:PaintFigure(self.state) end
 end
 
---- The spec drop-down as the character's choice stands (the old header's
---- way: UI/FinderWindow.lua, FinderUI:SyncSpec).
+--- The spec drop-down as the character's choice stands.
 function MyGear:SyncSpec()
     local choice, FinderUI = self.specChoice, ns.FinderUI
     if not (choice and FinderUI) then return end
@@ -1358,7 +1309,7 @@ function MyGear:BuildList()
         end
         label:SetText(head.text)
         button.label = label
-        local arrow = SortMark(button, 8)
+        local arrow = Theme.SortArrow(button, 8, true)
         if head.gain then arrow:SetPoint("RIGHT", label, "LEFT", -4, 0) else arrow:SetPoint("LEFT", label, "RIGHT", 4, 0) end
         arrow:Hide()
         button.arrow = arrow
@@ -1379,19 +1330,7 @@ function MyGear:BuildList()
         row:SetHeight(LIST_ROW)
         row:SetPoint("TOPLEFT", 2, -(LIST_HEAD + (index - 1) * LIST_ROW))
         row:SetPoint("TOPRIGHT", -2, -(LIST_HEAD + (index - 1) * LIST_ROW))
-        row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-        row.background = Theme.Fill(row, row.restKey)
-        local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-        line:SetPoint("BOTTOMLEFT")
-        line:SetPoint("BOTTOMRIGHT")
-        line:SetHeight(1)
-        line:SetColorTexture(Theme.Unpack("border", 0.6))
-        local edge = row:CreateTexture(nil, "ARTWORK")
-        edge:SetPoint("TOPLEFT")
-        edge:SetPoint("BOTTOMLEFT")
-        edge:SetWidth(3)
-        edge:Hide()
-        row.edge = edge
+        Theme.DressRow(row, index)
 
         local slot = Theme.CreateLabel(row, "small", "text")
         slot:SetPoint("LEFT", 8, 0)
@@ -1507,7 +1446,6 @@ local VIEWS = { figure = true, list = true, road = true }
 --- was picked).
 function MyGear:View()
     local view = ns.db and ns.db.myGearView
-    if view == "road" and not ns.GearRoad then return "figure" end
     return VIEWS[view] and view or "figure"
 end
 
@@ -1545,13 +1483,11 @@ function MyGear:PaintView()
         for _, card in pairs(self.cards) do card:Hide() end
         self:PlaceBody(0)
     end
-    if ns.GearRoad then
-        if road then
-            ns.GearRoad:Build(self.body, VIEW_ROW)
-            ns.GearRoad.frame:Show()
-        else
-            ns.GearRoad:Hide()
-        end
+    if road then
+        ns.GearRoad:Build(self.body, VIEW_ROW)
+        ns.GearRoad.frame:Show()
+    else
+        ns.GearRoad:Hide()
     end
     -- In glass the picked view is light gold and the others grey.
     local on, off = "good", "gilt"
@@ -1593,21 +1529,9 @@ function MyGear:BuildRow(index)
     local side = self.side
     local row = CreateFrame("Button", nil, side)
     row:SetHeight(ROW_MIN)
-    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-    row.background = Theme.Fill(row, row.restKey)
-
-    local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    line:SetPoint("BOTTOMLEFT")
-    line:SetPoint("BOTTOMRIGHT")
-    line:SetHeight(1)
-    line:SetColorTexture(Theme.Unpack("border", 0.6))
-
-    local edge = row:CreateTexture(nil, "ARTWORK")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(2)
-    edge:SetColorTexture(Theme.Unpack("accentHi", 0))
-    row.edge = edge
+    Theme.DressRow(row, index, 2)
+    row.edge:SetColorTexture(Theme.Unpack("accentHi", 0))
+    row.edge:Show()
 
     local icon = Theme.CreateItemIcon(row, ROW_ICON)
     icon:SetPoint("TOPLEFT", 10, -6)
@@ -1765,7 +1689,7 @@ function MyGear:FillRow(row, line, width)
         Theme.SetItemIcon(row.icon, piece.link)
         row.item:SetText(ns.Items.ShowLink(piece.link))
         row.under:SetText(piece.where ~= "bags" and ns.UI and ns.UI.WhereText(piece.where) or "")
-        local gain = Gain(result)
+        local gain = MyGear.GainText(result)
         if result.skill then
             gain = L.Format("Train: %s", gain)
             tone = "loss"
@@ -1817,7 +1741,7 @@ function MyGear:FillRow(row, line, width)
             under = Colored("warn", L.Format("You can wear it from level %d", pick.at)) .. "  " .. under
         end
         row.under:SetText(under)
-        local gain = Gain(pick.result)
+        local gain = MyGear.GainText(pick.result)
         local train = ns.WeaponSkills and ns.WeaponSkills:NeedsTraining(pick.link)
         if train then
             gain = L.Format("Train: %s", gain)
@@ -1844,7 +1768,6 @@ function MyGear:FillRow(row, line, width)
     return height
 end
 
-
 --------------------------------------------------------------------------------
 -- The backup weapon set (Logic/BackupWeapons.lua), at the foot of the
 -- slot's side while a hand is picked and "Backup Weapon Set:" is ticked
@@ -1852,17 +1775,12 @@ end
 
 local BACKUP_HEIGHT = 262
 local BACKUP_ROW = 40
-MyGear.BACKUP_HEIGHT = BACKUP_HEIGHT
 
 local function BackupRow(parent, index)
     local row = CreateFrame("Frame", nil, parent)
     row:SetHeight(BACKUP_ROW)
     row.background = Theme.Fill(row, index % 2 == 0 and "glassAlt" or "glass")
-    local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    line:SetPoint("BOTTOMLEFT")
-    line:SetPoint("BOTTOMRIGHT")
-    line:SetHeight(1)
-    line:SetColorTexture(Theme.Unpack("border", 0.6))
+    Theme.RowLine(row)
     local icon = Theme.CreateItemIcon(row, 24)
     icon:SetPoint("LEFT", 10, 0)
     row.icon = icon
@@ -2037,7 +1955,6 @@ end
 local STRIP_HEAD = 24
 local STRIP_ROW = 28
 local STRIP_HEIGHT = STRIP_HEAD + STRIP_ROW + 2
-MyGear.STRIP_HEIGHT = STRIP_HEIGHT
 
 local function StripPiece(parent)
     local piece = CreateFrame("Frame", nil, parent)
@@ -2057,23 +1974,13 @@ function MyGear:BuildStrip()
     local strip = CreateFrame("Button", nil, self.left)
     strip:SetHeight(STRIP_HEIGHT)
     strip.background = Theme.Fill(strip, "glass")
-    local line = strip:CreateTexture(nil, "BACKGROUND", nil, 1)
-    line:SetPoint("BOTTOMLEFT")
-    line:SetPoint("BOTTOMRIGHT")
-    line:SetHeight(1)
-    line:SetColorTexture(Theme.Unpack("border", 0.6))
+    Theme.RowLine(strip)
     local split = strip:CreateTexture(nil, "BACKGROUND", nil, 1)
     split:SetPoint("TOPLEFT", 0, -STRIP_HEAD)
     split:SetPoint("TOPRIGHT", 0, -STRIP_HEAD)
     split:SetHeight(1)
     split:SetColorTexture(Theme.Unpack("border", 0.6))
-    local edge = strip:CreateTexture(nil, "ARTWORK")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(3)
-    edge:SetColorTexture(Theme.Unpack("accent"))
-    edge:Hide()
-    strip.edge = edge
+    Theme.RowEdge(strip):SetColorTexture(Theme.Unpack("accent"))
 
     local label = Theme.CreateLabel(strip, "small", "gilt")
     label:SetPoint("TOPLEFT", 10, -6)
@@ -2338,12 +2245,10 @@ function MyGear:Build(area)
         { width = math.max(52, Theme.TextWidth("normal", L["List"]) + 24), height = 20 })
     listButton:SetPoint("LEFT", figureButton, "RIGHT", 6, 0)
     self.figureButton, self.listButton = figureButton, listButton
-    if ns.GearRoad then
-        local roadButton = Widgets.CreateButton(left, L["Road"], function() MyGear:SetView("road") end,
-            { width = math.max(52, Theme.TextWidth("normal", L["Road"]) + 24), height = 20 })
-        roadButton:SetPoint("LEFT", listButton, "RIGHT", 6, 0)
-        self.roadButton = roadButton
-    end
+    local roadButton = Widgets.CreateButton(left, L["Road"], function() MyGear:SetView("road") end,
+        { width = math.max(52, Theme.TextWidth("normal", L["Road"]) + 24), height = 20 })
+    roadButton:SetPoint("LEFT", listButton, "RIGHT", 6, 0)
+    self.roadButton = roadButton
     -- Gear Road's one hint; the figure has the color key there.
     local hint = Theme.CreateLabel(left, "tiny", "muted", "RIGHT")
     hint:SetPoint("TOPRIGHT", self.body, "TOPRIGHT", -4, -7)
@@ -2477,15 +2382,10 @@ end
 function MyGear:RefreshSoon()
     if not self:IsShown() or self.pending then return end
     self.pending = true
-    if C_Timer and C_Timer.After then
-        C_Timer.After(0.5, function()
-            MyGear.pending = false
-            MyGear:Refresh()
-        end)
-    else
-        self.pending = false
-        self:Refresh()
-    end
+    C_Timer.After(0.5, function()
+        MyGear.pending = false
+        MyGear:Refresh()
+    end)
 end
 
 --- Draw again from what was read: a tag or a button changed, no gear did.
@@ -2504,11 +2404,7 @@ end
 --- Is the page on screen? Not while its window is closed or folded, so
 --- nothing here runs then.
 function MyGear:IsShown()
-    local page = self.page
-    if not Shown(page) then return false end
-    local ok, visible = pcall(page.IsVisible, page)
-    if ok and type(visible) == "boolean" then return visible end
-    return true
+    return Theme.OnScreen(self.page)
 end
 
 --- Open on a slot (an Alt-click on the character sheet). The window is
@@ -2562,11 +2458,9 @@ function MyGear:OnEnable()
         if MyGear:IsShown() then return true end
         return type(before) == "function" and before() or false
     end
-    if type(Finder.WatchAnswers) == "function" then
-        Finder:WatchAnswers(function(again, done)
-            if again or done then MyGear:RefreshSoon() end
-        end)
-    end
+    Finder:WatchAnswers(function(again, done)
+        if again or done then MyGear:RefreshSoon() end
+    end)
 end
 
 if ns.GearWindow then ns.GearWindow:AddPage("gear", MyGear) end

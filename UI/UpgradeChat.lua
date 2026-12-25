@@ -37,14 +37,7 @@ local SETTLE = 3
 -- let go.
 local TRIES = 5
 
-local function Get(object, key) return object[key] end
-
-local function Field(object, key)
-    if type(object) ~= "table" then return nil end
-    local ok, value = pcall(Get, object, key)
-    if ok then return value end
-    return nil
-end
+local Field = ns.Field
 
 --- A banner's last line: how much better, and for which spec.
 local function ForWhom(result)
@@ -62,16 +55,11 @@ end
 --------------------------------------------------------------------------------
 
 --- How many are in one bag slot: the stack size when the client says, else 1.
-local SLOT_INFO, OLD_SLOT_INFO = { "C_Container.GetContainerItemInfo" }, { "GetContainerItemInfo" }
+local SLOT_INFO = { "C_Container.GetContainerItemInfo" }
 
 local function StackCount(bag, slot)
     local info = Items.Call(SLOT_INFO, bag, slot)
-    local count = Field(info, "stackCount")
-    if count == nil then
-        local _, legacy = Items.Call(OLD_SLOT_INFO, bag, slot)
-        count = legacy
-    end
-    local ok, number = pcall(tonumber, count)
+    local ok, number = pcall(tonumber, Field(info, "stackCount"))
     if ok and number and number > 0 then return number end
     return 1
 end

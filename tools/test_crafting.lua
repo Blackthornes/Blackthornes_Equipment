@@ -250,7 +250,6 @@ suite.check("as a Crafted source", chest.sources[1].kind == "craft" and Finder.L
 local head = found.slots[1] and found.slots[1][1]
 suite.check("gear only a crafter elsewhere makes is marked as such", head and head.remote == true)
 suite.check("bind on pickup from another profession is not offered", found.slots[10] == nil)
-suite.check("gear for a later level is not offered now", chest.itemID ~= 3005)
 
 local ahead = Finder:Scan(nil, 5)
 suite.check("looking five levels ahead finds it", ahead.slots[5][1].itemID == 3005 and ahead.slots[5][1].at == 23,

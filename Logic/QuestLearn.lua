@@ -52,36 +52,7 @@ local QuestLearn = ns.NewModule("QuestLearn")
 
 local REWARDS_MOST = 12
 
--- What a pcall gave, without its first word. The reads below make no table or
--- function of their own: some run many times a second.
-local function Passed(ok, ...)
-    if not ok then return nil end
-    return ...
-end
-
-local function Read(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    return Passed(pcall(fn, ...))
-end
-
-local function CopyText(value)
-    if type(value) == "string" and value ~= "" then return value .. "" end
-end
-
-local function Plain(value)
-    local ok, copy = pcall(CopyText, value)
-    return ok and copy or nil
-end
-
-local function CopyNumber(value)
-    local number = tonumber(value)
-    if number and number == number then return number + 0 end
-end
-
-local function Number(value)
-    local ok, copy = pcall(CopyNumber, value)
-    return ok and copy or nil
-end
+local Read, Plain, Number = ns.Read, ns.Plain, ns.Number
 
 --------------------------------------------------------------------------------
 -- Laying learned quests over the data
@@ -335,28 +306,11 @@ function QuestLearn.LetGo(shipped)
     end
 end
 
---- How many quests this account has learned.
-function QuestLearn:Count()
-    local n = 0
-    for _ in pairs(type(ns.db) == "table" and type(ns.db.learnedQuests) == "table" and ns.db.learnedQuests or {}) do
-        n = n + 1
-    end
-    return n
-end
-
 --------------------------------------------------------------------------------
 -- Reading the quest window
 --------------------------------------------------------------------------------
 
-local function ItemIDFromLink(link)
-    local ok, id = pcall(function()
-        if type(link) ~= "string" then return nil end
-        return tonumber(link:match("item:(%d+)"))
-    end)
-    return ok and id or nil
-end
-
-QuestLearn.ItemIDFromLink = ItemIDFromLink
+local ItemIDFromLink = ns.NPCSpots.ItemIDFromLink
 
 -- Equip slots that are not something to wear. This client gives every
 -- item that cannot be worn INVTYPE_NON_EQUIP_IGNORE, so potions and other

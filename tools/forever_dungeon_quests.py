@@ -45,13 +45,12 @@ import os
 import struct
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lupa import lua51  # noqa: E402
 
 import make_sources as ms  # noqa: E402
 from forever_drops import FOREVER_DUNGEONS, load_facts  # noqa: E402
 from forever_quests import drop_own_givers, keep_npcs, own_names  # noqa: E402
-from forever_npcs import READ_SAVE, lua_string, num, run_file  # noqa: E402
+from forever_npcs import lua_string, num, read_save, run_file  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT = os.path.join(ROOT, "Data", "ForeverDungeonQuests.lua")
@@ -173,14 +172,6 @@ def from_facts(facts, keys, known):
         if not row.get("level") and row.get("min"):
             row["level"] = row["min"]
     return {qid: row for qid, row in found.items() if qid in known}
-
-
-def read_save(lua, path):
-    with open(path, encoding="utf-8") as f:
-        db, why = lua.eval(READ_SAVE)(f.read())
-    if why:
-        print(f"could not read {path}: {why}", file=sys.stderr)
-    return db
 
 
 # The six capitals and six starting zones (Logic/QuestLearn.lua HOME_SIDES):

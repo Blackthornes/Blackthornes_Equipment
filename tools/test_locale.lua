@@ -68,5 +68,4 @@ suite.check("ruRU: a word with no line falls back to English",
 ns = env.Load("itIT")
 suite.check("a client in a language with no file shows English", ns.L["Find Upgrades"] == "Find Upgrades")
 
-_G.GetLocale = nil
 suite.done()

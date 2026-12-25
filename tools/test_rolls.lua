@@ -100,6 +100,5 @@ for _, line in ipairs(ns.Tooltip:MoreLines("item:4000::::::1")) do
     if line.key == "suffix" then suffixLines = suffixLines + 1 end
 end
 suite.check("and nothing with the setting off", suffixLines == 0, suffixLines)
-ns.db.suffixLine = true
 
 suite.done()

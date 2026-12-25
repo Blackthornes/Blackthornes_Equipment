@@ -131,10 +131,6 @@ do
     judged = 0
     Fire("GET_ITEM_INFO_RECEIVED", 9, true)
     suite.check("once it is known, it is not waited on again", judged == 0, judged)
-    ns.Compare.JudgeCarried = realJudge
-    ns.db.tooltipLine = true
-    env.bags[0][1] = "item:2"
-    ns.BagIcons:Refresh()
 end
 
 -- Classic's shape: numbered windows, named buttons, one update function.

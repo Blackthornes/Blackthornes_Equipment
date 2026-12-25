@@ -34,24 +34,11 @@ local state = {}
 -- What the answers were worked out for. Another class or race, or other
 -- data tables (the tests swap them), starts the list again.
 local madeFor
--- [inventory slot] = { itemID, ... }, made when asked for.
-local bySlot
 -- Every "skill" answer, so a skill learned clears only those.
 local waitingOnSkill = {}
 
 -- How many items were sorted this session (for the tests and the probe).
 GearList.sorted = 0
-
-local function HasBit(mask, bit)
-    return math.floor(mask / bit) % 2 == 1
-end
-
---- Does a class or race limit from the data let this bit in? The finder's
---- own test (Finder.Allows), so the list and a scan never disagree.
-local function Allows(mask, bit)
-    if type(mask) ~= "number" or type(bit) ~= "number" then return true end
-    return ns.Finder.Allows(mask, bit)
-end
 
 --- Start again when the character or the data tables are not the ones the
 --- answers were made for. Asked for every item, so nothing is built here.
@@ -68,7 +55,7 @@ local function Check(player)
         class = player.class, classBit = player.classBit, raceBit = player.raceBit,
         items = S.ITEMS, forever = S.FOREVER, crafts = crafts, client = ns.ForeverItems,
     }
-    state, bySlot, waitingOnSkill = {}, nil, {}
+    state, waitingOnSkill = {}, {}
     GearList.ready = nil
 end
 
@@ -79,12 +66,12 @@ local function Sort(itemID, player)
     -- The data's own limits first: they need nothing from the client.
     local S = ns.Sources
     local row = S and S.ITEMS and S.ITEMS[itemID]
-    if row and (not Allows(row[3], player.classBit) or not Allows(row[4], player.raceBit)) then
+    if row and (not ns.Finder.Allows(row[3], player.classBit) or not ns.Finder.Allows(row[4], player.raceBit)) then
         return false
     end
     local mask = Compare.ClassMask(itemID)
     local bit = Compare.CLASS_BITS[player.class]
-    if mask and mask > 0 and bit and not HasBit(mask, bit) then return false end
+    if mask and bit and not ns.Finder.Allows(mask, bit) then return false end
 
     local equipLoc, classID, subclassID = Items:Kind(itemID)
     if not equipLoc then return nil end
@@ -111,7 +98,6 @@ function GearList:State(itemID, player)
     if answer == nil then return nil end
     state[itemID] = answer
     if answer == "skill" then waitingOnSkill[itemID] = true end
-    if type(answer) == "string" and answer ~= "skill" then bySlot = nil end
     return answer
 end
 
@@ -131,7 +117,7 @@ end
 --- Forget every answer (the tests; nothing in play needs it).
 function GearList:Forget()
     madeFor = nil
-    state, bySlot, waitingOnSkill = {}, nil, {}
+    state, waitingOnSkill = {}, {}
     self.ready = nil
 end
 
@@ -156,17 +142,13 @@ local function EveryID()
     return ids
 end
 
---- Make the whole list on the frame worker. `done`, when given, is called
---- once it is ready. One making at a time.
-function GearList:Make(done)
+--- Make the whole list on the frame worker. One making at a time.
+function GearList:Make()
     local finder = ns.Finder
     local player = finder and finder:Player()
     if not player or self.making then return false end
     Check(player)
-    if self.ready then
-        if done then done() end
-        return true
-    end
+    if self.ready then return true end
     self.making = true
     ns.Worker:Run(function(pause)
         for _, itemID in ipairs(EveryID()) do
@@ -177,26 +159,8 @@ function GearList:Make(done)
     end, function()
         GearList.making = nil
         GearList.ready = true
-        if done then pcall(done) end
-    end, true, done == nil)
+    end, true, true)
     return true
-end
-
---- The gear the character can use in an inventory slot (1 to 19), as a
---- list of item IDs, lowest first. Only items sorted so far.
-function GearList:ForSlot(slot)
-    if not bySlot then
-        bySlot = {}
-        for itemID, answer in pairs(state) do
-            local slots = type(answer) == "string" and Compare.SLOTS[answer]
-            for _, into in ipairs(slots or {}) do
-                bySlot[into] = bySlot[into] or {}
-                bySlot[into][#bySlot[into] + 1] = itemID
-            end
-        end
-        for _, list in pairs(bySlot) do table.sort(list) end
-    end
-    return bySlot[slot] or {}
 end
 
 --- For /beq probe.

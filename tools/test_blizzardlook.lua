@@ -39,7 +39,6 @@ local function Region(parent)
     end
     region.SetShown = function(self, on) if on then self:Show() else self:Hide() end end
     region.IsShown = function(self) return self.shown end
-    region.IsVisible = function(self) return self.shown end
     region.SetAlpha = function(self, a) self.alpha = a end
     region.GetAlpha = function(self) return self.alpha end
     region.SetWidth = function(self, w)
@@ -54,9 +53,6 @@ local function Region(parent)
         if self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, h) end
     end
     region.SetColorTexture = function(self, r, g, b, a) self.color = { r, g, b, a or 1 } end
-    region.SetGradient = function(self, orientation, from, to)
-        self.gradient = { orientation, from, to }
-    end
     region.SetTextColor = function(self, r, g, b, a) self.textColor = { r, g, b, a } end
     region.SetText = function(self, text) self.text = text end
     region.GetText = function(self) return self.text end
@@ -93,15 +89,11 @@ local function Region(parent)
         self.points[#self.points + 1] = anchor
     end
     region.ClearAllPoints = function(self) self.points = {} end
-    region.GetNumPoints = function(self) return #self.points end
     region.GetPoint = function(self, index)
         local p = self.points[index or 1]
         if not p then return nil end
         return p[1], p[2], p[3], p[4], p[5]
     end
-    region.IsMouseOver = function(self) return self.mouseOver == true end
-    region.RegisterEvent = function(self, event) self.events[event] = true end
-    region.UnregisterEvent = function(self, event) self.events[event] = nil end
     region.regions = {}
     region.CreateTexture = function(self)
         local texture = Region(self)
@@ -114,7 +106,6 @@ local function Region(parent)
         return 1
     end
     region.SetVertexColor = function(self, r, g, b, a) self.vertex = { r, g, b, a } end
-    region.SetDesaturated = function(self, on) self.desaturated = on end
     region.CreateFontString = function(self) return Region(self) end
     region.GetParent = function(self) return self.parent end
     region.GetMinMaxValues = function(self) return self.min or 0, self.max or 0 end
@@ -123,8 +114,6 @@ local function Region(parent)
     region.SetValue = function(self, v) self.value = v end
     region.SetTexture = function(self, path) self.texture = path end
     region.SetTexCoord = function(self, ...) self.coords = { ... } end
-    region.SetRotation = function(self, radians) self.rotation = radians end
-    region.SetBlendMode = function(self, mode) self.blend = mode end
     region.SetFrameLevel = function(self, level) self.level = level end
     region.GetFrameLevel = function(self) return self.level or 1 end
 

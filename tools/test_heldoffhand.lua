@@ -36,7 +36,6 @@ local class = "ROGUE"
 _G.UnitClass = function() return class, class end
 env.InstallItems(ITEMS, { [16] = "item:1", [17] = "item:2" }, { [0] = { [1] = "item:3" } }, 11)
 _G.CanDualWield = nil
-env.InstallHooks()
 
 local Compare = ns.Compare
 local function Judge()

@@ -1,8 +1,6 @@
 -- Blackthornes Equipment -- UI/UpgradeQuestTab.lua
--- Upgrade Quest, the Equipment window's third tab (rework step 4, the
--- owner approved the mockup 2026-11-22): one home for going after gear.
--- It takes the place of the old quest panel's five tabs and Options
--- button, the Upgrade Hunts panel's lists and the Ignored window.
+-- Upgrade Quest, the Equipment window's third tab: one home for going
+-- after gear.
 --
 -- Four views along the top:
 --   Quest     each source's pick side by side on the left (Vendor, Quest,
@@ -12,13 +10,12 @@
 --   Tracking  the upgrades tracked, with where to get each.
 --   Done      the upgrades finished.
 --   Ignored   the upgrades ignored, with Restore and Restore All.
--- The options the old panel kept behind a button are in plain view:
+-- The options are in plain view:
 -- Upgrade Quest on or off, How You Gear Up, This Zone Only, Change on a
 -- New Zone, Solo Quests Only, Quest Level, and whether the small panel
 -- (UI/SmallPanel.lua) shows.
 --
--- Every control sets the same saved choice, through the same call, as the
--- old panel did. New saved key: the character's `upgradeQuestDoneList`
+-- Saved: the character's `upgradeQuestDoneList`
 -- (Logic/UpgradeQuest.lua), the upgrades finished from now on.
 --
 -- Nothing here judges gear or starts a scan: the page draws what the
@@ -52,40 +49,9 @@ local TURN_IN_ICON = [[Interface\GossipFrame\ActiveQuestIcon]]
 local VIEWS = { "quest", "tracking", "done", "ignored" }
 Tab.VIEWS = VIEWS
 
-local function Colored(key, text)
-    local r, g, b = Theme.Unpack(key)
-    return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
-        math.floor(b * 255 + 0.5), text)
-end
+local Colored, Shown, TextHeight = Theme.Colored, Theme.Shown, Theme.TextHeight
 
-local function Shown(frame)
-    if not frame then return false end
-    local ok, shown = pcall(frame.IsShown, frame)
-    return ok and shown == true
-end
-
-local function TextHeight(label, size, width)
-    local text = label:GetText() or ""
-    if text == "" then return 0 end
-    local ok, height = pcall(label.GetStringHeight, label)
-    if ok and type(height) == "number" and height > 0 then return height end
-    local lines = 0
-    for part in (text .. "\n"):gmatch("(.-)\n") do
-        local plain = part:gsub("|H.-|h", ""):gsub("|h", "")
-        lines = lines + math.max(1, math.ceil(Theme.TextWidth(size, plain) / math.max(1, width)))
-    end
-    return lines * ((Theme.sizes[size] or 10) + 2)
-end
-
-local function Tip(frame, title, words)
-    frame:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(title, Theme.Unpack("accent"))
-        if words then GameTooltip:AddLine(words, 1, 1, 1, true) end
-        GameTooltip:Show()
-    end)
-    frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
-end
+local Tip = Theme.Tip
 
 local function Logic() return ns.UpgradeQuest end
 
@@ -148,11 +114,6 @@ function Tab.Counts()
     return { tracking = ns.Tracking and ns.Tracking:Count() or 0, done = done, ignored = ignored }
 end
 
---- "+21%" for a tracked or finished item, from the finder's last scan.
-local function GainOf(itemID)
-    return ns.SmallPanel and ns.SmallPanel.GainOf(itemID) or nil
-end
-
 --- What the item takes the place of: "over Whirlwind Axe, Main Hand".
 function Tab.OverText(quest)
     local slotName = ns.Enchants and ns.Enchants.SlotName and ns.Enchants.SlotName(quest.slot) or ""
@@ -206,24 +167,7 @@ end
 -- Building: shared pieces
 --------------------------------------------------------------------------------
 
-local function Glass(parent, index)
-    local row = CreateFrame("Button", nil, parent)
-    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-    row.background = Theme.Fill(row, row.restKey)
-    local under = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    under:SetPoint("BOTTOMLEFT")
-    under:SetPoint("BOTTOMRIGHT")
-    under:SetHeight(1)
-    under:SetColorTexture(Theme.Unpack("border", 0.6))
-    local edge = row:CreateTexture(nil, "ARTWORK")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(3)
-    edge:Hide()
-    row.edge = edge
-    if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-    return row
-end
+local Glass = Theme.GlassRow
 
 --- Row `index` of one of the page's lists: made the first time something
 --- goes in it, nil while nothing ever has.
@@ -236,13 +180,7 @@ local function RowFor(self, name, index, wanted, build)
     return row
 end
 
-local function Paint(row)
-    local picked = rawget(row, "picked") == true
-    local over = rawget(row, "over") == true
-    row.background:SetColorTexture(Theme.Unpack(picked and "glassActive" or over and "glassHover" or row.restKey))
-    row.edge:SetShown(picked or over)
-    row.edge:SetColorTexture(Theme.Unpack(picked and "accentHi" or "accent"))
-end
+local Paint = Theme.PaintRow
 
 local function Hover(row, tip)
     row:SetScript("OnEnter", function(self)
@@ -274,11 +212,6 @@ local function Section(parent, text)
     local label = Theme.CreateLabel(parent, "small", "accent")
     label:SetText(text)
     return label
-end
-
-local function Panel(parent)
-    local panel = Theme.CreatePanel(parent, "panel", "border")
-    return panel
 end
 
 --- A button as wide as its words need.
@@ -536,7 +469,7 @@ function Tab:BuildQuestView(body)
     self.leftWidth, self.rightWidth = leftWidth, rightWidth
 
     -- On the left: each source's pick, to compare without flipping tabs.
-    local sources = Panel(view)
+    local sources = Theme.CreatePanel(view)
     sources:SetPoint("TOPLEFT", 0, 0)
     sources:SetPoint("BOTTOMLEFT", 0, 0)
     sources:SetWidth(leftWidth)
@@ -549,7 +482,7 @@ function Tab:BuildQuestView(body)
     for index, tab in ipairs(logic.TABS) do self.sourceRows[index] = self:BuildSourceRow(index, tab) end
 
     -- On the right: the pick, why, what it asks, its steps, Also Good.
-    local detail = Panel(view)
+    local detail = Theme.CreatePanel(view)
     detail:SetPoint("TOPLEFT", leftWidth + 10, 0)
     detail:SetPoint("BOTTOMRIGHT", 0, 0)
     self.detail = detail
@@ -755,7 +688,6 @@ function Tab:Build(area)
     local body = CreateFrame("Frame", nil, page)
     body:SetPoint("TOPLEFT", PAD, -top)
     body:SetPoint("BOTTOMRIGHT", -PAD, 14)
-    self.body = body
     self.bodyTop = top
     self:BuildQuestView(body)
     return page
@@ -1117,7 +1049,7 @@ function Tab:ListLines(view)
                 slot = ns.Enchants and ns.Enchants.SlotName(hunt.slot) or "",
                 where = hunt.got and Colored("good", L["In your bags: put it on"])
                     or (place and ns.Tracking.PlaceText(place)) or "",
-                gain = GainOf(hunt.itemID) }
+                gain = ns.SmallPanel.GainOf(hunt.itemID) }
             if place and place.x and ns.Waypoints then
                 line.first = { text = L["Show on Map"], run = function()
                     ns.Waypoints:Show(place, place.name, Theme.ItemIcon(hunt.link))
@@ -1268,11 +1200,7 @@ function Tab:OnQuestArrowChanged() self:RefreshSoon() end
 function Tab:OnQuestFilterChanged() self:RefreshSoon() end
 
 function Tab:IsShown()
-    local page = self.page
-    if not Shown(page) then return false end
-    local ok, visible = pcall(page.IsVisible, page)
-    if ok and type(visible) == "boolean" then return visible end
-    return true
+    return Theme.OnScreen(self.page)
 end
 
 function Tab:Show()

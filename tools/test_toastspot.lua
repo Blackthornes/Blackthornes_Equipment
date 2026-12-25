@@ -6,25 +6,21 @@ local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("toastspot")
 
 local ns = env.Load()
-ns.charDB = ns.charDB or {}
 local now = 100
 _G.GetTime = function() return now end
 
 local Toast = ns.Toast
--- The drop-in nudges the point a few pixels while it plays.
 -- Never dragged, it sits centered 12 above the action bars' top row
 -- (2026-12-17). The drop-in nudges it a few pixels.
 local bar = CreateFrame("Frame", "MainMenuBar", UIParent)
 bar._top, bar._bottom = 90, 0
 bar:Show()
-_G.MainMenuBar = bar
 local function AtTop(point)
     return point and point[1] == "BOTTOM" and point[3] == "BOTTOM" and point[4] == 0
         and math.abs(point[5] - 102) <= 12
 end
 local function Near(a, b) return type(a) == "number" and math.abs(a - b) <= 12 end
 local opened = 0
-ns.FinderUI = ns.FinderUI or {}
 ns.FinderUI.OpenFind = function() opened = opened + 1 end
 
 Toast:Show({ title = "Upgrade in your bags", link = "item:1" })

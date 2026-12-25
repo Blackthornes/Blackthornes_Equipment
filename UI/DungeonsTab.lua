@@ -67,34 +67,9 @@ local NOTE_ROW = 22
 
 local DONE_ICON = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
 
-local function Shown(frame)
-    if not frame then return false end
-    local ok, shown = pcall(frame.IsShown, frame)
-    return ok and shown == true
-end
+local Shown, TextHeight = Theme.Shown, Theme.TextHeight
 
-local function TextHeight(label, size, width)
-    local text = label:GetText() or ""
-    if text == "" then return 0 end
-    local ok, height = pcall(label.GetStringHeight, label)
-    if ok and type(height) == "number" and height > 0 then return height end
-    local lines = 0
-    for part in (text .. "\n"):gmatch("(.-)\n") do
-        local plain = part:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-        lines = lines + math.max(1, math.ceil(Theme.TextWidth(size, plain) / math.max(1, width)))
-    end
-    return lines * ((Theme.sizes[size] or 10) + 2)
-end
-
-local function Tip(frame, title, words)
-    frame:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(title, Theme.Unpack("accent"))
-        if words then GameTooltip:AddLine(words, 1, 1, 1, true) end
-        GameTooltip:Show()
-    end)
-    frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
-end
+local Tip = Theme.Tip
 
 --------------------------------------------------------------------------------
 -- What it shows
@@ -174,7 +149,7 @@ function Dungeons:Read(found)
     local level = player and player.level or 0
     local counts = Dungeons.Counts(found)
     local quests = {}
-    local okQuests, built = pcall(DQ.Build, DQ, true)
+    local okQuests, built = pcall(DQ.Build, DQ)
     for _, dungeon in ipairs(okQuests and built.dungeons or {}) do quests[dungeon.key] = dungeon end
 
     local list, have = {}, {}
@@ -194,7 +169,6 @@ function Dungeons:Read(found)
     end
     for order, dungeon in ipairs(list) do
         local own = quests[dungeon.key] or quests[Dungeons.BaseKey(dungeon.key) or ""]
-        dungeon.order = order
         dungeon.quests = own and own.quests or {}
         dungeon.done, dungeon.all = own and own.done or 0, own and own.all or 0
         if dungeon.forever and not dungeon.low and own then dungeon.low, dungeon.high = own.low, own.high end
@@ -305,7 +279,7 @@ function Dungeons:Lines(dungeon)
     local lines = {}
     if not dungeon then return lines, 0, 0 end
     local DL, DQ, Finder = ns.DungeonLoot, ns.DungeonQuests, ns.Finder
-    local ok, data = pcall(DL.Rows, DL, dungeon.key, nil, nil, self.upgradesOnly)
+    local ok, data = pcall(DL.Rows, DL, dungeon.key, self.upgradesOnly)
     if not ok or type(data) ~= "table" then data = { rows = {}, upgrades = 0, waiting = 0 } end
 
     -- Bosses in the game's order where it gives one, else as their best
@@ -401,8 +375,6 @@ function Dungeons:Lines(dungeon)
                         name = ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5),
                             math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), name)
                     end
-                    -- Where it is, when you have it already; else its
-                    -- gain, when the client holds the item.
                     -- The GAIN column: where it is, when you have it
                     -- already; else its gain, when the client holds it.
                     if owned[reward] then
@@ -519,24 +491,7 @@ end
 -- Building
 --------------------------------------------------------------------------------
 
-local function Glass(parent, index)
-    local row = CreateFrame("Button", nil, parent)
-    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-    row.background = Theme.Fill(row, row.restKey)
-    local under = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    under:SetPoint("BOTTOMLEFT")
-    under:SetPoint("BOTTOMRIGHT")
-    under:SetHeight(1)
-    under:SetColorTexture(Theme.Unpack("border", 0.6))
-    local edge = row:CreateTexture(nil, "ARTWORK")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(3)
-    edge:Hide()
-    row.edge = edge
-    if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-    return row
-end
+local Glass = Theme.GlassRow
 
 local function Paint(row)
     local picked = rawget(row, "picked") == true
@@ -545,13 +500,6 @@ local function Paint(row)
         or picked and "glassActive" or over and "glassHover" or row.restKey))
     row.edge:SetShown(picked or over)
     row.edge:SetColorTexture(Theme.Unpack(picked and "accentHi" or "accent"))
-end
-
-local function Arrow(parent, size)
-    local arrow = parent:CreateTexture(nil, "OVERLAY")
-    if ns.Titanforged then arrow:SetTexture(ns.Titanforged.MEDIA .. "SortArrow") end
-    arrow:SetSize(size, size)
-    return arrow
 end
 
 function Dungeons:BuildBar(page)
@@ -564,7 +512,7 @@ function Dungeons:BuildBar(page)
     self.viewBar = view
     local note = Theme.CreateLabel(page, "small", "muted")
     note:SetWordWrap(true)
-    note:SetText(Dungeons.RaidNote())
+    note:SetText(L["Raids need a big group."])
     self.raidNote = note
 
     local judge = Theme.CreateLabel(page, "small", "muted")
@@ -707,7 +655,7 @@ local function Heads(parent, heads, onClick)
             button:SetWidth(head.width)
         end
         local label = Theme.CreateLabel(button, "tiny", "heading", head.justify)
-        local arrow = Arrow(button, 8)
+        local arrow = Theme.SortArrow(button, 8)
         if head.justify == "RIGHT" then
             label:SetPoint("RIGHT", 0, 0)
             arrow:SetPoint("RIGHT", label, "LEFT", -4, 0)
@@ -869,8 +817,6 @@ function Dungeons:BuildRight(body, left)
         row.name = Theme.CreateLabel(row, "normal", "text")
         row.name:SetPoint("TOPLEFT", ICON + 18, -6)
         row.name:SetWordWrap(true)
-        row.sub = Theme.CreateLabel(row, "small", "muted")
-        row.sub:SetWordWrap(true)
         row.slot = Theme.CreateLabel(row, "small", "muted")
         row.slot:SetPoint("TOPRIGHT", -columns.slot, -7)
         row.slot:SetWidth(SLOT_WIDTH)
@@ -958,16 +904,11 @@ function Dungeons:Relayout()
     return true
 end
 
---- The line on Raids.
-function Dungeons.RaidNote()
-    return L["Raids need a big group."]
-end
-
 --------------------------------------------------------------------------------
 -- Drawing
 --------------------------------------------------------------------------------
 
-local function Room(self, taken)
+function Dungeons.Room(self, taken)
     local ok, height = pcall(self.page.GetHeight, self.page)
     if not (ok and type(height) == "number" and height > 200) then height = 620 end
     return height - self.bodyTop - 12 - FOOT - taken
@@ -1000,7 +941,7 @@ function Dungeons:PaintDungeons()
     local list = Dungeons.Sorted(self.dungeons or {}, self.sortKey, self.sortFlip)
     self.sorted = list
     local picked = self:Picked()
-    local room = Room(self, HEAD + 2)
+    local room = Dungeons.Room(self, HEAD + 2)
     local offset = math.max(0, math.min(self.dungeonOffset or 0, math.max(0, #list - 1)))
     self.dungeonOffset = offset
     local y, shown = 0, 0
@@ -1040,7 +981,6 @@ function Dungeons:PaintDungeons()
             end
         end
     end
-    self.dungeonsShown = shown
     self:PaintHeads()
 end
 
@@ -1059,7 +999,6 @@ function Dungeons:PaintLine(row, line, index)
     row.slot:SetText(drop and line.slot or "")
     row.drops:SetText(drop and line.chance or "")
     row.gain:SetText("")
-    row.sub:SetText("")
     row.way:SetShown(quest and line.way == true)
     row.name:ClearAllPoints()
     local fold = rawget(row, "fold")
@@ -1151,7 +1090,6 @@ function Dungeons:PaintLine(row, line, index)
         row.gain:SetText(line.gain)
         row.gain:SetTextColor(Theme.Unpack(line.gainColor or "good"))
     end
-    row.sub:SetText("")
     return math.max(ROW, 6 + TextHeight(row.name, "normal", room) + 6)
 end
 
@@ -1175,7 +1113,7 @@ function Dungeons:PaintLines(keep)
     local door = dungeon and ns.DungeonLoot.Door(dungeon)
     self.wayButton:SetShown(door ~= nil)
 
-    local room = Room(self, 46 + HEAD + 2)
+    local room = Dungeons.Room(self, 46 + HEAD + 2)
     local offset = math.max(0, math.min(self.offset or 0, math.max(0, #lines - 1)))
     self.offset = offset
     local y, shown = 0, 0
@@ -1200,7 +1138,6 @@ function Dungeons:PaintLines(keep)
             row.line = nil
         end
     end
-    self.linesShown = shown
     local foot = Dungeons.FootText(dungeon, dungeon and dungeon.upgrades or 0)
     if matched then foot = foot .. " " .. L.Format("%d of %d shown", matched, total) .. "." end
     self.foot:SetText(foot)
@@ -1316,11 +1253,7 @@ end
 --------------------------------------------------------------------------------
 
 function Dungeons:IsShown()
-    local page = self.page
-    if not Shown(page) then return false end
-    local ok, visible = pcall(page.IsVisible, page)
-    if ok and type(visible) == "boolean" then return visible end
-    return true
+    return Theme.OnScreen(self.page)
 end
 
 --- Take the finder's scan when it is up to date, else ask for the shared

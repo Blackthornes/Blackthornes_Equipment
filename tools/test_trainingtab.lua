@@ -42,7 +42,6 @@ ns.CLASS_SPELLS = { HUNTER = {
 local known = { [1] = true, [196] = true, [197] = true, [264] = true }
 local money = 310412
 _G.UnitClass = function() return "Hunter", "HUNTER", 3 end
-_G.UnitLevel = function() return 12 end
 _G.UnitRace = function() return "Orc", "Orc", 2 end
 _G.UnitFactionGroup = function() return "Horde", "Horde" end
 _G.UnitName = function() return "Grommak Ironhide" end
@@ -201,6 +200,9 @@ Tab:Refresh()
 local axes, polearms, daggers = SkillRow("One-Handed Axes"), SkillRow("Polearms"), SkillRow("Daggers")
 local function Tip(row) return table.concat(rawget(row, "line").tip or {}, " ") end
 suite.check("a known skill reads Known", axes ~= nil and axes.known:GetText() == "Known" and not axes.way:IsShown())
+local astray = 0
+for _, row in ipairs(Tab.skillRows) do if row:GetParent() ~= Tab.skillList or not Tab.skillList then astray = astray + 1 end end
+suite.check("the weapon skills sit in their list", #Tab.skillRows > 0 and astray == 0, astray)
 suite.check("known ones come first", Tab.skillRows[1].known:GetText() == "Known" and rawget(Tab.skillRows[1], "line").known)
 suite.check("one to learn names this side's city on the right", polearms ~= nil
     and polearms.known:GetText() == "Undercity" and polearms.sub:GetText() == "", polearms and polearms.known:GetText())
@@ -238,7 +240,6 @@ suite.check("a skill learned reads Known", SkillRow("Polearms").known:GetText() 
 -- 6. Class training asks the tab (the drawer is gone)
 --------------------------------------------------------------------------------
 
-suite.check("there is no Training drawer", ns.TrainingDrawer == nil)
 suite.check("Show the way is the tab's", CT.Guide == Tab.Guide)
 suite.check("a change to the spells redraws the tab", type(CT.OnChanged) == "function")
 

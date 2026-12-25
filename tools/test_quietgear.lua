@@ -55,6 +55,5 @@ env.worn[1] = named
 ns.NothingChanged("BAG_UPDATE_DELAYED")
 env.bags[0][1] = oreBlank
 suite.check("a carried name going is nothing new", ns.NothingChanged("BAG_UPDATE_DELAYED") == true)
-env.bags[0][1] = ore
 
 suite.done()

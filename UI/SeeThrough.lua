@@ -29,7 +29,6 @@ SeeThrough.PANELS = {
     -- The small panel (UI/SmallPanel.lua) shares the quest panel's level.
     panel = { key = "questPanelSeeThrough" },
 }
-SeeThrough.ORDER = { "hunts", "quest" }
 
 -- Each panel's state: { frame, parts, watch, shown, solid }.
 SeeThrough.states = {}
@@ -209,5 +208,3 @@ end
 function SeeThrough.Names()
     return { [0] = L["Off"], L["Some"], L["More"], L["Most"] }
 end
-
-return SeeThrough

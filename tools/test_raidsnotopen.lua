@@ -49,7 +49,6 @@ S.FOREVER = { [1002] = { { "Ragnaros", "409", 12 } } }
 
 local Finder = ns.Finder
 local player = Finder:Player()
-player.level = 60
 
 -- 1. No source from a raid not open yet
 suite.check("Molten Core is not open yet", Finder.RAIDS_NOT_OPEN and Finder.RAIDS_NOT_OPEN["409"] == true)

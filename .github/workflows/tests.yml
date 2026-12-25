@@ -33,79 +33,31 @@ jobs:
         run: python tools/lintcalls.py
 
       - name: No bug a past fix found has come back
-        run: python tools/check_bug_patterns.py && python tools/test_check_bug_patterns.py
+        run: python tools/check_bug_patterns.py
 
       - name: Logic tests
         run: python tools/runtests.py
+
+      - name: The tools do what they should
+        run: |
+          failed=0
+          for f in tools/test_*.py; do
+            echo "== $f"
+            python "$f" || failed=1
+          done
+          exit $failed
 
       - name: Translations (warns only, never fails)
         continue-on-error: true
         run: python tools/check_locale.py
 
-      - name: The release check refuses what it should
-        run: python tools/test_check_release.py
-
-      - name: Only a merged release PR is tagged
-        run: python tools/test_release_tag.py
-
-      - name: The What's New window's notes match NEWS.md
-        run: python tools/test_make_whatsnew.py
-
-      - name: The clear-to-post check catches what it should
-        run: python tools/test_check_package.py
-
-      - name: Discord announcement tests
-        run: python tools/test_announce_discord.py
-
-      - name: The vendor spot tool reads a save as data only
-        run: python tools/test_forever_npcs.py
-
-      - name: The enchant tool reads the client tables right
-        run: python tools/test_make_enchants.py
-
-      - name: The dungeon quest tool reads the client tables right
-        run: python tools/test_make_dungeon_quests.py
-
-      - name: The Forever item tool keeps only what changed
-        run: python tools/test_forever_items.py
-
-      - name: The Forever dungeon quest tool reads the cache and a save as data only
-        run: python tools/test_forever_dungeon_quests.py
-
-      - name: The Forever drops tool keeps Forever's own dungeons
-        run: python tools/test_forever_drops.py
-
-      - name: The Forever vendor tool reads a save as data only
-        run: python tools/test_forever_vendors.py
-
-      - name: The Forever quest tool never lets one side's save narrow a quest open to both
-        run: python tools/test_forever_quests.py
-
-      - name: The door spot tool keeps only spots in the door's zone
-        run: python tools/test_make_dungeon_doors.py
-
-      - name: The boss list tool keeps each Forever dungeon's bosses in order
-        run: python tools/test_make_forever_bosses.py
-
       - name: No saved variables, WTF folders, keys or .env files
         run: python tools/check_private_files.py
-
-      - name: The private-files check catches what it should
-        run: python tools/test_check_private_files.py
-
-      - name: The house rules check catches what it should
-        run: python tools/test_check_house_rules.py
-
-      - name: The PR text check catches what it should
-        run: python tools/test_check_pr_text.py
 
       - name: New player words have a line in every language
         run: |
           git fetch --quiet --deepen=300 origin main:refs/remotes/origin/main || true
           python tools/check_locale.py --new
-
-      - name: The change checklist reads, and every item is whole
-        run: python tools/test_checklist_for_change.py
 
       - name: House rules on this change (warns only, never fails)
         continue-on-error: true

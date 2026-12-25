@@ -137,11 +137,6 @@ local function WearsNow(link)
     return true
 end
 
-local function Better(a, b)
-    if not b then return true end
-    return (a.score or 0) > (b.score or 0)
-end
-
 --- The gear in this character's bank, as its note kept it the last time
 --- the bank was open (Logic/Alts.lua). Never another character's.
 --- Inside a dungeon the GUID can be a secret value: then nothing is read.
@@ -251,42 +246,32 @@ local function MakeOutfit(weights, only)
         end
     end
 
-    local function Sort(list)
+    local function Sort(list, field)
         table.sort(list, function(a, b)
-            if (a.score or 0) ~= (b.score or 0) then return (a.score or 0) > (b.score or 0) end
+            local x, y = a[field] or a.score or 0, b[field] or b.score or 0
+            if x ~= y then return x > y end
             -- What is worn wins a tie, so nothing swaps for no gain.
             if (a.worn ~= nil) ~= (b.worn ~= nil) then return a.worn ~= nil end
             return (a.where or a.worn or 0) < (b.where or b.worn or 0)
         end)
-        return list
     end
 
     for first, list in pairs(best) do
-        Sort(list)
+        Sort(list, "score")
         slots[first] = list[1].link
         if first == 11 or first == 13 then
-            -- The second ring or trinket: the next best that isn't the same
-            -- piece (a link worn twice is two pieces, two worn slots).
-            local second
-            for index = 2, #list do
-                local piece = list[index]
-                if piece ~= list[1] then second = piece break end
-            end
-            slots[first + 1] = second and second.link or false
+            -- The second ring or trinket: the next best (a link worn twice
+            -- is two pieces, two worn slots).
+            slots[first + 1] = list[2] and list[2].link or false
         end
     end
 
     -- The hands: the best two-hander alone, or the best main hand and off
     -- hand together, whichever scores more.
-    Sort(mains)
-    Sort(twoHands)
+    Sort(mains, "score")
+    Sort(twoHands, "score")
     -- The off hands by what they are worth there.
-    table.sort(offs, function(a, b)
-        local x, y = a.offScore or a.score or 0, b.offScore or b.score or 0
-        if x ~= y then return x > y end
-        if (a.worn ~= nil) ~= (b.worn ~= nil) then return a.worn ~= nil end
-        return (a.where or a.worn or 0) < (b.where or b.worn or 0)
-    end)
+    Sort(offs, "offScore")
     local main, off, pair = nil, nil, -1
     for _, first in ipairs(#mains > 0 and mains or { false }) do
         local partner
@@ -428,11 +413,7 @@ end
 -- a fishing pole in hand, the weapons from before stand in. Nothing is
 -- saved.
 --
--- Never Switch Gear's note alone (a Discord report on 2.7.0): a druid who
--- swaps sets with the game's own gear sets kept a note from an old swap,
--- so a chest for the Resto set was measured against an old Resto chest
--- (+62%) while the Feral set was on, and was 2% worse once the Resto set
--- was on.
+-- Never Switch Gear's note alone: it may be from an old swap.
 
 local PAIRED = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
 
@@ -573,7 +554,6 @@ function OffSpec:Enter(spec, real)
     end
     local Finder = ns.Finder
     if Finder and Finder.SwapJudging then Finder:SwapJudging(true) end
-    return true
 end
 
 function OffSpec:Leave()

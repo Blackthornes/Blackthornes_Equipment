@@ -74,7 +74,7 @@ env.bags[0][1] = "item:1001"
 Tracking:Check()
 suite.check("a banner says it arrived", #toasts == 1 and toasts[1].title == "Tracked Upgrade in Your Bags",
     toasts[1] and toasts[1].title)
-suite.check("the banner shows", ns.Toast.frame:IsShown() and ns.Toast.title:GetText() == "Tracked Upgrade in Your Bags")
+suite.check("the banner shows", ns.Toast.frame:IsShown() and ns.Toast.text:GetText() == "Tracked Upgrade in Your Bags")
 suite.check("the hunt is marked got", ns.charDB.tracked[1001].got ~= nil)
 Tracking:Check()
 suite.check("only once", #toasts == 1)
@@ -95,7 +95,7 @@ env.worn[5] = "item:900"
 -- Banners queue rather than pile up.
 suite.check("a second banner waits its turn", #(ns.Toast.queue or {}) >= 1)
 ns.Toast:Dismiss()
-suite.check("and shows when the first goes", ns.Toast.frame:IsShown() and ns.Toast.title:GetText() == "Hunt Done")
+suite.check("and shows when the first goes", ns.Toast.frame:IsShown() and ns.Toast.text:GetText() == "Hunt Done")
 ns.Toast:Dismiss()
 suite.check("then the banner closes", not ns.Toast.frame:IsShown())
 ns.db.upgradeToast = false
@@ -189,7 +189,6 @@ suite.check("a zone's own map beats a cave of the same name", ns.Waypoints:MapFo
 _G.C_Map.GetMapChildrenInfo = children
 
 local canvas = env.Stub({ _width = 1000, _height = 600 })
-function canvas:GetHeight() return 600 end
 _G.WorldMapFrame = env.Stub({ _shown = true, GetCanvas = function() return canvas end,
     GetMapID = function() return 1429 end })
 ns.MapPins:Draw()
@@ -253,7 +252,6 @@ ns.SlotUpgrades:OnEnable()
 _G.GameTooltip._shown = true
 _G.GameTooltip._lines = { "Chest", "item:900" }
 _G.GameTooltip.GetOwner = function() return chest end
-_G.GameTooltip.AddDoubleLine = function(self, left, right) self._lines[#self._lines + 1] = left .. "  " .. right end
 chest:GetScript("OnEnter")(chest)
 local text = table.concat(_G.GameTooltip._lines, "\n")
 suite.check("hovering the slot lists the upgrade", text:find("Upgrades on offer", 1, true)
@@ -318,5 +316,4 @@ _G.GetLootSlotLink = function() error("secret value") end
 ns.MoreMarks:RefreshLoot()
 suite.check("a link the game will not give is no arrow", not ns.BagIcons:ExistingArrow(loot):IsShown())
 
-ns.Toast.Show = realShow
 suite.done()

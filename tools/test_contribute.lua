@@ -12,7 +12,7 @@
 
 local saved, stubbed = {}, { "time", "GetTime", "UnitName", "GetUnitSurname", "C_ChatInfo", "C_Timer",
                         "InCombatLockdown", "SendAddonMessage", "ERR_CHAT_PLAYER_NOT_FOUND_S",
-                        "GetCurrentRegion", "GetCurrentRegionName", "PlaySound", "UIErrorsFrame", "date" }
+                        "GetCurrentRegion", "GetCurrentRegionName", "PlaySound", "date" }
 for _, name in ipairs(stubbed) do saved[name] = _G[name] end
 
 local passed, failed = 0, 0
@@ -40,7 +40,6 @@ local region = 1
 GetCurrentRegion = function() return region end
 local sounds, flashes = 0, {}
 PlaySound = function() sounds = sounds + 1 end
-UIErrorsFrame = { AddMessage = function(_, text) flashes[#flashes + 1] = text end }
 
 local network, current = {}, nil
 C_ChatInfo = {
@@ -65,6 +64,7 @@ local function NewClient(full)
     ns.Print = function(text) chat[#chat + 1] = text end
     ns.PrintRaw, ns.Debug = function() end, function() end
     ns.Waypoints = { English = function() return english end }
+    ns.Notice = { Show = function(_, text) flashes[#flashes + 1] = text end }
     ns.db = {}
     local client = { full = full, first = first, last = last, ns = ns, chat = chat, online = true }
     current = client
@@ -220,7 +220,7 @@ check("with its stock", vendor and vendor.items[210010][1], 1500)
 check("a vendor off the map was left out", got.vendors and got.vendors[800002] == nil)
 check("one chat line names the sender", wither.chat[#wither.chat], "Got 1 vendor and 5 quests from Ana Smith.")
 check("with a sound", sounds, 1)
-check("and a line on screen", #flashes, 1)
+check("and a note on screen", #flashes, 1)
 check("the sender heard nothing back", #ana.chat, chatBefore)
 check("it is logged", farmer.ns.db.sharedDataLog and #farmer.ns.db.sharedDataLog, 1)
 check("the recipient's own vendors are untouched", farmer.ns.db.learnedVendors[800001] == nil)

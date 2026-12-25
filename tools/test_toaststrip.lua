@@ -7,7 +7,6 @@ local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("toaststrip")
 
 local ns = env.Load()
-ns.charDB = ns.charDB or {}
 _G.GetTime = function() return 100 end
 env.InstallItems({ [901] = { loc = "INVTYPE_WEAPON", quality = 2 } }, {},
     { [0] = { [1] = "item:500", [3] = "item:901" } })
@@ -63,7 +62,6 @@ Toast:Dismiss()
 
 -- The bag slot light, in the game's bags.
 local bagFrame = CreateFrame("Frame", "ContainerFrame1", UIParent)
-_G.ContainerFrame1 = bagFrame
 _G.NUM_CONTAINER_FRAMES = 1
 local slots = {}
 for slot = 1, 4 do

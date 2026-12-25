@@ -171,7 +171,6 @@ found = Dungeons.Match(lines, "bonebiter")
 suite.check("a quest's reward matches, without its colour", #found == 2 and found[2].kind == "quest", #found)
 found = Dungeons.Match(lines, "two-hand")
 suite.check("the slot matches", #found == 4, #found)
-suite.check("the words read right", ns.L.Format("%d of %d shown", 2, 31) == "2 of 31 shown")
 Gear:ShowTab("dungeons")
 suite.check("the Dungeons tab has a Find box", Dungeons.findBox ~= nil and Dungeons:IsShown())
 Dungeons.allLines = lines

@@ -5,7 +5,6 @@ import shutil
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_dungeon_doors as tool  # noqa: E402
 
 checks = 0

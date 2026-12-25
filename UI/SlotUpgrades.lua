@@ -31,12 +31,6 @@ local SLOT_BUTTONS = {
 -- Rings and trinkets are a pair: either slot shows the picks for both.
 local PAIRS = { [11] = { 11, 12 }, [12] = { 11, 12 }, [13] = { 13, 14 }, [14] = { 13, 14 } }
 
-local SLOT_NAMES = {
-    [1] = L["Head"], [2] = L["Neck"], [3] = L["Shoulder"], [5] = L["Chest"], [6] = L["Waist"], [7] = L["Legs"],
-    [8] = L["Feet"], [9] = L["Wrist"], [10] = L["Hands"], [11] = L["Rings"], [12] = L["Rings"], [13] = L["Trinkets"],
-    [14] = L["Trinkets"], [15] = L["Back"], [16] = L["Main hand"], [17] = L["Off hand"], [18] = L["Ranged"],
-}
-
 local SHOWN = 3
 
 function SlotUpgrades:IsEnabled()
@@ -51,22 +45,10 @@ function SlotUpgrades:ListShown()
     return self:IsEnabled() and not (ns.db and ns.db.tooltipLine == false)
 end
 
-local function Colored(key, text)
-    local r, g, b = Theme.Unpack(key)
-    return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
-        math.floor(b * 255 + 0.5), text)
-end
-
 --- How much better, short: "+12%", "empty slot", "better", with the level
 --- it waits on when planning ahead.
 function SlotUpgrades.Gain(pick)
-    local result = pick.result or {}
-    local text = L["better"]
-    if result.empty then
-        text = L["empty slot"]
-    elseif result.percent then
-        text = ("%+d%%"):format(math.floor(result.percent + 0.5))
-    end
+    local text = ns.MyGear.GainText(pick.result)
     if SlotUpgrades.Train(pick) then text = L.Format("Train: %s", text) end
     return text
 end
@@ -126,13 +108,7 @@ end
 --- when the slot was hovered; the game redraws a slot's tooltip several
 --- times a second, and the same lines go back on each time.
 function SlotUpgrades:AddLines(tooltip, slot, picks, hidden)
-    if not self:ListShown() or not SLOT_NAMES[slot] then return end
-    if not picks then
-        local ok, found, held = pcall(self.PicksFor, self, slot)
-        if not ok then return end
-        picks, hidden = found, held
-    end
-    hidden = tonumber(hidden) or 0
+    if not self:ListShown() then return end
 
     tooltip:AddLine(" ")
     if #picks == 0 then
@@ -151,13 +127,8 @@ function SlotUpgrades:AddLines(tooltip, slot, picks, hidden)
     else
         tooltip:AddLine(L["Upgrades on offer"], Theme.Unpack("accent"))
         for _, pick in ipairs(picks) do
-            local gainKey = SlotUpgrades.GainKey(pick)
-            if type(tooltip.AddDoubleLine) == "function" then
-                local r, g, b = Theme.Unpack(gainKey)
-                tooltip:AddDoubleLine(pick.link, SlotUpgrades.Gain(pick), 1, 1, 1, r, g, b)
-            else
-                tooltip:AddLine(ns.Items.ShowLink(pick.link) .. "  " .. Colored(gainKey, SlotUpgrades.Gain(pick)))
-            end
+            local r, g, b = Theme.Unpack(SlotUpgrades.GainKey(pick))
+            tooltip:AddDoubleLine(pick.link, SlotUpgrades.Gain(pick), 1, 1, 1, r, g, b)
             local source = pick.sources and pick.sources[1]
             if source and ns.FinderUI then
                 tooltip:AddLine("    " .. ns.FinderUI.SourceLine(source), Theme.Unpack("muted"))
