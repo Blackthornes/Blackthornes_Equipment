@@ -1056,8 +1056,9 @@ end
 
 --- One item as something to judge: { itemID, sources, needs, rep,
 --- wearable }, or nil when the class can never wear it or nothing is open
---- to the character that gives it.
-function Finder:Candidate(itemID, player, only)
+--- to the character that gives it. `into`, when given, is the table to
+--- answer in: a scan uses one for every item, since it copies what it keeps.
+function Finder:Candidate(itemID, player, only, into)
     -- Sorted once a session: never for this class or race, or a weapon
     -- the class has no skill for.
     local list = ns.GearList
@@ -1089,14 +1090,15 @@ function Finder:Candidate(itemID, player, only)
         sources = kept
     end
     if #sources == 0 then return nil end
-    return {
-        itemID = itemID, sources = sources, needs = self:Needs(itemID), rep = Finder.Rep(itemID),
-        wear = ns.Crafting and ns.Crafting.Wear and ns.Crafting:Wear(itemID) or nil,
-        -- Found a moment ago, so the scan need not ask again.
-        -- Only a yes is kept: an item still loading is asked
-        -- about again when the scan reaches it.
-        wearable = wearable == true or nil,
-    }
+    local wear = ns.Crafting and ns.Crafting.Wear and ns.Crafting:Wear(itemID) or nil
+    into = into or {}
+    into.itemID, into.sources, into.needs, into.rep, into.wear =
+        itemID, sources, self:Needs(itemID), Finder.Rep(itemID), wear
+    -- Found a moment ago, so the scan need not ask again.
+    -- Only a yes is kept: an item still loading is asked
+    -- about again when the scan reaches it.
+    into.wearable = wearable == true or nil
+    return into
 end
 
 --- The items worth judging for this character: in level range, with at least
@@ -1480,26 +1482,28 @@ local function Entry(self, link, best, result)
     local info = Items:Info(link)
     local slots = info and GroupOf(info.equipLoc)
     if not slots then return nil end
-    local entry = { best = best, result = result, slots = slots }
+    local hits, inSet
     local weights = Weights:ForPlayer()
     if weights and Weights.HitKind(weights) and result.verdict ~= "cantuse" then
         -- Gear with random rolls: any roll may carry hit.
-        entry.hit = best ~= nil or HitOf(link, weights) ~= 0
+        hits = best ~= nil or HitOf(link, weights) ~= 0
         for _, slot in ipairs(slots) do
-            if not entry.hit and HitOf(Items:Equipped(slot), weights) ~= 0 then entry.hit = true end
+            if not hits and HitOf(Items:Equipped(slot), weights) ~= 0 then hits = true end
         end
     end
     local sets = ns.ItemSets
     if sets and sets.SetOf then
         local ok, set = pcall(sets.SetOf, sets, link)
-        entry.set = not ok or set ~= nil
+        inSet = not ok or set ~= nil
         for _, slot in ipairs(slots) do
-            if not entry.set then
+            if not inSet then
                 local okWorn, wornSet = pcall(sets.SetOf, sets, Items:Equipped(slot))
-                entry.set = not okWorn or wornSet ~= nil
+                inSet = not okWorn or wornSet ~= nil
             end
         end
     end
+    -- Made in one go: a table that grows leaves the smaller one behind.
+    local entry = { best = best, result = result, slots = slots, hit = hits, set = inSet, stamp = 0 }
     entry.stamp = Stamp(self, entry)
     return entry
 end
@@ -1894,6 +1898,7 @@ function Finder:Build(only, ahead, pause, wide)
             end
         end
     end
+    local scratch = {}
     for _, itemID in ipairs(self:CandidateIDs(plan, wide and level or nil, pause)) do
         if pause then pause() end
         -- An item judged before keeps its verdict, even when the client has
@@ -1910,7 +1915,7 @@ function Finder:Build(only, ahead, pause, wide)
                 Finder.NotePair(pairNotes, itemID, entry.best, entry.result, pairNotes.dual)
             end
         else
-            candidate = self:Candidate(itemID, plan, only)
+            candidate = self:Candidate(itemID, plan, only, scratch)
             if candidate and pause then pause() end
         end
         local wearable = candidate and (kept or (not carried[itemID]
