@@ -1475,8 +1475,11 @@ that can't teach the highest level ready (`CT:NeedLevel`); an old record
 without it in a starting valley (`CT.STARTER_AREAS`) counts as teaching
 to `STARTER_TEACHES` (6). With none far enough, Show the way says the
 ones seen teach only up to level N. A trainer that stops early no longer
-marks later spells as taught by no trainer. Tested in
-`tools/test_classtraining.lua`.
+marks later spells as taught by no trainer, also when it lists a spell or
+two for later: nothing past the highest level it lists is marked
+(2026-12-25). The read turns on the trainer's Available filter as well as
+its Unavailable one, since a hidden spell would be marked too. Tested in
+`tools/test_classtraining.lua` and `tools/test_trainerlist.lua`.
 Skipping a spell (a player asked, the owner said build it,
 2026-10-22): right-click a spell in Equipment's Training drawer to skip
 it, and again to bring it back. Kept account wide in
