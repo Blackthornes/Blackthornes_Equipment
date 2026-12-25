@@ -198,6 +198,7 @@ function DQ:All()
         end
     end
     self.all, self.allVersion = all, self.version or 0
+    self.readsFrom = {}
     return all
 end
 
@@ -273,6 +274,18 @@ function DQ:SetMyLevelOnly(on)
     self:Changed()
 end
 
+--- What makes a row read on into its quest, made once for each quest and
+--- let go when the quests are laid out again (DQ:All).
+local function ReadsFrom(self, quest)
+    local metas = self.readsFrom
+    local meta = metas[quest]
+    if not meta then
+        meta = { __index = quest }
+        metas[quest] = meta
+    end
+    return meta
+end
+
 --- What the window shows: { dungeons = { { key, name, low, high, door,
 --- raid, forever, done, all, quests = { quest + status } } }, done, all }.
 --- Counts follow My Level Only; Hide Done only takes rows out. With
@@ -294,7 +307,7 @@ function DQ:Build(everyLevel)
                 end
             end
             if dungeon then
-                local row = setmetatable({ status = self:Status(quest) }, { __index = quest })
+                local row = setmetatable({ status = self:Status(quest) }, ReadsFrom(self, quest))
                 dungeon.all, all = dungeon.all + 1, all + 1
                 if row.status == "done" then dungeon.done, done = dungeon.done + 1, done + 1 end
                 if not (hideDone and row.status == "done") then dungeon.quests[#dungeon.quests + 1] = row end

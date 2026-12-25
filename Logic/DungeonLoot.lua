@@ -211,13 +211,17 @@ function DL:Rows(key, armor, stat, upgradesOnly)
                     end
                 end
                 if upgrade or offUpgrade or not upgradesOnly then
-                    rows[#rows + 1] = {
+                    local row = {
                         itemID = itemID, link = link, boss = drop[1], chance = tonumber(drop[3]) or 0,
-                        slot = DL.SlotText(link, info), upgrade = upgrade,
-                        gain = upgrade and Finder.Shown(result) or nil, result = result,
-                        offUpgrade = offUpgrade or nil, offGain = offGain, owned = where,
+                        slot = DL.SlotText(link, info), upgrade = upgrade, result = result,
                         name = DL.NameOf(itemID),
                     }
+                    -- What most drops lack is left out: a field set to
+                    -- nothing takes room too.
+                    if upgrade then row.gain = Finder.Shown(result) end
+                    if offUpgrade then row.offUpgrade, row.offGain = true, offGain end
+                    if where then row.owned = where end
+                    rows[#rows + 1] = row
                 end
             end
         end

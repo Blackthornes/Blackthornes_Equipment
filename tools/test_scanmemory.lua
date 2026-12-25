@@ -122,4 +122,41 @@ suite.check("the quest before it is on the chain", #chain == 1 and chain[1].ques
 chain, unknown = Finder:Chain(90024)
 suite.check("one only named is told by name", #chain == 0 and unknown == "Far Away", unknown)
 
+--------------------------------------------------------------------------------
+-- The Dungeons tab's counts
+--------------------------------------------------------------------------------
+
+local DQ, Dungeons = ns.DungeonQuests, ns.DungeonsTab
+local dungeonQuests = ns.DUNGEON_QUESTS
+ns.DUNGEON_QUESTS = {}
+for n = 1, 100 do
+    ns.DUNGEON_QUESTS[90100 + n] = { "9001", "Quest " .. n, 15, 18, "", 0, "", "", 0, 0, 0, 0 }
+end
+S.DUNGEONS = { ["9001"] = { "Test Keep", 10, 20, "Westfall", "", false } }
+DQ.version = (DQ.version or 0) + 1
+local function Rows()
+    for _, dungeon in ipairs(DQ:Build(true).dungeons) do
+        if dungeon.key == "9001" then return dungeon.quests end
+    end
+end
+local before, after = Rows(), Rows()
+suite.check("a dungeon's quests are listed", #before == 100 and before[1].level == 18, #before)
+suite.check("reading them again makes no new link to each quest",
+    getmetatable(before[1]) ~= nil and rawequal(getmetatable(before[1]), getmetatable(after[1])))
+DQ.version = DQ.version + 1
+suite.check("laid out again, a row reads the new one", Rows()[1].title == before[1].title
+    and not rawequal(getmetatable(Rows()[1]), getmetatable(before[1])))
+ns.DUNGEON_QUESTS = dungeonQuests
+
+local picks = {}
+for n = 1, 200 do
+    picks[n] = { itemID = 700000 + n, result = { verdict = "upgrade" },
+        sources = { { kind = "dungeon", dungeon = "Test Keep" }, { kind = "dungeon", dungeon = "Test Keep" } } }
+end
+local found = { all = { [5] = picks, [16] = { picks[1] } } }
+local counts
+local made = Made(function() counts = Dungeons.Counts(found) end)
+suite.check("each upgrade counts once for a dungeon", counts["9001"] == 200, counts["9001"])
+suite.check("with no words made for each one", made < 20, made)
+
 suite.done()
