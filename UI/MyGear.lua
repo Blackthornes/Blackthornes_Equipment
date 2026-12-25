@@ -728,10 +728,6 @@ function MyGear:BuildSlot(parent, slot, mirror)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(SLOT_WIDTH, SLOT_HEIGHT)
     button.slot = slot
-    button.background = Theme.Fill(button, "glassActive")
-    button.background:Hide()
-    Theme.Border(button, "accent")
-    for _, edge in ipairs(rawget(button, "borderTextures") or {}) do edge:Hide() end
 
     local near, far = mirror and "RIGHT" or "LEFT", mirror and "LEFT" or "RIGHT"
     local sign = mirror and -1 or 1
@@ -801,6 +797,12 @@ end
 function MyGear:PaintSlotLight(button)
     local picked = button.slot == self.slot
     local over = rawget(button, "over") == true
+    if not rawget(button, "background") then
+        -- Made the first time the slot is lit: most never are.
+        if not (picked or over) then return end
+        button.background = Theme.Fill(button, "glassActive")
+        Theme.Border(button, "accent")
+    end
     button.background:SetShown(picked or over)
     button.background:SetColorTexture(Theme.Unpack(picked and "glassActive" or "glassHover"))
     for _, edge in ipairs(rawget(button, "borderTextures") or {}) do edge:SetShown(picked) end
@@ -1563,6 +1565,30 @@ end
 -- The slot's side
 --------------------------------------------------------------------------------
 
+--- A row's one button: Queue It or Show the Way, or for a piece in the
+--- bags Put It On. Each is made when a row first has something to press.
+local function RowButton(row)
+    if rawget(row, "button") then return row.button end
+    local button = Widgets.CreateButton(row, "", function(self)
+        local run = rawget(row, "run")
+        if run then run(self) end
+    end, { width = 78, height = 20 })
+    button:SetPoint("BOTTOMRIGHT", -10, 6)
+    row.button = button
+    return button
+end
+
+local function PutOnButton(row)
+    if rawget(row, "putOn") then return row.putOn end
+    local gold = Widgets.CreateButton(row, L["Put It On"], function()
+        local owned = rawget(row, "owned")
+        if owned and ns.Wear then ns.Wear:PutOn(owned.link) end
+    end, { width = 78, height = 20, primary = not GlassOn() })
+    gold:SetPoint("BOTTOMRIGHT", -10, 6)
+    row.putOn = gold
+    return gold
+end
+
 function MyGear:BuildRow(index)
     local side = self.side
     local row = CreateFrame("Button", nil, side)
@@ -1603,22 +1629,6 @@ function MyGear:BuildRow(index)
     row.gain = gain
     local arrow = Widgets.CreateGainArrow(row, 10)
     row.arrow = arrow
-
-    -- The row's one button: Put It On, Queue It or Show the Way.
-    local button = Widgets.CreateButton(row, "", function(self)
-        local run = rawget(row, "run")
-        if run then run(self) end
-    end, { width = 78, height = 20 })
-    button:SetPoint("BOTTOMRIGHT", -10, 6)
-    button:Hide()
-    row.button = button
-    local gold = Widgets.CreateButton(row, L["Put It On"], function()
-        local owned = rawget(row, "owned")
-        if owned and ns.Wear then ns.Wear:PutOn(owned.link) end
-    end, { width = 78, height = 20, primary = not GlassOn() })
-    gold:SetPoint("BOTTOMRIGHT", -10, 6)
-    gold:Hide()
-    row.putOn = gold
 
     local heading = Theme.CreateLabel(row, "tiny", "gilt")
     heading:SetPoint("LEFT", 12, 0)
@@ -1720,8 +1730,8 @@ end
 -- @return its height
 function MyGear:FillRow(row, line, width)
     row.pick, row.owned, row.enchant, row.heading, row.run = nil, false, nil, false, nil
-    row.button:Hide()
-    row.putOn:Hide()
+    if rawget(row, "button") then row.button:Hide() end
+    if rawget(row, "putOn") then row.putOn:Hide() end
     row.arrow:Hide()
     row.headingLabel:Hide()
     row.background:SetColorTexture(Theme.Unpack(row.restKey))
@@ -1762,7 +1772,7 @@ function MyGear:FillRow(row, line, width)
         end
         row.gain:SetText(gain)
         if FinderUI.CanPutOn(piece) then
-            row.putOn:Show()
+            PutOnButton(row):Show()
             buttonShown = true
         end
     elseif line.enchant then
@@ -1777,12 +1787,12 @@ function MyGear:FillRow(row, line, width)
         local state = source and source.state
         tone = MyGear.EnchantTone(enchant)
         if Enchants:CanQueue() then
-            row.button:SetText(L["Queue It"])
+            RowButton(row):SetText(L["Queue It"])
             row.run = function() Enchants:Queue(pick.recipeID) end
             row.button:Show()
             buttonShown = true
         elseif (state == "learn" or state == "skill") and Enchants:CanShowTheWay(pick.recipeID) then
-            row.button:SetText(L["Take Me There"])
+            RowButton(row):SetText(L["Take Me There"])
             row.run = function()
                 if not Enchants:ShowTheWay(pick.recipeID) then
                     ns.Print(L["Couldn't find where to learn it."])

@@ -29,6 +29,12 @@ suite.check("and the backup set, while it is off", MyGear.strip == nil and MyGea
 suite.check("and the row of specs, with no Off Spec", MyGear.switchBar == nil)
 suite.check("and the dress-up model, while it is off", MyGear.model == nil and MyGear.smallDots == nil)
 suite.check("a side row for each line", #MyGear.rows == math.min(12, #MyGear.lines), #MyGear.rows)
+local lit = 0
+for _, button in pairs(MyGear.slotButtons) do if rawget(button, "background") then lit = lit + 1 end end
+suite.check("a slot's light only where one is lit", lit == 1, lit)
+local buttons = 0
+for _, row in ipairs(MyGear.rows) do if rawget(row, "button") or rawget(row, "putOn") then buttons = buttons + 1 end end
+suite.check("no button on a row with nothing to press", buttons == 0, buttons)
 MyGear:SetView("list")
 suite.check("List builds the list", MyGear.list:IsShown() and #MyGear.listRows == 17 and not MyGear.figure:IsShown())
 local list = MyGear.list
