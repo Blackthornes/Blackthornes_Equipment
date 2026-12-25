@@ -589,11 +589,13 @@ function CT:Work(player)
                     will[id] = true
                     plan.ready[#plan.ready + 1] = Spell(entry, prices, levels)
                 end
-            elseif not plan.nextLevel or LevelOf(entry, levels) == plan.nextLevel then
-                local before = entry[6]
+            else
+                -- The nearest level comes next, not the first in the list:
+                -- a trainer may teach a spell later than the list says.
+                local at, before = LevelOf(entry, levels), entry[6]
                 -- A later rank of a talent nobody here has is never next.
-                if not before or lineOf[before] then
-                    plan.nextLevel = LevelOf(entry, levels)
+                if (not plan.nextLevel or at <= plan.nextLevel) and (not before or lineOf[before]) then
+                    if at ~= plan.nextLevel then plan.nextLevel, plan.next = at, {} end
                     plan.next[#plan.next + 1] = Spell(entry, prices, levels)
                 end
             end
@@ -987,21 +989,24 @@ function CT:ReadTrainer()
     local player = self.Player()
     if not player.class then return end
 
-    -- Show the spells not learnable yet just long enough to read their
-    -- prices, then put the filter back as the player had it.
-    local hidden = Has("GetTrainerServiceTypeFilter") and Has("SetTrainerServiceTypeFilter")
-        and not Call("GetTrainerServiceTypeFilter", "unavailable")
-    if hidden then
-        self.flipping = true
-        Call("SetTrainerServiceTypeFilter", "unavailable", 1)
+    -- Show the spells the player's filters hide, learnable now or later,
+    -- just long enough to read them, then put the filters back. A spell
+    -- hidden from this read would count as one the trainer doesn't teach.
+    local hidden = {}
+    if Has("GetTrainerServiceTypeFilter") and Has("SetTrainerServiceTypeFilter") then
+        for _, kind in ipairs({ "available", "unavailable" }) do
+            if not Call("GetTrainerServiceTypeFilter", kind) then hidden[#hidden + 1] = kind end
+        end
     end
+    if #hidden > 0 then self.flipping = true end
+    for _, kind in ipairs(hidden) do Call("SetTrainerServiceTypeFilter", kind, 1) end
     local services = self:Services(player.class)
     local sawLater = false
     for _, service in ipairs(services) do
         if service.kind == "unavailable" then sawLater = true end
     end
-    if hidden then
-        Call("SetTrainerServiceTypeFilter", "unavailable", 0)
+    for _, kind in ipairs(hidden) do Call("SetTrainerServiceTypeFilter", kind, 0) end
+    if #hidden > 0 then
         C_Timer.After(0.5, function() CT.flipping = false end)
     end
 
@@ -1036,7 +1041,7 @@ function CT:ReadTrainer()
     -- this character doesn't know, comes from somewhere else (a quest).
     -- A starter trainer's list stops early: past its last level, a spell
     -- missing from it may be taught elsewhere, so it isn't marked.
-    if sawLater then upTo = math.huge elseif teaches > 0 and teaches < upTo then upTo = teaches end
+    if teaches > 0 and (sawLater or teaches < upTo) then upTo = teaches end
     local classList = ns.CLASS_SPELLS[player.class] or {}
     local knownIn = self.KnownIn(classList)
     for _, entry in ipairs(classList) do
