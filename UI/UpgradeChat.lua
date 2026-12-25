@@ -37,9 +37,11 @@ local SETTLE = 3
 -- let go.
 local TRIES = 5
 
+local function Get(object, key) return object[key] end
+
 local function Field(object, key)
     if type(object) ~= "table" then return nil end
-    local ok, value = pcall(function() return object[key] end)
+    local ok, value = pcall(Get, object, key)
     if ok then return value end
     return nil
 end
@@ -60,11 +62,13 @@ end
 --------------------------------------------------------------------------------
 
 --- How many are in one bag slot: the stack size when the client says, else 1.
+local SLOT_INFO, OLD_SLOT_INFO = { "C_Container.GetContainerItemInfo" }, { "GetContainerItemInfo" }
+
 local function StackCount(bag, slot)
-    local info = Items.Call({ "C_Container.GetContainerItemInfo" }, bag, slot)
+    local info = Items.Call(SLOT_INFO, bag, slot)
     local count = Field(info, "stackCount")
     if count == nil then
-        local _, legacy = Items.Call({ "GetContainerItemInfo" }, bag, slot)
+        local _, legacy = Items.Call(OLD_SLOT_INFO, bag, slot)
         count = legacy
     end
     local ok, number = pcall(tonumber, count)
@@ -94,16 +98,36 @@ local function Key(link)
     return Items.SteadyKey(link) or link
 end
 
---- How many of each item the carried bags hold, by Key. The second return
---- is false when some slot could not be read, so the counts are not to be
---- trusted. The third is the link each key has now.
+-- [itemID] = true for a thing no slot takes (cloth, a potion), false for
+-- gear. What kind of thing an item is never changes.
+local neverWorn = {}
+
+--- Can this never be worn? Only what the client is sure of: an item it
+--- can't name yet is counted like gear.
+local function NeverWorn(link)
+    local itemID = tonumber(link:match("item:(%d+)"))
+    if not itemID then return false end
+    local known = neverWorn[itemID]
+    if known == nil then
+        local equipLoc = Items:Kind(itemID)
+        if not equipLoc then return false end
+        known = Compare.SLOTS[equipLoc] == nil
+        neverWorn[itemID] = known
+    end
+    return known
+end
+
+--- How many of each item the carried bags hold, by Key, leaving out what
+--- can never be worn: no news ever comes of it, and most of what is looted
+--- is that. The second return is false when some slot could not be read, so
+--- the counts are not to be trusted. The third is the link each key has now.
 function UpgradeChat:Counts()
     local counts, readable, links = {}, true, {}
     for bag = FIRST_BAG, LAST_BAG do
         for slot = 1, Items:BagSize(bag) do
             local link, ok = ReadSlot(bag, slot)
             if not ok then readable = false end
-            if link then
+            if link and not NeverWorn(link) then
                 local key = Key(link)
                 counts[key] = (counts[key] or 0) + StackCount(bag, slot)
                 links[key] = link
