@@ -429,7 +429,8 @@ function ArrowUI:Draw(force)
     -- a second, and a read that fails leaves the last state whole.
     local spare = self.spareState or {}
     local state = ns.QuestArrow:State(Clock(), spare)
-    self.spareState = state == spare and self.state or spare
+    -- The first table has no other to take turns with: the next draw makes it.
+    if state == spare then self.spareState = self.state else self.spareState = spare end
     self.state = state
     -- Not there (or hidden): the moment there starts again next time.
     if state.mode ~= "arrived" then self.arrivedAt, self.arrivedKey = nil, nil end

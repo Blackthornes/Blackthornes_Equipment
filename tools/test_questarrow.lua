@@ -670,6 +670,8 @@ do
     ns.db.questArrow = true
     where.map, where.x, where.y, inside, zone = 37, 0.45, 0.50, false, "Elwynn Forest"
     Arrow:AimAtQuest(999001, "A Quest", { zone = "Elwynn Forest", x = 20, y = 20, name = "Someone" })
+    -- As at the first draw of a session, straight onto a quest.
+    ArrowUI.state, ArrowUI.spareState = nil, nil
     local states, count = {}, 0
     for _ = 1, 10 do
         facing = facing + 0.1
@@ -678,6 +680,14 @@ do
     end
     suite.check("the dial points", ArrowUI.state.mode == "point", ArrowUI.state.mode)
     suite.check("ten draws share two state tables", count == 2, count)
+
+    local realPlace = Arrow.Place
+    local whole = ArrowUI.state
+    Arrow.Place = function() error("unreadable") end
+    pcall(ArrowUI.Draw, ArrowUI)
+    Arrow.Place = realPlace
+    suite.check("a look that fails leaves the last state whole", ArrowUI.state == whole and whole.mode == "point",
+        whole.mode)
 
     local other = Arrow:State(clock)
     suite.check("anyone else gets a table of their own", not states[other])

@@ -44,6 +44,15 @@ MyGear:SetView("list")
 suite.check("each once", MyGear.list == list and list:IsShown() and not ns.GearRoad.frame:IsShown())
 MyGear:SetView("figure")
 
+-- "Show My Character:" switched on over the road, the figure never built.
+do
+    local built, view = MyGear.slotButtons, MyGear.View
+    MyGear.slotButtons, MyGear.View = nil, function() return "road" end
+    local ok, err = pcall(MyGear.CharacterChanged, MyGear)
+    MyGear.slotButtons, MyGear.View = built, view
+    suite.check("the switch works before the figure is built", ok, err)
+end
+
 -- 2.
 local Quest = ns.modules.QuestTab
 Gear:Open("quest")

@@ -1149,7 +1149,7 @@ end
 --- "Show My Character:" ticked or unticked on the Gear page.
 function MyGear:CharacterChanged()
     self:PlaceMiddle()
-    if self.state and self:View() ~= "list" then self:PaintFigure(self.state) end
+    if self.state and self:View() ~= "list" and self.slotButtons then self:PaintFigure(self.state) end
 end
 
 --- The spec drop-down as the character's choice stands (the old header's
