@@ -266,7 +266,8 @@ suite.check("two bound copies offer nothing", #ns.Alts.GearIn({ 0 }, true) == 0)
 
 local DL = ns.DungeonLoot
 local found, seen = 0, {}
-for key, items in pairs(DL:Index()) do
+for key in pairs(DL:Index().counts) do
+    local items = DL:Drops(key)
     for _, boss in ipairs(DL:Bosses(key)) do
         if boss == "Handler Ashka" or boss == "Overseer Mugg" then
             found = found + 1

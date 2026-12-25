@@ -4,6 +4,8 @@
 --      when it is asked for. Every row must read as Lua itself reads it.
 --   2. Data/ForeverDrops.lua hands one table to every item with the same
 --      drop.
+--   3. Data/Sources.lua hands one list to every item with the same vendors,
+--      quests or drops, and what is learned in game never writes into one.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("lightdata")
@@ -48,5 +50,39 @@ for _, drops in pairs(ns.Sources.FOREVER) do
     end
 end
 suite.check("the same drop is one table", twice == 0 and tables < uses / 2, tables .. " tables, " .. uses .. " drops")
+
+-- 3.
+local S = ns.Sources
+local users = {}
+for itemID, item in pairs(S.ITEMS) do
+    if item.v then
+        users[item.v] = users[item.v] or {}
+        table.insert(users[item.v], itemID)
+    end
+end
+local one, two
+for _, ids in pairs(users) do if ids[2] then one, two = ids[1], ids[2] break end end
+suite.check("items with the same vendors share a list", one ~= nil)
+local list = S.ITEMS[one].v
+local before = table.concat(list, ",")
+ns.NPCSpots:LayVendor(990001, { name = "Test Vendor", side = "AH", items = { [one] = { 100, 1, 5 } } })
+suite.check("a vendor met in game is put on the one item",
+    S.ITEMS[one].v[#S.ITEMS[one].v - 1] == 990001 and #S.ITEMS[one].v == #list + 2)
+suite.check("and on no other", S.ITEMS[two].v == list and table.concat(list, ",") == before)
+
+local given
+users = {}
+for _, item in pairs(S.ITEMS) do
+    if item.q and #item.q > 0 then
+        if users[item.q] then given = item.q break end
+        users[item.q] = true
+    end
+end
+local owners = {}
+for itemID, item in pairs(S.ITEMS) do if item.q == given then owners[#owners + 1] = itemID end end
+before = table.concat(given, ",")
+ns.QuestLearn:Lay(990002, { title = "Test Quest", level = 5, side = "AH", rewards = { { owners[1], 1, 5, true } } })
+suite.check("a quest met in game is put on the one item", S.ITEMS[owners[1]].q[#given + 1] == 990002)
+suite.check("and on no other either", S.ITEMS[owners[2]].q == given and table.concat(given, ",") == before)
 
 suite.done()

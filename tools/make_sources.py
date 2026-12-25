@@ -244,6 +244,27 @@ def num(x):
     return str(x)
 
 
+LIST = re.compile(r"\b([vqgd]) = (\{[^{}]*\})")
+
+
+def share_lists(text):
+    """Data/Sources.lua with each v, q, g or d list that more than one item
+    has written once, in L, and named in the rows (L[3]). The rows then hold
+    one table between them, so nothing may write into an item's list: put a
+    new list on the row instead (QuestLearn.With)."""
+    head, rest = text.split("Sources.ITEMS = {\n", 1)
+    body, tail = rest.split("\n}\n", 1)
+    uses = collections.Counter(m.group(2) for m in LIST.finditer(body))
+    shared = [t for t in uses if uses[t] > 1]
+    index = {t: n for n, t in enumerate(shared, 1)}
+    if not shared:
+        return text
+    body = LIST.sub(lambda m: f"{m.group(1)} = L[{index[m.group(2)]}]" if m.group(2) in index else m.group(0), body)
+    lists = "".join(f"    {t},\n" for t in shared)
+    return (f"{head}-- A list more than one item has is written once here and shared: read only.\n"
+            f"local L = {{\n{lists}}}\nSources.ITEMS = {{\n{body}\n}}\n{tail}")
+
+
 def main():
     world_db = Path(sys.argv[1]) / "World" / "Setup" / "FullDB"
     spawn = load_spawn_db(Path(sys.argv[2]))
@@ -639,7 +660,7 @@ def main():
     w("}")
     w("")
 
-    Path("Data/Sources.lua").write_text("\n".join(out), encoding="utf-8", newline="\n")
+    Path("Data/Sources.lua").write_text(share_lists("\n".join(out)), encoding="utf-8", newline="\n")
     print(f"items {len(keep)}, vendors {len(used_npcs)}, quests {len(used_quests)}, "
           f"bosses {len(bosses)}, zones {len(used_zones)}")
 

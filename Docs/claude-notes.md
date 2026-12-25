@@ -1303,8 +1303,8 @@ Taken off tooltips 2026-11-29: see "Better or worse at the tooltip's bottom".
 
 Dungeon Loot (the owner said build it, 2026-10-22, from a mockup whose
 words he approved): what each dungeon's bosses drop, upgrades marked.
-`Logic/DungeonLoot.lua` lays the drops out by dungeon once
-(`DungeonLoot:Index`, Classic's from each item's `d`, Forever's own from
+`Logic/DungeonLoot.lua` lays a dungeon's drops out once, when its list is
+first asked for (`DungeonLoot:Drops`, Classic's from each item's `d`, Forever's own from
 `Sources.FOREVER`, which wins) and judges each piece through the finder's
 kept verdicts (`Finder:JudgeOnce`, `Compare.WearableUpgrade`), asking the
 server for items not loaded (`ASK` a list). `UI/DungeonLootWindow.lua`
@@ -5601,7 +5601,7 @@ restarted since the art came.
 - `QuestLearn.LetGo`: after `LayAll`, `ns.ForeverQuests` says only `side`,
   `races` and a home `zone` for each quest, one record shared by many. Read
   anything else from `Sources.QUESTS`, and never write to a record.
-- `DungeonLoot:Index()` rows are `Sources.FOREVER`'s own: `{ mob, dungeon,
+- `DungeonLoot:Drops(key)` rows are `Sources.FOREVER`'s own: `{ mob, dungeon,
   chance }`, with `classic = true` on one made from Classic's data. Never
   write to them.
 - `MyGear:LetGo()` and `Find:LetGo()` drop a page's old scan when a new one
@@ -5685,7 +5685,16 @@ two versions word for word.
   Code that reaches into another page's frames must allow for one not made
   yet (`MyGear.list`, `MyGear.strip`, `MyGear.backupCard`,
   `Find.sheetTrip`, `UpgradeQuestTab.listView`).
+- **Shipped data.** `Data/QuestEnds.lua` holds its rows as text and
+  `Sources.ENDS[quest]` makes a quest's table when it is asked for, so
+  `pairs(Sources.ENDS)` lists only those already asked for.
+  `Data/Sources.lua` (an item's `v`, `q`, `g` and `d` lists) and
+  `Data/ForeverDrops.lua` write what more than one item has once and share
+  it. Never write into one: put a new list on the row (`QuestLearn.With`).
+  Their tools write this shape.
+- **Dungeon drops.** `DungeonLoot:Index()` only counts each dungeon's items;
+  `DungeonLoot:Drops(key)` lays out one dungeon.
 - **The quest arrow** reuses its tables from one draw to the next.
 - Tested in `tools/test_scanmemory.lua`, `test_bagwork.lua`,
-  `test_loginwork.lua`, `test_buildlater.lua` and `test_findlines.lua`,
-  which count work and tables, not time.
+  `test_loginwork.lua`, `test_buildlater.lua`, `test_findlines.lua` and
+  `test_lightdata.lua`, which count work and tables, not time.
