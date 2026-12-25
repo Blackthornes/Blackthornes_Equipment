@@ -8,8 +8,7 @@ inside whatever Blizzard API received it rather than at the line that lost it.
 The syntax check cannot see either, so this walks the addon's own code and
 reports both.
 
-Only checks the addon's own names, never Blizzard APIs, which are checked at
-runtime by Compat instead.
+Only checks the addon's own names, never Blizzard APIs.
 """
 
 import collections

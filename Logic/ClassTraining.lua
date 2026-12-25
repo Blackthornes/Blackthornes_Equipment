@@ -127,11 +127,10 @@ end
 --- The account save's table, made when first needed.
 function CT:Data()
     local db = ns.db
-    if not db then return { prices = {}, notTaught = {}, trainers = {}, characters = {}, learned = {}, skipped = {}, skippedLines = {}, levels = {} } end
-    local data = db.classTrainingData
+    local data = db and db.classTrainingData
     if type(data) ~= "table" then
         data = {}
-        db.classTrainingData = data
+        if db then db.classTrainingData = data end
     end
     for _, key in ipairs({ "prices", "notTaught", "trainers", "characters", "learned", "skipped", "skippedLines", "levels" }) do
         if type(data[key]) ~= "table" then data[key] = {} end
@@ -188,16 +187,8 @@ end
 
 --- Does the character playing know the spell?
 function CT.Known(spellID)
-    if Has("IsPlayerSpell") then
-        if Call("IsPlayerSpell", spellID) then return true end
-    end
-    if Has("C_SpellBook.IsSpellKnown") then
-        if Call("C_SpellBook.IsSpellKnown", spellID) then return true end
-    end
-    if Has("IsSpellKnown") then
-        if Call("IsSpellKnown", spellID) then return true end
-    end
-    return false
+    return (Call("IsPlayerSpell", spellID) or Call("C_SpellBook.IsSpellKnown", spellID)
+        or Call("IsSpellKnown", spellID)) and true or false
 end
 
 --- The spell IDs of the class list the character playing knows: each the
@@ -386,30 +377,13 @@ function CT:Skipped()
 end
 
 --- Keep one change in this addon's record (the other addon calls it too).
-function CT:KeepSkip(guid, id, at)
+--- `kind` is "skipped" (one rank, the default) or "skippedLines".
+function CT:KeepSkip(guid, id, at, kind)
     if not (guid and id and type(at) == "number") then return end
-    local data = self:Data()
-    local skips = data.skipped[guid]
-    if type(skips) ~= "table" then
-        skips = {}
-        data.skipped[guid] = skips
-    end
-    skips[id] = at
+    local kept = self:Data()[kind or "skipped"]
+    if type(kept[guid]) ~= "table" then kept[guid] = {} end
+    kept[guid][id] = at
     self:Changed()
-end
-
---- Skip a spell for the character playing, or bring it back (on false).
-function CT:SetSkipped(id, on)
-    local guid = Text(Call("UnitGUID", "player"))
-    if not (guid and id) then return false end
-    local now = math.max(1, Now())
-    local at = on and now or -now
-    self:KeepSkip(guid, id, at)
-    for _, other in ipairs(self:Sisters()) do
-        pcall(other.KeepSkip, other, guid, id, at)
-    end
-    self:Note()
-    return true
 end
 
 function CT:IsSkipped(id)
@@ -419,15 +393,7 @@ end
 --- Keep one whole-spell change in this addon's record (the other addon
 --- calls it too).
 function CT:KeepLineSkip(guid, id, at)
-    if not (guid and id and type(at) == "number") then return end
-    local data = self:Data()
-    local skips = data.skippedLines[guid]
-    if type(skips) ~= "table" then
-        skips = {}
-        data.skippedLines[guid] = skips
-    end
-    skips[id] = at
-    self:Changed()
+    self:KeepSkip(guid, id, at, "skippedLines")
 end
 
 --- Skip every rank of a spell, now and later, for the character playing,
@@ -507,7 +473,6 @@ end
 --- The spell's name in the client's language, else the data's English.
 function CT.SpellName(entry)
     local name = Text(Call("C_Spell.GetSpellName", entry[1]))
-    if not name and Has("GetSpellInfo") then name = Text((Call("GetSpellInfo", entry[1]))) end
     return name or entry[4]
 end
 
@@ -520,7 +485,6 @@ end
 
 function CT.Icon(entry)
     local icon = Call("C_Spell.GetSpellTexture", entry[1])
-    if not icon and Has("GetSpellTexture") then icon = Call("GetSpellTexture", entry[1]) end
     return icon or [[Interface\Icons\INV_Misc_Book_09]]
 end
 
@@ -627,11 +591,7 @@ function CT:Work(player)
             elseif not plan.nextLevel or LevelOf(entry, levels) == plan.nextLevel then
                 local before = entry[6]
                 -- A later rank of a talent nobody here has is never next.
-                local found = false
-                for _, other in ipairs(list) do
-                    if other[1] == before then found = true break end
-                end
-                if not before or will[before] or found then
+                if not before or lineOf[before] then
                     plan.nextLevel = LevelOf(entry, levels)
                     plan.next[#plan.next + 1] = Spell(entry, prices, levels)
                 end
