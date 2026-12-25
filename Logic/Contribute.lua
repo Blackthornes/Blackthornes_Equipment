@@ -304,10 +304,9 @@ local function KeysHighFirst(list)
     return keys
 end
 
---- How long a table is once encoded, or nil.
+--- How long a table is once encoded.
 local function Size(value)
-    local ok, text = pcall(ns.Serialize.Encode, value)
-    return ok and type(text) == "string" and #text or nil
+    return #ns.Serialize.Encode(value)
 end
 
 --- A giver goes only when the game said it is no player: one kept before
@@ -360,10 +359,10 @@ end
 --- Leave out the lowest quest IDs until the table fits BUDGET.
 function Contribute.Fit(payload)
     local size = Size(payload)
-    if not size or size <= Contribute.BUDGET then return end
+    if size <= Contribute.BUDGET then return end
     local keys = KeysHighFirst(payload.q)
     local keep = #keys
-    while keep > 0 and size and size > Contribute.BUDGET do
+    while keep > 0 and size > Contribute.BUDGET do
         local cut = math.max(1, math.floor(keep * (1 - Contribute.BUDGET / size)) + 1)
         for i = keep, math.max(1, keep - cut + 1), -1 do payload.q[keys[i]] = nil end
         keep = math.max(0, keep - cut)
@@ -371,9 +370,9 @@ function Contribute.Fit(payload)
     end
 end
 
+--- Inside Build, so nothing here is in a pcall (Serialize.InSteps).
 function Contribute:Hash(payload)
-    local ok, text = pcall(ns.Serialize.EncodeCanonical, payload)
-    return ok and type(text) == "string" and Comm.Hash(text) or nil
+    return Comm.Hash(ns.Serialize.EncodeCanonical(payload))
 end
 
 --- Nothing to send while every list is empty.
@@ -386,24 +385,47 @@ end
 --- table each time would be a hitch for a player with a lot of it. The ask
 --- sends this same build, so what a recipient keeps always carries the hash
 --- it last heard and nothing is asked for twice.
-function Contribute:Built()
+---
+--- Built a slice at a time, since a lot of it takes tens of milliseconds:
+--- `done(built)` comes at once when a build is kept or there is little to
+--- build, else some frames later. The payload is a copy made in the first
+--- slice, so nothing learned meanwhile can reach half of it. Logging out
+--- before the end loses nothing: the next login builds it again.
+Contribute.SLICE = 1000           -- table entries a frame
+
+function Contribute:WithBuilt(done)
     local id = self:Id()
     local built = self.built
-    if built and built.id == id and Now() - built.at < self.PAYLOAD_KEEP then return built end
-    local payload = self:Payload()
-    built = { id = id, payload = payload, hash = self:Hash(payload), empty = Empty(payload), at = Now() }
-    self.built = built
-    return built
+    if built and built.id == id and Now() - built.at < self.PAYLOAD_KEEP then return done(built) end
+    if self.building then
+        self.building[#self.building + 1] = done
+        return
+    end
+    self.building = { done }
+    ns.Serialize.InSteps(function()
+        local payload = self:Payload()
+        return { id = id, payload = payload, hash = self:Hash(payload), empty = Empty(payload) }
+    end, self.SLICE, nil, function(ok, made)
+        if not ok then made = { id = id, empty = true } end
+        made.at = Now()
+        self.built = made
+        local waiting = self.building
+        self.building = nil
+        for _, fn in ipairs(waiting) do pcall(fn, made) end
+    end)
 end
 
 function Contribute:Hello()
     if not self:Sending() then return end
-    local built = self:Built()
-    local id, hash = built.id, built.hash
-    if not id or built.empty or not hash then return end
-    for _, recipient in ipairs(self:Recipients()) do
-        Comm:Send("Q", id .. ":" .. hash, "WHISPER", recipient.name)
-    end
+    self:WithBuilt(function(built)
+        -- Asked again: sharing may have been turned off meanwhile.
+        if not self:Sending() then return end
+        local id, hash = built.id, built.hash
+        if not id or built.empty or not hash then return end
+        for _, recipient in ipairs(self:Recipients()) do
+            Comm:Send("Q", id .. ":" .. hash, "WHISPER", recipient.name)
+        end
+    end)
 end
 
 --- A recipient asked for this account's table.
@@ -413,12 +435,16 @@ function Contribute:OnAsk(sender, body, channel)
     local key = Comm.NameKey(sender)
     local last = self.sentTo[key]
     if last and Now() - last < self.SEND_GAP then return end
-    local built = self:Built()
-    if built.empty or not built.hash then return end
-    self.sentTo[key] = Now()
-    local payload = built.payload
-    payload.i, payload.h = built.id, built.hash
-    Comm:SendTable("K", payload, "WHISPER", sender)
+    self:WithBuilt(function(built)
+        if built.empty or not built.hash or not self:Sending() then return end
+        -- Asked twice while it was built: one answer.
+        local sent = self.sentTo[key]
+        if sent and Now() - sent < self.SEND_GAP then return end
+        self.sentTo[key] = Now()
+        local payload = built.payload
+        payload.i, payload.h = built.id, built.hash
+        Comm:SendTable("K", payload, "WHISPER", sender)
+    end)
 end
 
 --------------------------------------------------------------------------------
