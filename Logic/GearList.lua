@@ -135,15 +135,18 @@ function GearList:Forget()
     self.ready = nil
 end
 
---- Every item in the data, as a list of IDs. Made in one pass, so a row
---- learned in play while the list is being made upsets nothing.
+--- Every item in the data still to sort, as a list of IDs. Made in one
+--- pass, so a row learned in play while the list is being made upsets
+--- nothing. An ID in two of the tables may be listed twice: the second is
+--- one lookup (GearList:State), where a table to tell them apart cost more
+--- than the list.
 local function EveryID()
-    local ids, seen = {}, {}
+    local ids, count = {}, 0
     local function Take(rows)
         for itemID in pairs(type(rows) == "table" and rows or {}) do
-            if type(itemID) == "number" and not seen[itemID] then
-                seen[itemID] = true
-                ids[#ids + 1] = itemID
+            if type(itemID) == "number" and state[itemID] == nil then
+                count = count + 1
+                ids[count] = itemID
             end
         end
     end

@@ -87,13 +87,23 @@ end
 -- Laying learned quests over the data
 --------------------------------------------------------------------------------
 
+-- [zone name] = the number found for it. Used only while the data still has
+-- that name under that number.
+local zoneFound = {}
+
 --- The data's number for a zone name, adding the zone when the data lacks it.
+--- Asked for every quest laid at login.
 local function ZoneID(name)
     local zones = ns.Sources and ns.Sources.ZONES
     if type(zones) ~= "table" or type(name) ~= "string" or name == "" then return 0 end
+    local found = zoneFound[name]
+    if found and zones[found] == name then return found end
     local top = 0
     for id, zone in pairs(zones) do
-        if zone == name then return id end
+        if zone == name then
+            zoneFound[name] = id
+            return id
+        end
         if type(id) == "number" and id > top then top = id end
     end
     zones[top + 1] = name
@@ -103,7 +113,8 @@ end
 QuestLearn.ZoneID = ZoneID
 
 local function Has(list, value)
-    for _, v in ipairs(list or {}) do
+    if not list then return false end
+    for _, v in ipairs(list) do
         if v == value then return true end
     end
     return false
@@ -341,16 +352,18 @@ QuestLearn.ItemIDFromLink = ItemIDFromLink
 local NOT_WORN = { [""] = true, INVTYPE_BAG = true, INVTYPE_NON_EQUIP = true,
     INVTYPE_NON_EQUIP_IGNORE = true }
 
+local function CopyLoc(equipLoc)
+    if type(equipLoc) == "string" then return equipLoc .. "" end
+end
+
 --- The item's equip slot from GetItemInfoInstant, or nil when unknown.
 local function EquipLoc(itemID)
     local C = _G.C_Item
     local instant = (type(C) == "table" and C.GetItemInfoInstant) or _G.GetItemInfoInstant
     if type(instant) ~= "function" then return nil end
-    local result = { pcall(instant, itemID) }
-    if not result[1] then return nil end
-    local ok, loc = pcall(function()
-        if type(result[5]) == "string" then return result[5] .. "" end
-    end)
+    local read, _, _, _, equipLoc = pcall(instant, itemID)
+    if not read then return nil end
+    local ok, loc = pcall(CopyLoc, equipLoc)
     return ok and loc or nil
 end
 
