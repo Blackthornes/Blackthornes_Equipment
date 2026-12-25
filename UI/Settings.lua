@@ -252,11 +252,6 @@ end
 
 --- Open Settings on the All Addons page (the one window's gear).
 function SettingsUI:ShowAllAddons()
-    -- The one Settings window holds the All Addons pages (2026-12-04).
-    if ns.OneSettings then
-        ns.OneSettings:Open("all")
-        return
-    end
     self:Show("all")
 end
 
@@ -305,8 +300,6 @@ function SettingsUI:SetOneWindow(on)
     if not One then return end
     One.SetOn(on)
 end
-
---------------------------------------------------------------------------------
 
 -- The game's own AddOns options list
 --

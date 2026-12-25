@@ -82,7 +82,6 @@ def main():
     ap.add_argument("world_db", nargs="?")
     ap.add_argument("spawn_db", nargs="?")
     ap.add_argument("--tables")
-    ap.add_argument("--build", default="")
     ap.add_argument("--places-only", action="store_true",
                     help="only rewrite ns.FOREVER_DUNGEON_PLACES from FOREVER_DUNGEONS")
     args = ap.parse_args()
@@ -206,8 +205,6 @@ def main():
                   [r[f"RewItemId{i}"] for i in range(1, 5)]
         reward = next((i for i in rewards if i in gear), 0) or next((i for i in rewards if i), 0)
         key = str(m)
-        if m == ms.SM_MAP:
-            key = "189"
         prev = r["PrevQuestId"] if r["PrevQuestId"] and r["PrevQuestId"] > 0 else 0
         out[qid] = (key, title, r["MinLevel"], r["QuestLevel"], side,
                     r["RequiredClasses"] or 0, giver[0], giver[1], giver[2], giver[3],

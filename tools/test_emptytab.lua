@@ -52,5 +52,4 @@ ns.charDB.upgradeQuestTabs = { craft = pants }
 Quest:SelectTab("craft")
 suite.check("picking the tab shown saves it", ns.charDB.upgradeQuestTab == "craft", tostring(ns.charDB.upgradeQuestTab))
 
-ns.db.finderSourcesOff = nil
 suite.done()

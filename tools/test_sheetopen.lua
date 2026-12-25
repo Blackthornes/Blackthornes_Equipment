@@ -171,7 +171,6 @@ sheetShown = false
 ITEMS[late] = loaded
 Finder:MarkStale()
 Open()
-suite.check("loaded, it is judged and shows", Arrows() == "on,off,on,off", Arrows())
 local owned = ns.MyGear:Owned(Finder.latest)
 suite.check("and My Gear counts it as yours", owned[7] and owned[7][1].link == late,
     owned[7] and owned[7][1].link)

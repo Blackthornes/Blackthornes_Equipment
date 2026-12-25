@@ -30,10 +30,6 @@ ns.Motion = Motion
 
 Motion.tweens = {}
 
---- The Effects setting: Full, Subtle or Off, from most movement to none.
---- Full until the player picks another, so nobody's windows change.
-Motion.LEVELS = { "full", "subtle", "off" }
-
 --- "full", "subtle" or "off", as the player picked it.
 function Motion.Level()
     local level = ns.db and ns.db.effectsLevel
@@ -56,10 +52,6 @@ end
 function Motion.EaseOutBack(p)
     local c = 1.4
     return 1 + (c + 1) * (p - 1) ^ 3 + c * (p - 1) ^ 2
-end
-
-function Motion.Lerp(from, to, p)
-    return from + (to - from) * p
 end
 
 --- Two colours mixed, `p` of the way from `a` to `b`. Each is a palette key
@@ -257,51 +249,6 @@ function Motion:Open(frame, rise)
 end
 
 --------------------------------------------------------------------------------
--- Row light (Farmer's)
---------------------------------------------------------------------------------
-
---- The house hover for a list row: a lighter glass, a gold edge down its
---- left and a soft gold wash from the left, only under the mouse. Unlit
---- until Widgets.SetRowLight lights it.
-function Widgets.RowLight(row)
-    -- Filled at full strength and hidden with SetAlpha: a texture whose
-    -- colour is clear stays clear whatever alpha it is given later.
-    row.highlight = Theme.Fill(row, "glassHover", nil, "BORDER")
-    row.highlight:SetAlpha(0)
-
-    row.edge = row:CreateTexture(nil, "OVERLAY")
-    row.edge:SetPoint("TOPLEFT")
-    row.edge:SetPoint("BOTTOMLEFT")
-    row.edge:SetWidth(2)
-    row.edge:SetColorTexture(Theme.Unpack("accentHi"))
-    row.edge:SetAlpha(0)
-
-    -- Both gold lights hide at rest and are lit by Theme.LightGradient:
-    -- faded with SetAlpha alone they stayed on every row in game.
-    row.lightWash = row:CreateTexture(nil, "BORDER", nil, 1)
-    row.lightWash:SetAllPoints(row)
-    row.lightWash:Hide()
-
-    row.bleed = row:CreateTexture(nil, "BORDER", nil, 1)
-    row.bleed:SetPoint("TOPLEFT", 2, 0)
-    row.bleed:SetPoint("BOTTOMLEFT", 2, 0)
-    row.bleed:SetWidth(18)
-    pcall(row.bleed.SetBlendMode, row.bleed, "ADD")
-    row.bleed:Hide()
-end
-
---- How lit a row from Widgets.RowLight is: 0 at rest, 1 under the mouse.
---- In glass the wash is half as strong (UI/GlassLook.lua, HOVER_WASH).
-function Widgets.SetRowLight(row, value)
-    row.highlight:SetAlpha(value)
-    row.edge:SetAlpha(value)
-    local Glass = ns.GlassLook
-    local wash = (Glass and Glass.On and Glass.On() and Glass.HOVER_WASH) or 0.10
-    Theme.LightGradient(row.bleed, "HORIZONTAL", "accent", 0.18, 0, value)
-    Theme.LightGradient(row.lightWash, "HORIZONTAL", "accent", wash, 0, value)
-end
-
---------------------------------------------------------------------------------
 -- Button
 --------------------------------------------------------------------------------
 
@@ -475,16 +422,13 @@ function Widgets.CreateCheckbox(parent, text, onToggle, initial)
     local tick = box:CreateTexture(nil, "OVERLAY")
     tick:SetPoint("CENTER")
     tick:SetSize(8, 8)
-    tick:SetColorTexture(Theme.Unpack("accent"))
 
     local function PaintBox(hovered)
         tick:SetShown(checkbox.checked)
         tick:SetColorTexture(Theme.Unpack(checkbox.checked and "accentHi" or "accent"))
         Theme.SetBorderColor(box, checkbox.checked and "accentHi"
             or hovered and "accent" or "metal")
-        if rawget(box, "haloTextures") then
-            Theme.SetHalo(box, checkbox.checked and 0.3 or hovered and 0.15 or 0)
-        end
+        Theme.SetHalo(box, checkbox.checked and 0.3 or hovered and 0.15 or 0)
     end
 
     local label = Theme.CreateLabel(checkbox, "small", "text")
@@ -725,8 +669,7 @@ end
 
 --- A chip that turns on and off, for a row that picks several things
 --- (Open Butler At: Vendors, Mailboxes, The Bank). Gold when on. It takes
---- CreateCheckbox's calls too; set the chips side by side with
---- Widgets.PlaceChips.
+--- CreateCheckbox's calls too.
 function Widgets.CreateToggleChip(parent, text, onToggle, initial)
     local chip = CreateFrame("Button", nil, parent)
     chip:SetHeight(SWITCH_HEIGHT)
@@ -779,17 +722,6 @@ function Widgets.CreateToggleChip(parent, text, onToggle, initial)
 
     Paint()
     return chip
-end
-
---- Set chips in a line from `x`, `y` on `parent`, `gap` apart.
-function Widgets.PlaceChips(parent, chips, x, y, gap)
-    local left = x or 0
-    for _, chip in ipairs(chips) do
-        chip:ClearAllPoints()
-        chip:SetPoint("TOPLEFT", parent, "TOPLEFT", left, y or 0)
-        left = left + chip:GetWidth() + (gap or 6)
-    end
-    return left - (gap or 6)
 end
 
 -- How wide a pick bar may grow before it stays a drop-down.
@@ -926,6 +858,18 @@ local function NewPickBar(parent, onPick)
     return bar
 end
 
+--- A stepper's opts read: its step, ends, the nearest value to a number
+--- and a value's words.
+local function Range(opts)
+    local step, low, high = opts.step or 1, opts.min or 0, opts.max or 100
+    return step, low, high, function(value)
+        value = low + math.floor((value - low) / step + 0.5) * step
+        return math.max(low, math.min(high, value))
+    end, function(value)
+        return opts.format and opts.format(value) or tostring(value)
+    end
+end
+
 --- A pick bar for two to four short choices (Off, Shift, Always). It takes
 --- CreateChoice's opts (min, max, step, value, format, onChange) and answers
 --- its calls (SetValue(value, silent), GetValue(), Pick(value), SetEnabled,
@@ -934,29 +878,12 @@ end
 --- drop-down.
 function Widgets.CreatePickBar(parent, opts)
     opts = opts or {}
-    local step = opts.step or 1
-    local low = opts.min or 0
-    local high = opts.max or 100
-    local function Words(value)
-        return opts.format and opts.format(value) or tostring(value)
-    end
+    local step, low, high, Clamp, Words = Range(opts)
 
     local list = {}
     for value = low, high, step do list[#list + 1] = Words(value) end
     if not Widgets.FitsPickBar(list, opts.maxWidth) then
-        if Widgets.CreateChoice then return Widgets.CreateChoice(parent, opts) end
-        local options = {}
-        for value = low, high, step do options[#options + 1] = { text = Words(value), value = value } end
-        local dropdown = Widgets.CreateDropdown(parent, options, function(value)
-            if opts.onChange then opts.onChange(value) end
-        end, { width = opts.width })
-        dropdown:SetValue(opts.value or low)
-        return dropdown
-    end
-
-    local function Clamp(value)
-        value = low + math.floor((value - low) / step + 0.5) * step
-        return math.max(low, math.min(high, value))
+        return Widgets.CreateChoice(parent, opts)
     end
 
     local bar
@@ -1354,8 +1281,6 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
 
     local menu = Theme.CreatePanel(parent, "panel", "borderLit")
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
-    menu:SetPoint("TOPLEFT", dropdown, "BOTTOMLEFT", 0, -2)
-    menu:SetPoint("TOPRIGHT", dropdown, "BOTTOMRIGHT", 0, -2)
     menu:EnableMouse(true)
     menu:Hide()
     dropdown.menu = menu
@@ -1576,17 +1501,7 @@ end
 --- steppers. choice:Pick(value) is what a click on a line of its menu does.
 function Widgets.CreateChoice(parent, opts)
     opts = opts or {}
-    local step = opts.step or 1
-    local low = opts.min or 0
-    local high = opts.max or 100
-
-    local function Clamp(value)
-        value = low + math.floor((value - low) / step + 0.5) * step
-        return math.max(low, math.min(high, value))
-    end
-    local function Words(value)
-        return opts.format and opts.format(value) or tostring(value)
-    end
+    local step, low, high, Clamp, Words = Range(opts)
 
     local options = {}
     for value = low, high, step do
@@ -1632,9 +1547,7 @@ end
 --------------------------------------------------------------------------------
 -- Tab strip
 --
--- Farmer's tab strip (itself Tradeskills'), brought over for the hanging
--- tabs under the gear window: Upgrades, Enchants and Settings (a player
--- asked, the owner approved the mockup 2026-10-22).
+-- The gear window's tabs.
 --------------------------------------------------------------------------------
 
 -- Room either side of a tab's name, and the narrowest a tab gets, when the
@@ -2094,10 +2007,6 @@ function Widgets.CreateSizeGrip(frame, opts)
         end
     end
 
-    local function Saved()
-        return Widgets.ClampSize(opts.get and opts.get() or 100, low, high)
-    end
-
     --- Put the window at `percent` with its top left corner where it is.
     local function Resize(percent)
         local old = ScaleOf(frame)
@@ -2199,7 +2108,6 @@ function Widgets.CreateSizeGrip(frame, opts)
         GameTooltip:Hide()
     end)
 
-    grip.Saved = Saved
     return grip
 end
 

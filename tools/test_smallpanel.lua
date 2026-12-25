@@ -295,6 +295,17 @@ do
     suite.check("the menu has Take Me There and Ignore", texts["Take Me There"] ~= nil and texts["Ignore"] ~= nil)
     suite.check("and the four options", texts["This Zone Only"] ~= nil and texts["Change on a New Zone"] ~= nil
         and texts["Solo Quests Only"] ~= nil and texts["Open Equipment"] ~= nil)
+    local quest = ns.UpgradeQuest
+    texts["This Zone Only"].run()
+    suite.check("This Zone Only turns it on", quest:ZoneOnly())
+    local swap = quest:ZoneSwap()
+    texts["Change on a New Zone"].run()
+    suite.check("Change on a New Zone flips it", quest:ZoneSwap() == not swap)
+    texts["Solo Quests Only"].run()
+    suite.check("Solo Quests Only turns it on", ns.Finder:SoloOnly())
+    quest:SetZoneOnly(false)
+    quest:SetZoneSwap(swap)
+    ns.Finder:SetSoloOnly(false)
     for _, gone in ipairs({ "Current Zone Only", "Update on Zone Change", "Current Step Only", "Tracked Only",
         "Hide Game's Tracker", "Upgrade Quest", "Settings" }) do
         suite.check("but not " .. gone, texts[gone] == nil)
@@ -305,8 +316,6 @@ do
     end
     suite.check("nor How You Gear Up or Quest Level", gone == 0)
     local soloBefore, zoneBefore = ns.Finder:SoloOnly(), ns.UpgradeQuest:ZoneOnly()
-    suite.check("the log's saved choices are left alone",
-        ns.db.questLogTrackedOnly == nil or type(ns.db.questLogTrackedOnly) == "boolean")
     texts["Open Equipment"].run()
     suite.check("Open Equipment opens the Equipment window", ns.GearWindow.frame and ns.GearWindow.frame:IsShown())
     suite.check("and changes no setting", ns.Finder:SoloOnly() == soloBefore and ns.UpgradeQuest:ZoneOnly() == zoneBefore)
@@ -445,5 +454,4 @@ do
         tostring(point) .. " " .. tostring(relative) .. " " .. tostring(x) .. " " .. tostring(y))
 end
 
-Compare.Judge, Finder.Build = realJudge, realBuild
 suite.done()

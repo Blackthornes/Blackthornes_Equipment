@@ -17,10 +17,6 @@ local function GetMeta(field)
         local ok, value = pcall(C_AddOns.GetAddOnMetadata, ADDON_NAME, field)
         if ok then return value end
     end
-    if type(_G.GetAddOnMetadata) == "function" then
-        local ok, value = pcall(_G.GetAddOnMetadata, ADDON_NAME, field)
-        if ok then return value end
-    end
     return nil
 end
 
@@ -163,22 +159,64 @@ end
 ns.modules = {}
 ns.moduleOrder = {}
 
-local moduleProto = {}
-moduleProto.__index = moduleProto
-
-function moduleProto:RegisterEvent(event, fn)
-    return ns.RegisterEvent(self, event, fn or self[event])
+-- What a pcall gave, without its first word. The reads below make no table or
+-- function of their own: some run many times a second.
+local function Passed(ok, ...)
+    if not ok then return nil end
+    return ...
 end
 
-function moduleProto:UnregisterEvent(event)
-    return ns.UnregisterEvent(self, event)
+function ns.Read(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    return Passed(pcall(fn, ...))
+end
+
+local function CopyText(value)
+    if type(value) == "string" and value ~= "" then return value .. "" end
+end
+
+--- A plain copy of a client string, or nil. In an instance the client can
+--- hand back names that raise when compared, and a kept one would raise
+--- forever.
+function ns.Plain(value)
+    local ok, copy = pcall(CopyText, value)
+    return ok and copy or nil
+end
+
+local function CopyNumber(value)
+    local number = tonumber(value)
+    if number and number == number then return number + 0 end
+end
+
+function ns.Number(value)
+    local ok, copy = pcall(CopyNumber, value)
+    return ok and copy or nil
+end
+
+local function Index(object, key) return object[key] end
+
+--- A field of a game object, or nil: some raise when read.
+function ns.Field(object, key)
+    if type(object) ~= "table" then return nil end
+    local ok, value = pcall(Index, object, key)
+    if ok then return value end
+    return nil
+end
+
+--- Call object:method(...) if it has it; the first return, or nil.
+function ns.Ask(object, method, ...)
+    local fn = ns.Field(object, method)
+    if type(fn) ~= "function" then return nil end
+    local ok, value = pcall(fn, object, ...)
+    if ok then return value end
+    return nil
 end
 
 function ns.NewModule(name)
     assert(type(name) == "string", "module name must be a string")
     assert(not ns.modules[name], "duplicate module: " .. name)
 
-    local module = setmetatable({ moduleName = name }, moduleProto)
+    local module = { moduleName = name }
     ns.modules[name] = module
     ns.moduleOrder[#ns.moduleOrder + 1] = module
     ns[name] = module
@@ -242,10 +280,6 @@ function ns.UnregisterEvent(owner, event)
         handlers[event] = kept
     end
     return true
-end
-
-function ns.GetUnknownEvents()
-    return unknownEvents
 end
 
 -- Events a hunter's every shot fires, with what each says changed. Each is
@@ -335,7 +369,7 @@ end
 Perf.WATCH = {
     { "Finder", "Scan" }, { "UpgradeQuest", "Update" }, { "UpgradeQuest", "LookForBetter" },
     { "Tracking", "Check" }, { "BagIcons", "Refresh" }, { "BagIcons", "RefreshFrame" },
-    { "UpgradeChat", "Scan" }, { "Tooltip", "OnTooltip" }, { "Compare", "BestInBags" },
+    { "UpgradeChat", "Scan" }, { "Compare", "BestInBags" },
     { "UI", "Refresh" }, { "SmallPanel", "Refresh" },
     { "MapPins", "Draw" }, { "SlotUpgrades", "Mark" },
     { "QuestRewards", "Refresh" }, { "LootRolls", "Refresh" },
@@ -468,7 +502,6 @@ local DEFAULTS = {
     -- whether it is there at all. A little further round than Farmer's and
     -- Tradeskills' buttons, so the three do not start stacked.
     minimapAngle = math.rad(230),
-    minimapGap = 16, -- kept for old saves; the button now sits on the ring
     minimapHidden = false,
 
     -- The verdict on gear: a line on its tooltip, and an arrow on it in the

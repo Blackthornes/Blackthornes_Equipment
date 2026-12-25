@@ -50,11 +50,6 @@ local function Order()
     local found = Finder:Scan()
     local ids = {}
     for _, pick in ipairs(found.all.chest or found.all[5] or {}) do ids[#ids + 1] = pick.itemID end
-    if #ids == 0 then
-        for _, list in pairs(found.all) do
-            for _, pick in ipairs(list) do ids[#ids + 1] = pick.itemID end
-        end
-    end
     return table.concat(ids, ",")
 end
 

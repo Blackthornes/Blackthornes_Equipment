@@ -289,7 +289,6 @@ ns.db.altTooltipLine = nil
 -- character playing, under another key, and notes from the beta realm,
 -- were judged as alts, so the one playing got an upgrade line for itself.
 for key in pairs(ns.db.characterGear) do if key ~= "Player-1" then ns.db.characterGear[key] = nil end end
-_G.UnitName = function() return "Ana" end
 ns.db.characterGear["Player-old"] = { class = "HUNTER", level = 12, realm = "Here", faction = "Horde",
     worn = { [5] = "item:11" }, name = "Ana" }
 suite.check("an old note of the one playing is not an alt", Alts:BestFor("item:4") == nil,
@@ -334,9 +333,6 @@ suite.check("the realm comes from an alt on the same server", Alts.Realm() == "H
 suite.check("so other realms are still left out", (Alts:BestFor("item:4") or {}).key == "Player-77-0002",
     (Alts:BestFor("item:4") or {}).key)
 _G.UnitGUID = guid
-ns.db.characterGear["Player-77-0002"] = nil
-ns.db.characterGear["Player-88-0003"] = nil
 _G.GetRealmName = function() return "Here" end
-mine.realm = "Here"
 
 suite.done()

@@ -83,7 +83,7 @@ suite.check("None judges nothing for an Off Spec", OffSpec:Judge("item:11") == n
     and OffSpec:OnlyUpgrade("item:11") == nil and OffSpec:Outfit() == nil)
 local said
 Finder:ScanOff(0, function(found, why) said = why end)
-suite.check("None makes no Off Spec scan", said == "none" and not Finder:ScanningOff()
+suite.check("None makes no Off Spec scan", said == "none"
     and Finder:OffFound(0) == nil)
 local before = Finder:Scan()
 for _, spec in ipairs(judgedAs) do
@@ -180,7 +180,6 @@ suite.check("blue arrow: only the Off Spec gains", OffSpec:OnlyUpgrade("item:11"
 suite.check("no blue arrow when the Main Spec gains too", OffSpec:OnlyUpgrade("item:12") == nil)
 suite.check("no blue arrow for a two-hander", OffSpec:OnlyUpgrade("item:2") == nil)
 
-
 -- 9. Find Upgrades: MAIN and OFF columns, Show, the tags and the footer.
 local Gear, Find = ns.GearWindow, ns.FindUpgrades
 ns.UI:Show()
@@ -270,7 +269,6 @@ suite.check("a wrong name keeps the pick", ns.charDB.offSpec == "holy")
 ns.HandleSlash("spec auto")
 suite.check("/beq spec auto leaves the Off Spec alone", ns.charDB.offSpec == "holy" and ns.charDB.spec == nil)
 
-
 -- 12. Settings: the Off Spec row, and the drop-down on Find Upgrades.
 Gear:ShowTab("settings")
 suite.check("the Settings tab opens the one Settings window", ns.SettingsUI:IsShown())
@@ -350,7 +348,5 @@ ns.charDB.offSpec = nil
 OffSpec:Forget()
 Quest:Update()
 suite.check("and let go once the Off Spec is None", OnATab(2) == nil)
-ns.charDB.spec = "ret"
-ns.Weights:Changed()
 
 suite.done()

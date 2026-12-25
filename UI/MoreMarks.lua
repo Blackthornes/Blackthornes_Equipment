@@ -14,34 +14,26 @@ local _, ns = ...
 
 local MoreMarks = ns.NewModule("MoreMarks")
 
+local MERCHANT_LINK, OLD_MERCHANT_LINK = { "C_MerchantFrame.GetItemLink" }, { "GetMerchantItemLink" }
+local LOOT_LINK = { "GetLootSlotLink" }
+
 local Compare = ns.Compare
 local Items = ns.Items
 
 local MERCHANT_BUTTONS = 12
 local LOOT_BUTTONS = 4
 
-function MoreMarks:IsEnabled()
-    return not (ns.db and ns.db.bagArrows == false)
-end
-
-local function Call(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local ok, value = pcall(fn, ...)
-    if ok then return value end
-    return nil
-end
-
 local function Mark(button, link)
     if type(button) ~= "table" or not ns.BagIcons then return end
     local result
-    if MoreMarks:IsEnabled() and link ~= nil then
+    if ns.BagIcons:IsEnabled() and link ~= nil then
         local ok, judged = pcall(Compare.Judge, Compare, link)
         if ok then result = judged end
     end
     local show = Compare.WearableUpgrade(result)
     -- An upgrade only for the Off Spec gets the arrow in blue.
     local off = false
-    if not show and MoreMarks:IsEnabled() and link ~= nil and ns.OffSpec then
+    if not show and ns.BagIcons:IsEnabled() and link ~= nil and ns.OffSpec then
         local offResult = ns.OffSpec:OnlyUpgrade(link, false, result)
         if offResult then show, off, result = true, true, offResult end
     end
@@ -65,10 +57,7 @@ function MoreMarks:MerchantLink(i)
     local perPage = tonumber(_G.MERCHANT_ITEMS_PER_PAGE) or 10
     local page = tonumber(rawget(frame, "page")) or 1
     local index = (page - 1) * perPage + i
-    local info = _G.C_MerchantFrame
-    local link = info and Call(info.GetItemLink, index)
-    link = link or Call(_G.GetMerchantItemLink, index)
-    return Items.PlainLink(link)
+    return Items.PlainLink(Items.Call(MERCHANT_LINK, index) or Items.Call(OLD_MERCHANT_LINK, index))
 end
 
 function MoreMarks:RefreshMerchant()
@@ -87,7 +76,7 @@ function MoreMarks:RefreshLoot()
         local button = _G["LootButton" .. i]
         if button then
             local slot = tonumber(rawget(button, "slot"))
-            local link = slot and Items.PlainLink(Call(_G.GetLootSlotLink, slot))
+            local link = slot and Items.PlainLink((Items.Call(LOOT_LINK, slot)))
             Mark(button, link)
         end
     end

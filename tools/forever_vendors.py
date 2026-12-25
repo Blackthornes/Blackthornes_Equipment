@@ -28,8 +28,7 @@ import sys
 
 from lupa import lua51
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from forever_npcs import READ_SAVE, lua_string, num, run_file  # noqa: E402
+from forever_npcs import lua_string, num, read_save, run_file, shared_parts  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT = os.path.join(ROOT, "Data", "ForeverVendors.lua")
@@ -91,29 +90,12 @@ def table_to_records(lua_table):
 
 
 def from_save(lua, path):
-    with open(path, encoding="utf-8") as f:
-        db, why = lua.eval(READ_SAVE)(f.read())
-    if why:
-        print(f"could not read {path}: {why}", file=sys.stderr)
+    db = read_save(lua, path)
     return table_to_records(db and db.learnedVendors)
 
 
 def shared_from_save(lua, path):
-    """What players sent, by Logic/Contribute.lua, in one account save: each
-    sender's `vendors` from `sharedData`. The sender ids are only keys."""
-    with open(path, encoding="utf-8") as f:
-        db, why = lua.eval(READ_SAVE)(f.read())
-    if why:
-        print(f"could not read {path}: {why}", file=sys.stderr)
-    found = []
-    shared = db and db.sharedData
-    for sender in shared or {}:
-        entry = shared[sender]
-        try:
-            found.append(table_to_records(entry["vendors"]))
-        except (TypeError, KeyError):
-            print("skipped a share that could not be read", file=sys.stderr)
-    return found
+    return shared_parts(lua, path, "vendors", table_to_records)
 
 
 def shipped(lua):

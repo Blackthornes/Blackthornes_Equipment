@@ -41,7 +41,6 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lupa import lua51  # noqa: E402
 from forever_drops import load_sources  # noqa: E402
 from make_quest_starts import spot  # noqa: E402

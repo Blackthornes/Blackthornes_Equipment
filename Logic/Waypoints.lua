@@ -20,26 +20,7 @@ local L = ns.L
 
 local Waypoints = ns.NewModule("Waypoints")
 
--- What a pcall gave, without its first word. The reads below make no table or
--- function of their own: some run many times a second.
-local function Passed(ok, ...)
-    if not ok then return nil end
-    return ...
-end
-
-local function Read(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    return Passed(pcall(fn, ...))
-end
-
-local function CopyText(value)
-    if type(value) == "string" and value ~= "" then return value .. "" end
-end
-
-local function Plain(value)
-    local ok, copy = pcall(CopyText, value)
-    return ok and copy or nil
-end
+local Read, Plain = ns.Read, ns.Plain
 
 local function Number(value)
     local ok, copy = pcall(tonumber, value)
@@ -347,7 +328,6 @@ end
 
 local WHY = {
     nospot = L["no exact spot is known for that one"],
-    noclient = L["Couldn't put a pin on the map."],
     nomap = L["the map for that zone could not be found"],
 }
 

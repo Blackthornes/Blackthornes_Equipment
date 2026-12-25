@@ -1,7 +1,5 @@
 -- The upgrade quest panel's filters: "This zone only" keeps each tab to the
--- zone the character is in (off: anywhere), and the panel shows the same
--- "Solo quests only" and "Quest level" as Where to get upgrades, with a
--- button to open Settings.
+-- zone the character is in (off: anywhere).
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("zonequest")
@@ -65,35 +63,10 @@ suite.check("off, the vendor tab picks the best anywhere", On("vendor") == 1002,
 suite.check("and the quest tab", On("quest") == 1004, On("quest"))
 
 --------------------------------------------------------------------------------
--- The panel's filters
---------------------------------------------------------------------------------
-
-local function Option(text)
-    for _, line in ipairs(Panel:OptionLines()) do
-        if line.text == text or line.text:find(text, 1, true) == 1 then return line end
-    end
-end
-
-Panel:Refresh()
-suite.check("Options has This Zone Only", Option("This Zone Only") ~= nil and not Option("This Zone Only").checked)
-suite.check("and Solo Quests Only", Option("Solo Quests Only") ~= nil)
-suite.check("and Quest Level, at the finder's value", Option("Quest Level:") ~= nil
-    and Option("Quest Level:").text == "Quest Level: Up to +4", Option("Quest Level:") and Option("Quest Level:").text)
-suite.check("in the finder's words", Panel.QuestLevelsText(0) == "Up to my level"
-    and Panel.QuestLevelsText(11) == "Any" and Panel.QuestLevelsText(4) == "Up to +4")
-
--- Settings opens from the panel.
-suite.check("Settings is shut", not ns.SettingsUI:IsShown())
-Option("Settings").run()
-suite.check("the Settings line opens it", ns.SettingsUI:IsShown())
-suite.check("on its Upgrade Quest page", ns.OneSettings.Window.page == "quest", ns.OneSettings.Window.page)
-ns.SettingsUI:Hide()
-
---------------------------------------------------------------------------------
 -- This zone only
 --------------------------------------------------------------------------------
 
-Option("This Zone Only").run()
+Quest:SetZoneOnly(true)
 suite.check("ticking it saves it", ns.db.upgradeQuestZoneOnly == true and Quest:ZoneOnly())
 suite.check("the vendor tab picks again here", On("vendor") == 1001, On("vendor"))
 suite.check("and so does the quest tab", On("quest") == 1003, On("quest"))
@@ -126,8 +99,7 @@ zone = "Elwynn Forest"
 Quest:OnEvent("ZONE_CHANGED_NEW_AREA")
 suite.check("back home, the quest tab picks here", On("quest") == 1003, On("quest"))
 Panel:Refresh()
-suite.check("the line shows it ticked", Option("This Zone Only").checked)
-Option("This Zone Only").run()
+Quest:SetZoneOnly(false)
 suite.check("unticking saves it", ns.db.upgradeQuestZoneOnly == false)
 suite.check("the quest tab picks the best anywhere again", On("quest") == 1004, On("quest"))
 suite.check("the followed upgrade is kept", On("vendor") == 1001, On("vendor"))
@@ -195,9 +167,7 @@ ns.Toast.Show = show
 --------------------------------------------------------------------------------
 
 suite.check("on by default", ns.db.upgradeQuestZoneSwap == nil and Quest:ZoneSwap())
-Panel:Refresh()
-suite.check("the panel shows it ticked", Option("Change on a New Zone").checked)
-Option("Change on a New Zone").run()
+Quest:SetZoneSwap(false)
 suite.check("unticking saves it", ns.db.upgradeQuestZoneSwap == false and not Quest:ZoneSwap())
 suite.check("and lets nothing go yet", On("vendor") == 1002 and On("quest") == 1004)
 zone = "Elwynn Forest"
@@ -225,8 +195,6 @@ local _, zoneSwap = env.SettingsControl(ns, "equipment", "quest", "Quest Filters
 suite.check("Settings shows it unticked", not zoneSwap:GetChecked())
 zoneSwap:GetScript("OnClick")(zoneSwap)
 suite.check("Settings ticks it back on", ns.db.upgradeQuestZoneSwap == true and Quest:ZoneSwap())
-Panel:Refresh()
-suite.check("and the panel follows", Option("Change on a New Zone").checked)
 ns.SettingsUI:Hide()
 zone = "Westfall"
 Quest:OnEvent("ZONE_CHANGED_NEW_AREA")
@@ -298,32 +266,10 @@ S.STARTS = {}
 Quest:SetZoneOnly(false)
 
 --------------------------------------------------------------------------------
--- The shared quest filters
---------------------------------------------------------------------------------
-
-Panel:Refresh()
-for _, line in ipairs(Panel:LevelLines()) do
-    if line.text == "Up to +3" then line.run() end
-end
-suite.check("the panel's stepper sets the finder's limit", ns.db.questLevelsAbove == 3
-    and Finder:QuestLevelsAbove() == 3, ns.db.questLevelsAbove)
-Finder:SetQuestLevelsAbove(Finder.QUEST_LEVELS_ANY)
-Panel:Refresh()
-suite.check("and the panel follows the finder", Option("Quest Level:").text == "Quest Level: Any",
-    Option("Quest Level:").text)
-
-Option("Solo Quests Only").run()
-suite.check("the panel's solo box is the same switch", ns.db.soloQuestsOnly == true and Finder:SoloOnly())
-Finder:SetSoloOnly(false)
-Panel:Refresh()
-suite.check("and follows it back", not Option("Solo Quests Only").checked)
-
---------------------------------------------------------------------------------
 -- The window's filters (a player's report, 2026-11-13: Where to get
 -- upgrades kept to the zone, the upgrade quest did not)
 --------------------------------------------------------------------------------
 
-Quest:SetZoneOnly(false)
 zone = "Elwynn Forest"
 Quest:OnEvent("ZONE_CHANGED_NEW_AREA")
 suite.check("both zone boxes off, the tabs pick anywhere", On("vendor") == 1002 and On("quest") == 1004,

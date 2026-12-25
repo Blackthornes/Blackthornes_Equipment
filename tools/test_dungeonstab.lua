@@ -206,7 +206,6 @@ local toDo, done = LineRow("Leaders of the Fang"), LineRow("Serpentbloom")
 suite.check("a quest's hover says its level, where it starts and its reward",
     toDo ~= nil and toDo.line.sub:find("Level 22. Starts in Thunder Bluff. Reward: ", 1, true) == 1,
     toDo and toDo.line.sub)
-suite.check("and the row is one line", toDo and toDo.sub:GetText() == "", toDo and toDo.sub:GetText())
 suite.check("the reward's gain is in the GAIN column", toDo.gain:GetText() == "+200%", toDo.gain:GetText())
 suite.check("with Show the Way", toDo.way:IsShown())
 suite.check("a finished quest reads Done, with no button",
@@ -255,7 +254,6 @@ text = Lines()
 suite.check("a click opens it under itself", text:find("others:Other Mobs||1 upgrade\nboss:Lady Test||\ndrop:item:1002", 1, true) ~= nil
     and text:find("item:1003", 1, true) ~= nil, text)
 suite.check("with no new scan", scans == 0, scans)
-local mob = LineRow("Lady Test")
 local function At(name) return rawget(LineRow(name).name, "_point")[2] end
 suite.check("its mobs step in past its words", At("Lady Test") > At("Other Mobs"), At("Lady Test"))
 suite.check("a boss's row does not", At("Lord Test") == 12, At("Lord Test"))
@@ -544,5 +542,4 @@ do
 end
 Tab:Refresh()
 
-Compare.Judge, Finder.Build = realJudge, realBuild
 suite.done()

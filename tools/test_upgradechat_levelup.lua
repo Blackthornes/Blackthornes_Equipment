@@ -35,7 +35,6 @@ env.InstallItems(ITEMS, { [5] = Link(1, 29) }, { [0] = { [1] = Link(7, 29) } }, 
 _G.UnitLevel = function() return level end
 local equipped = 0
 _G.C_Item.EquipItemByName = function() equipped = equipped + 1 end
-_G.EquipItemByName = _G.C_Item.EquipItemByName
 _G.InCombatLockdown = function() return false end
 
 local UpgradeChat = ns.UpgradeChat
@@ -73,7 +72,6 @@ local ns2 = env.Load()
 level = 29
 env.InstallItems(ITEMS, { [5] = Link(1, 29) }, { [0] = { [1] = Link(7, 29) } }, 29)
 _G.C_Item.EquipItemByName = function() equipped = equipped + 1 end
-_G.EquipItemByName = _G.C_Item.EquipItemByName
 ns2.db.autoEquip = true
 equipped = 0
 local Chat2 = ns2.UpgradeChat

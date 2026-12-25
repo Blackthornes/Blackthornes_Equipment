@@ -24,11 +24,9 @@ local ITEMS = {
 local ns = env.Load()
 _G.UnitClass = function() return "Druid", "DRUID" end
 env.InstallItems(ITEMS, {}, {})
-_G.UnitLevel = function() return 60 end
 
 ns.Sources.ITEMS[16848] = { 60, 66, 4, 0, 0 }
 ns.Sources.ITEMS[900004] = { 60, 66, 4, 0, 0 }
-ns.ForeverItems = ns.ForeverItems or {}
 ns.ForeverItems[900004] = { 60, 66, 1024, 0, 0 }
 
 local TIPS = {

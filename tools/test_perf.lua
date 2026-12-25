@@ -66,12 +66,8 @@ tipsRead = 0
 Compare:ScoreOf("item:2", fresh)
 suite.check("an item whose tooltip has not loaded is not kept", tipsRead == 1, tipsRead)
 _G.C_TooltipInfo = nil
-_G.C_Item.GetItemStats = realStats
 
 local result = Compare:Judge("item:2")
 suite.check("judging still works", result and result.verdict == "upgrade", result and result.verdict)
-
--- The finder skips what the class cannot wear.
-suite.check("the finder's wear check is shared", type(ns.Finder.Wearable) == "function")
 
 suite.done()

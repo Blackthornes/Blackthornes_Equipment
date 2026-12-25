@@ -97,12 +97,6 @@ end
 -- Building
 --------------------------------------------------------------------------------
 
-local function Paint(row)
-    local over = rawget(row, "over") == true
-    row.background:SetColorTexture(Theme.Unpack(over and "glassHover" or row.restKey or "glass"))
-    row.edge:SetShown(over)
-end
-
 --- A column heading that sorts by its column.
 function Characters:Heading(x, text, by, tip)
     local page = self
@@ -168,7 +162,6 @@ function Characters:Build(pages, key, width)
     empty:Hide()
     self.empty = empty
 
-
     pages:Searchable(self.key, panel, table.concat({ L["Characters"], L["Character"], L["Class"],
         L["Skip Upgrades"], L["Forget"], skipTip }, " "))
     return panel
@@ -180,19 +173,7 @@ function Characters:BuildRow(index)
     local panel, width = self.frame, self.width
     local row = CreateFrame("Button", nil, panel)
     row:SetSize(width, ROW_HEIGHT)
-    row.restKey = "glass"
-    row.background = Theme.Fill(row, "glass")
-    local under = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    under:SetPoint("BOTTOMLEFT")
-    under:SetPoint("BOTTOMRIGHT")
-    under:SetHeight(1)
-    under:SetColorTexture(Theme.Unpack("border", 0.6))
-    row.edge = row:CreateTexture(nil, "ARTWORK")
-    row.edge:SetPoint("TOPLEFT")
-    row.edge:SetPoint("BOTTOMLEFT")
-    row.edge:SetWidth(3)
-    row.edge:SetColorTexture(Theme.Unpack("accent"))
-    row.edge:Hide()
+    Theme.DressRow(row, 1)
 
     local classX, skipX, forgetX = math.floor(width * CLASS_AT), math.floor(width * SKIP_AT),
         math.floor(width * FORGET_AT)
@@ -237,12 +218,12 @@ function Characters:BuildRow(index)
     row.ask:Hide()
     row.forgetX = forgetX
 
-    local function Over() row.over = true; Paint(row) end
+    local function Over() row.over = true; Theme.PaintRow(row) end
     local function Out()
         local ok, over = pcall(row.IsMouseOver, row)
         if ok and over == true then return end
         row.over = false
-        Paint(row)
+        Theme.PaintRow(row)
     end
     row:SetScript("OnEnter", Over)
     row:SetScript("OnLeave", Out)
@@ -335,7 +316,7 @@ function Characters:Refresh()
         if row.armed and row.armedKey ~= entry.key then self:Arm(row, false) end
         row.key = entry.key
         row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-        Paint(row)
+        Theme.PaintRow(row)
 
         local name = entry.name or L["A character not seen yet"]
         row.name:SetWidth(0)
@@ -375,9 +356,4 @@ function Characters:Refresh()
     self.frame.fixedHeight = height
     self.frame:SetHeight(height)
     if self.pages.UpdateScroll then self.pages:UpdateScroll() end
-end
-
---- Open Settings on this page.
-function Characters:Show()
-    if ns.SettingsUI then ns.SettingsUI:Show(self.KEY) end
 end

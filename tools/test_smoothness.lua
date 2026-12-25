@@ -190,7 +190,6 @@ suite.check("a level gained keeps gear that does not grow with it", statsAsked =
 Items:Stats("item:802")
 suite.check("and reads an heirloom's afresh", statsAsked == 1, statsAsked)
 suite.check("a link with the old level in it is let go", Items.StatsKept() == keptBefore - 1, Items.StatsKept() .. " of " .. keptBefore)
-suite.check("Items.Scales tells them apart", Items.Scales("item:802") and not Items.Scales("item:800"))
 
 statsAsked = 0
 suite.check("an item the client does not know keeps nothing",

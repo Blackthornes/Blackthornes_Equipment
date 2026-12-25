@@ -36,8 +36,6 @@ ns.db.characterGear["Player-2"] = { class = "ROGUE", level = 20, realm = "Here",
     worn = { [5] = "item:11" }, name = "Bob Wither" }
 ns.db.characterGear["Player-3"] = { class = "ROGUE", level = 20, realm = "Here", faction = "Horde",
     worn = { [5] = "item:11" }, name = "Cara Wells" }
-ns.db.skipUpgrades = { ["Player-2"] = true }
-Alts:SetSkipped("Player-2", false)
 
 -- The deleted alt (Player-3) is offered the chest before.
 local best = Alts:BestFor("item:4")

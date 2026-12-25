@@ -24,20 +24,7 @@ local Items = ns.Items
 -- The most reward buttons the classic quest window names.
 local MAX_BUTTONS = 10
 
-local function Field(object, key)
-    if type(object) ~= "table" then return nil end
-    local ok, value = pcall(function() return object[key] end)
-    if ok then return value end
-    return nil
-end
-
-local function Ask(object, method, ...)
-    local fn = Field(object, method)
-    if type(fn) ~= "function" then return nil end
-    local ok, value = pcall(fn, object, ...)
-    if ok then return value end
-    return nil
-end
+local Field, Ask = ns.Field, ns.Ask
 
 -- The same switch as the bag arrows: one setting for every upgrade arrow.
 function QuestRewards:IsEnabled()
@@ -224,17 +211,6 @@ function QuestRewards:Buttons()
     return buttons
 end
 
---- The button showing choice `index`: the game marks choices with
---- type "choice" and numbers them through GetID.
-function QuestRewards:ButtonFor(index)
-    for _, button in ipairs(self:Buttons()) do
-        if Field(button, "type") == "choice" and Ask(button, "GetID") == index then
-            return button
-        end
-    end
-    return nil
-end
-
 --- Put the arrow on the best choice and on each fixed reward that is an
 --- upgrade, and take it off the rest.
 -- @return the choice index marked, or nil
@@ -335,14 +311,6 @@ function QuestRewards:Pick()
     end
 end
 
---- The icon of a reward, by its link, or nil.
-local function IconOf(link)
-    local icon = Items.Call({ "C_Item.GetItemIconByID", "GetItemIcon" }, link)
-    if icon then return icon end
-    local id = type(link) == "string" and tonumber(link:match("item:(%d+)"))
-    return id and Items.Call({ "C_Item.GetItemIconByID", "GetItemIcon" }, id) or nil
-end
-
 function QuestRewards:BuildTake()
     if self.take then return self.take end
     -- The gold plaque (UI/Plaque.lua, the owner's pick, 2026-10-27): the
@@ -386,7 +354,7 @@ function QuestRewards:UpdateTake()
     if not (left and bottom and right) then return end
     local button = self:BuildTake()
     button.choice, button.link = index, link
-    button:SetIcon(IconOf(link))
+    button:SetIcon(ns.Theme.ItemIcon(link))
     button:SetLines(first, second)
     if upgrade then button:SetSecondColor(ns.Theme.Unpack("good")) else button:SetSecondColor(nil) end
     button:ClearAllPoints()

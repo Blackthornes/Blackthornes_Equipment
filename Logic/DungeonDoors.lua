@@ -34,13 +34,7 @@ Doors.NOTE_EVERY = 2
 -- the game has not said which dungeon it is.
 Doors.RETRIES = { 1, 3, 6 }
 
-local function Number(value)
-    local ok, copy = pcall(function()
-        local n = tonumber(value)
-        if n and n == n then return n + 0 end
-    end)
-    return ok and copy or nil
-end
+local Number = ns.Number
 
 local function Now()
     local ok, now = pcall(function() return _G.GetTime() + 0 end)
@@ -94,11 +88,6 @@ function Doors:Note()
     local switch = ns.SwitchGear
     if switch and switch.NoteSpot then pcall(switch.NoteSpot, switch, spot) end
     return true
-end
-
---- As a loading screen starts: note the spot once more if it can be read.
-function Doors:Leaving()
-    self:Note()
 end
 
 --- After the loading screen: inside a dungeon just now, keep the spot.
@@ -255,7 +244,7 @@ function Doors:Describe()
 end
 
 function Doors:OnEnable()
-    ns.RegisterEvent(self, "PLAYER_LEAVING_WORLD", function() Doors:Leaving() end)
+    ns.RegisterEvent(self, "PLAYER_LEAVING_WORLD", function() Doors:Note() end)
     ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function() Doors:Entered() end)
     for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do
         ns.RegisterEvent(self, event, function() Doors:Note() end)

@@ -35,8 +35,6 @@ local ROWS = 10
 local TRIES = 6
 local WAIT = 1
 
-InspectGear.TRIES, InspectGear.WAIT = TRIES, WAIT
-
 -- The inspect window's slot buttons, by the slot they show.
 InspectGear.BUTTONS = {
     [1] = "InspectHeadSlot", [2] = "InspectNeckSlot", [3] = "InspectShoulderSlot", [15] = "InspectBackSlot",
@@ -60,9 +58,7 @@ local function Call(fn, ...)
     return nil
 end
 
-local function ItemID(link)
-    return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
-end
+local ItemID = ns.Items.ItemIDOf
 
 --------------------------------------------------------------------------------
 -- Reading and judging
@@ -178,19 +174,9 @@ end
 function InspectGear:BuildRow(parent, index)
     local row = CreateFrame("Button", nil, parent)
     row:SetHeight(ROW)
-    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-    row.background = Theme.Fill(row, row.restKey)
-    local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    line:SetPoint("BOTTOMLEFT")
-    line:SetPoint("BOTTOMRIGHT")
-    line:SetHeight(1)
-    line:SetColorTexture(Theme.Unpack("border", 0.6))
-    local edge = row:CreateTexture(nil, "ARTWORK")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(2)
-    edge:SetColorTexture(Theme.Unpack("accentHi", 0))
-    row.edge = edge
+    Theme.DressRow(row, index, 2)
+    row.edge:SetColorTexture(Theme.Unpack("accentHi", 0))
+    row.edge:Show()
 
     local icon = Theme.CreateItemIcon(row, ICON)
     icon:SetPoint("LEFT", 10, 0)
@@ -245,11 +231,7 @@ function InspectGear:Build()
     pcall(frame.SetClampedToScreen, frame, true)
     pcall(frame.EnableMouse, frame, true)
     Theme.Fill(frame, "window")
-    if ns.Titanforged and ns.Titanforged.Dress then
-        pcall(ns.Titanforged.Dress, ns.Titanforged, frame, { close = function() frame:Hide() end })
-    else
-        Theme.Border(frame, "borderLit")
-    end
+    pcall(ns.Titanforged.Dress, ns.Titanforged, frame, { close = function() frame:Hide() end })
     frame:Hide()
     self.frame = frame
 

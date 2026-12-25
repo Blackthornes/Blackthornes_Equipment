@@ -15,7 +15,6 @@ ns.HandleSlash("weights")
 local WeightsUI = ns.OnePages.weights
 suite.check("/beq weights opens Settings on Stat Weights", WeightsUI ~= nil and ns.SettingsUI:IsShown()
     and ns.OneSettings.Window.addon == "equipment" and ns.OneSettings.Window.page == "weights")
-suite.check("there is no window of its own", ns.WeightsUI == nil and _G.BlackthornesEquipmentWeights == nil)
 suite.check("on the player's class", WeightsUI.class == "HUNTER", WeightsUI.class)
 suite.check("and the spec gear is judged by", WeightsUI.spec == "beast", WeightsUI.spec)
 suite.check("the class picker reads Hunter",
@@ -24,8 +23,6 @@ suite.check("the spec picker reads Beast Mastery",
     WeightsUI.specPicker.text:GetText() == "Beast Mastery", WeightsUI.specPicker.text:GetText())
 suite.check("the status says the built-in weights are in use",
     WeightsUI.status:GetText():find("uses the built-in weights", 1, true), WeightsUI.status:GetText())
-suite.check("the status keeps one sentence",
-    not WeightsUI.status:GetText():find("judged by this spec", 1, true), WeightsUI.status:GetText())
 suite.check("no notes under the rows", rawget(WeightsUI, "hint") == nil and rawget(WeightsUI, "goldHint") == nil)
 suite.check("there is nothing to reset yet", not WeightsUI.reset:IsShown())
 
@@ -142,8 +139,6 @@ Pick(WeightsUI.specPicker, "marks")
 suite.check("picking the spec shows Marksmanship", WeightsUI.spec == "marks"
     and Row("crit").box:GetText() == "15", Row("crit").box:GetText())
 suite.check("which is untouched", not WeightsUI.reset:IsShown())
-suite.check("and not the spec gear is judged by",
-    not WeightsUI.status:GetText():find("judged by this spec", 1, true))
 
 Pick(WeightsUI.classPicker, "MAGE")
 suite.check("picking the class to Mage", WeightsUI.class == "MAGE" and WeightsUI.spec == "arcane",

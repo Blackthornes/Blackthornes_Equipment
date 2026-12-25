@@ -26,22 +26,17 @@ for _, q in pairs(ns.FOREVER_DUNGEON_QUESTS) do
 end
 suite.check("so does every Forever quest", unknown == 0, unknown)
 
--- A lowest level far above the quest's own level left a quest out of My
--- Level Only at every level: a data refresh wrote the level of whoever took
--- the quest over the client's own lowest level (2026-12-07).
-local hidden = {}
+-- A data refresh once wrote the level of whoever took a quest over the
+-- client's own lowest level, far above the quest's own (2026-12-07).
+local high = {}
 for _, list in ipairs({ ns.DUNGEON_QUESTS, ns.FOREVER_DUNGEON_QUESTS }) do
     for id, q in pairs(list) do
-        local quest, shows = { min = q[3], level = q[4] }, false
-        for level = 1, 60 do
-            if DQ.AtLevel(quest, level) then shows = true break end
-        end
-        if not shows then hidden[#hidden + 1] = id end
+        local least, level = q[3] or 0, q[4] or 0
+        if least > 60 or (level > 0 and least > level + 6) then high[#high + 1] = id end
     end
 end
-table.sort(hidden)
-suite.check("every shipped quest shows at some level with My Level Only", #hidden == 0,
-    table.concat(hidden, " "))
+table.sort(high)
+suite.check("no quest's lowest level is far above its own", #high == 0, table.concat(high, " "))
 
 -- A pretend data set and character, so the counts can be checked.
 local realData, realForever = ns.DUNGEON_QUESTS, ns.FOREVER_DUNGEON_QUESTS
@@ -69,31 +64,21 @@ logLines = { { header = true, title = "Ragefire Chasm" }, { questID = 2, title =
 DQ.logStale = true
 
 local data = DQ:Build()
-suite.check("only this side's and class's quests at this level",
-    data.all == 3 and #data.dungeons == 1, data.all .. " in " .. #data.dungeons)
+suite.check("only this side's and class's quests, any level",
+    data.all == 4 and #data.dungeons == 2, data.all .. " in " .. #data.dungeons)
 local rfc = data.dungeons[1]
 suite.check("the dungeon is Ragefire Chasm", rfc and rfc.name == "Ragefire Chasm", rfc and rfc.name)
 local statuses = {}
 for _, q in ipairs(rfc.quests) do statuses[q.questID] = q.status end
 suite.check("done, in the log and to do", statuses[1] == "done" and statuses[2] == "log" and statuses[3] == "todo")
-suite.check("one of three done", data.done == 1 and rfc.done == 1)
-
-DQ:SetMyLevelOnly(false)
-data = DQ:Build()
-local seen = {} for _, d in ipairs(data.dungeons) do for _, q in ipairs(d.quests) do seen[#seen+1] = q.questID end end
-suite.check("My Level Only off shows quests far past or ahead", data.all == 4, data.all .. ":" .. table.concat(seen, ",") .. ":" .. tostring(DQ.MyLevelOnly()))
-suite.check("My Level Only is saved as false only", ns.db.dungeonQuestsMyLevel == false)
-DQ:SetMyLevelOnly(true)
-suite.check("on again leaves nothing saved", ns.db.dungeonQuestsMyLevel == nil)
+suite.check("one of three done", data.done == 1 and rfc.done == 1 and rfc.all == 3)
 
 DQ:SetHideDone(true)
 data = DQ:Build()
 suite.check("Hide Done takes the row out but keeps the count",
-    #data.dungeons[1].quests == 2 and data.done == 1 and data.all == 3)
+    #data.dungeons[1].quests == 2 and data.done == 1 and data.all == 4)
 DQ:SetHideDone(false)
 
-suite.check("the start line names who and where",
-    DQ.From(DQ:All()[2]) == "Thrall, Orgrimmar", DQ.From(DQ:All()[2]))
 suite.check("the place it starts", DQ.Place(DQ:All()[2]).zone == "Orgrimmar")
 
 -- Learning Forever's own: a quest under a Forever dungeon's heading.
@@ -116,7 +101,11 @@ data = DQ:Build()
 local found
 for _, d in ipairs(data.dungeons) do if d.key == forever then found = d end end
 suite.check("the learned quest shows under its dungeon", found and #found.quests == 1 and found.forever)
-suite.check("Forever's own dungeons come last", data.dungeons[#data.dungeons].key == forever)
+local sorted = true
+for index = 2, #data.dungeons do
+    if DQ.ByLevel(data.dungeons[index], data.dungeons[index - 1]) then sorted = false end
+end
+suite.check("the dungeons run by level", sorted)
 
 -- Accepted inside a dungeon, with no heading over it.
 _G.GetInstanceInfo = function() return "Ragefire Chasm", "party", 1, "", 5, 0, false, 389 end
@@ -231,7 +220,7 @@ ns.db.dungeonDoors = nil
 ns.QuestArrow.Inside = function() return false end
 ns.QuestArrow.Here = function() return { zone = "Ironforge", x = 0.42, y = 0.31 } end
 DQ.Inside = function() return "3065" end
-Doors:Leaving()
+Doors:Note()
 suite.check("walking in keeps the door", Doors:Arrived() == true)
 local spot = Doors:Spot("3065")
 suite.check("a spot in the door's own zone is used", spot and spot.zone == "Ironforge"
@@ -243,7 +232,7 @@ Doors:Keep("3065", "Dun Morogh", 10, 10)
 suite.check("a hearth elsewhere is not used", Doors:Spot("3065").zone == "Ironforge")
 suite.check("arriving with nothing noted keeps nothing", Doors:Arrived() == false)
 DQ.Inside = function() return nil end
-Doors:Leaving()
+Doors:Note()
 suite.check("arriving outside a dungeon keeps nothing", Doors:Arrived() == false)
 
 -- On Forever the loading screen noted nothing, so the spot outside is noted
@@ -253,7 +242,7 @@ Doors.outside, Doors.lastTry = nil, nil
 ns.QuestArrow.Here = function() return { zone = "Ironforge", x = 0.40, y = 0.30 } end
 suite.check("a walk outside notes the spot", Doors:Note() == true and Doors.outside ~= nil)
 ns.QuestArrow.Here = function() return nil end
-Doors:Leaving()
+Doors:Note()
 suite.check("a loading screen with no position keeps the last spot", Doors.outside ~= nil
     and Doors.outside.x == 40)
 local realAfter, waiting = _G.C_Timer and _G.C_Timer.After, {}
@@ -285,7 +274,6 @@ suite.check("two that agree are", Doors:Spot("9902") ~= nil)
 ns.FOREVER_DUNGEON_PLACES["9902"] = nil
 for i = 1, 8 do Doors:Keep("3065", "Ironforge", 40, 30 + i) end
 suite.check("only a few spots are kept", #ns.db.dungeonDoors["3065"].spots == Doors.KEEP)
-suite.check("the doors probe line reads", type(Doors:Describe()) == "string")
 ns.QuestArrow.Here, ns.QuestArrow.Inside, DQ.Inside = realHere, realInside, realDQInside
 ns.db.dungeonDoors = nil
 

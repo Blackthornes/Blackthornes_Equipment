@@ -16,9 +16,7 @@ Theme.colors = {
     panel     = { 0.102, 0.086, 0.067 },   -- #1A1611
     header    = { 0.129, 0.106, 0.075 },   -- #211B13
     row       = { 0.165, 0.137, 0.094 },   -- #2A2318
-    rowAlt    = { 0.133, 0.110, 0.075 },   -- #221C13
     rowHover  = { 0.204, 0.169, 0.114 },   -- #342B1D
-    rowActive = { 0.220, 0.190, 0.110 },   -- a gold-tinted row, as in Tradeskills
     -- Dark glass (2026-10-10, asked to calm the gold glare behind list
     -- rows; Tradeskills' palette has the same): rows sit in the well they
     -- are recessed in, a faint band apart, with a fine line under each.
@@ -76,7 +74,6 @@ local HOUSE_FONT do
     local ok, path = pcall(function() return (GameFontNormal:GetFont()) end)
     HOUSE_FONT = (ok and path) or [[Fonts\FRIZQT__.TTF]]
 end
-Theme.HOUSE_FONT = HOUSE_FONT
 
 --- The font to draw with. Also puts the Colors choice into the palette,
 --- once, the first time it is asked after the save is in.
@@ -343,6 +340,109 @@ function Theme.TextWidth(size, text)
     return math.ceil(width or 0)
 end
 
+--- How tall a label's text runs at its width: the client's answer, else a
+--- measure of its words.
+function Theme.TextHeight(label, size, width)
+    local text = label:GetText() or ""
+    if text == "" then return 0 end
+    local ok, height = pcall(label.GetStringHeight, label)
+    if ok and type(height) == "number" and height > 0 then return height end
+    local lines = 0
+    for part in (text .. "\n"):gmatch("(.-)\n") do
+        local plain = part:gsub("|H.-|h", ""):gsub("|h", "")
+        lines = lines + math.max(1, math.ceil(Theme.TextWidth(size, plain) / math.max(1, width)))
+    end
+    return lines * ((Theme.sizes[size] or 10) + 2)
+end
+
+--- `text` in a palette color, as the game's own color code.
+function Theme.Colored(key, text)
+    local r, g, b = Theme.Unpack(key)
+    return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
+        math.floor(b * 255 + 0.5), text)
+end
+
+function Theme.Shown(frame)
+    if not frame then return false end
+    local ok, shown = pcall(frame.IsShown, frame)
+    return ok and shown == true
+end
+
+--- A sorted column's triangle, pointing down with `down`.
+function Theme.SortArrow(parent, size, down)
+    local arrow = parent:CreateTexture(nil, "OVERLAY")
+    if ns.Titanforged then arrow:SetTexture(ns.Titanforged.MEDIA .. "SortArrow") end
+    arrow:SetSize(size, size)
+    if down then pcall(arrow.SetTexCoord, arrow, 0, 1, 1, 0) end
+    return arrow
+end
+
+--- Is a page on screen? Not while its window is closed or folded.
+function Theme.OnScreen(page)
+    if not Theme.Shown(page) then return false end
+    local ok, visible = pcall(page.IsVisible, page)
+    if ok and type(visible) == "boolean" then return visible end
+    return true
+end
+
+--- A plain hover: a title and a line of words.
+function Theme.Tip(frame, title, words, anchor)
+    frame:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, anchor or "ANCHOR_RIGHT")
+        GameTooltip:AddLine(title, Theme.Unpack("accent"))
+        if words then GameTooltip:AddLine(words, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+--- The fine line under a dark glass row.
+function Theme.RowLine(row)
+    local line = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+    line:SetPoint("BOTTOMLEFT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetHeight(1)
+    line:SetColorTexture(Theme.Unpack("border", 0.6))
+    return line
+end
+
+--- The gold edge at a row's left, hidden until it is lit.
+function Theme.RowEdge(row, width)
+    local edge = row:CreateTexture(nil, "ARTWORK")
+    edge:SetPoint("TOPLEFT")
+    edge:SetPoint("BOTTOMLEFT")
+    edge:SetWidth(width or 3)
+    edge:Hide()
+    row.edge = edge
+    return edge
+end
+
+--- Dress a row in dark glass: `glass` and `glassAlt` in turn, the line and
+--- the edge. Returns the line.
+function Theme.DressRow(row, index, width)
+    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
+    row.background = Theme.Fill(row, row.restKey)
+    Theme.RowEdge(row, width)
+    return Theme.RowLine(row)
+end
+
+--- A dark glass row that takes both mouse buttons, and its line.
+function Theme.GlassRow(parent, index)
+    local row = CreateFrame("Button", nil, parent)
+    local line = Theme.DressRow(row, index)
+    if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+    return row, line
+end
+
+--- A glass row's color now: picked, under the mouse, or at rest.
+function Theme.PaintRow(row)
+    local picked = rawget(row, "picked") == true
+    local over = rawget(row, "over") == true
+    row.background:SetColorTexture(Theme.Unpack(picked and "glassActive" or over and "glassHover" or row.restKey))
+    row.edge:SetShown(picked or over)
+    row.edge:SetColorTexture(Theme.Unpack(picked and "accentHi" or "accent"))
+end
+
 --- Sink a panel into the window, as the game's inset panels sit: a darker
 --- well, a shadow falling from its top edge and a faint light along its foot.
 function Theme.Recess(frame)
@@ -372,28 +472,6 @@ function Theme.Recess(frame)
         if top then top:SetColorTexture(0.024, 0.020, 0.012, 1) end
     end
     return shadow
-end
-
---- A button's metal: a light along its top half and a shade along its
---- bottom, over whatever fill it has, so it reads as raised and pressable.
-function Theme.Bevel(frame)
-    local shine = frame:CreateTexture(nil, "BORDER", nil, -1)
-    shine:SetPoint("TOPLEFT", 1, -1)
-    shine:SetPoint("TOPRIGHT", -1, -1)
-    shine:SetPoint("BOTTOM", frame, "CENTER")
-    shine:SetColorTexture(1, 1, 1, 0.06)
-
-    local shade = frame:CreateTexture(nil, "BORDER", nil, -1)
-    shade:SetPoint("BOTTOMLEFT", 1, 1)
-    shade:SetPoint("BOTTOMRIGHT", -1, 1)
-    shade:SetPoint("TOP", frame, "CENTER")
-    shade:SetColorTexture(0, 0, 0, 0.22)
-
-    if type(CreateColor) == "function" and type(shine.SetGradient) == "function" then
-        pcall(shine.SetGradient, shine, "VERTICAL", CreateColor(1, 1, 1, 0.02), CreateColor(1, 1, 1, 0.12))
-        pcall(shade.SetGradient, shade, "VERTICAL", CreateColor(0, 0, 0, 0.35), CreateColor(0, 0, 0, 0.02))
-    end
-    return shine, shade
 end
 
 function Theme.CreateDivider(parent, key)
@@ -432,15 +510,6 @@ function Theme.TopSheen(frame, alpha)
     return sheen
 end
 
---- The house header's trim on `header`: the gold stripe down its left, the
---- soft glow and the sheen along its top. Returns the stripe.
-function Theme.HouseHeader(header, glowHeight)
-    local stripe = Theme.AccentStripe(header, 3)
-    Theme.HeaderGlow(header, glowHeight or 16, 0.10)
-    Theme.TopSheen(header)
-    return stripe
-end
-
 --- Light a gradient made by Theme.SetGradientAlpha to `p` of its full
 --- strength, hiding it at 0. The alpha goes into the gradient itself and the
 --- texture hides when dark: faded with SetAlpha alone, Tradeskills' hover
@@ -451,28 +520,6 @@ function Theme.LightGradient(texture, orientation, key, fromAlpha, toAlpha, p)
     if p > 0 then
         Theme.SetGradientAlpha(texture, orientation, key, fromAlpha * p, toAlpha * p)
     end
-end
-
---- A soft gold glow fading down from the top of a header, drawn as a
---- gradient where the client has one and left out where it does not.
-function Theme.HeaderGlow(frame, height, alpha)
-    local glow = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-    glow:SetPoint("TOPLEFT")
-    glow:SetPoint("TOPRIGHT")
-    glow:SetHeight(height or 18)
-    glow:SetColorTexture(1, 1, 1, 1)
-
-    local r, g, b = Theme.Unpack("accent")
-    local top, bottom = alpha or 0.10, 0
-
-    local ok = false
-    if type(CreateColor) == "function" and type(glow.SetGradient) == "function" then
-        ok = pcall(glow.SetGradient, glow, "VERTICAL",
-            CreateColor(r, g, b, bottom), CreateColor(r, g, b, top))
-    end
-
-    if not ok then glow:Hide() end
-    return glow
 end
 
 --------------------------------------------------------------------------------
@@ -574,17 +621,10 @@ end
 
 local FALLBACK_ICON = [[Interface\Icons\INV_Misc_QuestionMark]]
 
-local function ItemID(item)
-    if type(item) == "number" then return item end
-    if type(item) ~= "string" then return nil end
-    local ok, id = pcall(function() return tonumber(item:match("item:(%d+)")) end)
-    return ok and id or nil
-end
-
 --- An item's icon texture, or nil while the game has not sent it. Read in a
 --- pcall: inside an instance the client can hand back values that raise.
 function Theme.ItemIcon(item)
-    local id = ItemID(item)
+    local id = ns.Items.ItemIDOf(item)
     if not id then return nil end
 
     local calls = { type(C_Item) == "table" and C_Item.GetItemIconByID or false, _G.GetItemIcon or false }
@@ -606,8 +646,8 @@ end
 --- plain: grey and white items keep the quiet house border, so green and
 --- better stand out.
 function Theme.QualityColor(item)
-    local id = ItemID(item)
-    if not id or not ns.Items then return nil end
+    local id = ns.Items and ns.Items.ItemIDOf(item)
+    if not id then return nil end
 
     local _, _, quality = ns.Items.Call({ "C_Item.GetItemInfo", "GetItemInfo" }, id)
     -- Compared inside the pcall: a client value could be one that raises.
@@ -706,16 +746,7 @@ function Theme.PaintPlate(texture, primary, p, pressed)
         end
     end
 
-    texture:SetColorTexture(1, 1, 1, 1)
-    local ok = false
-    if type(CreateColor) == "function" and type(texture.SetGradient) == "function" then
-        ok = pcall(texture.SetGradient, texture, "VERTICAL",
-            CreateColor(bottom[1], bottom[2], bottom[3], 1), CreateColor(top[1], top[2], top[3], 1))
-    end
-    if not ok then
-        texture:SetColorTexture((top[1] + bottom[1]) / 2, (top[2] + bottom[2]) / 2,
-            (top[3] + bottom[3]) / 2, 1)
-    end
+    local ok = ns.Titanforged.Gradient(texture, "VERTICAL", bottom, top)
     texture.plateTop, texture.plateBottom = top, bottom
     return ok
 end

@@ -78,15 +78,6 @@ end
 local function WearFeral() Wear(FERAL_ON, RESTO_BAGS, { 7, 25, 5 }) end
 local function WearResto() Wear(RESTO_ON, FERAL_BAGS, { 7, 5, 25 }) end
 
-local function Verdict(result) return type(result) == "table" and result.verdict or tostring(result) end
-local function Percent(result) return type(result) == "table" and tonumber(result.percent) or nil end
-local function Spoken(link, carried)
-    local lines = Tooltip.SpecLines(link, carried, (carried and Compare.JudgeCarried or Compare.Judge)(Compare, link))
-    if not lines then return "none" end
-    return lines[1].label .. " " .. lines[1].answer .. " / " .. lines[2].label .. " " .. lines[2].answer
-end
-
-
 local function Lines(link, carried)
     Tooltip.ForgetLines()
     local out = {}

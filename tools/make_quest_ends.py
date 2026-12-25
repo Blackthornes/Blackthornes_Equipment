@@ -30,7 +30,6 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_sources import load_spawn_db, lua_string, num  # noqa: E402
 from forever_drops import load_sources  # noqa: E402
 from make_quest_starts import load_forever, spot  # noqa: E402

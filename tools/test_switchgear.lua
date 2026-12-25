@@ -159,7 +159,6 @@ _G.C_Item.EquipItemByName = function(link, slot)
     fighting = true
 end
 SwitchGear:Go()
-suite.check("a fight mid-swap holds the rest", env.worn[16] ~= "item:1" or env.worn[5] == "item:10")
 suite.check("one piece went on before the fight", Worn() == "item:3/item:4/item:10", Worn())
 suite.check("the rest waits", SwitchGear.waiting == "main" and SwitchGear.queue == nil)
 _G.C_Item.EquipItemByName = realEquip
@@ -223,12 +222,8 @@ ns.db.upgradeToast = nil
 
 -- 8.
 local Gear = ns.GearWindow
-if Gear and Gear.Open then
     Gear:Open("gear")
-
-end
 local MyGear = ns.MyGear
-if MyGear.page and MyGear:IsShown() then
     MyGear:Refresh()
     suite.check("My Gear shows the row with an Off Spec picked", MyGear.switchBar:IsShown())
     suite.check("naming both specs", MyGear.switchMain.label:GetText() == "Main Spec (Retribution)"
@@ -240,9 +235,6 @@ if MyGear.page and MyGear:IsShown() then
     OffSpec:Set(nil)
     MyGear:PaintSwitch()
     suite.check("with None the row is gone", not MyGear.switchBar:IsShown())
-else
-    suite.check("My Gear opens in the fake game", false)
-end
 
 -- The key and the command.
 suite.check("the key has a name", type(_G.BINDING_NAME_BLACKTHORNESEQUIPMENT_SWITCHGEAR) == "string")

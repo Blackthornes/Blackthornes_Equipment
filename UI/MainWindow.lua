@@ -103,13 +103,6 @@ function UI.WhereText(where)
     return L.Format("On %s. Mail it over to wear it", name or L["another of your characters"])
 end
 
---- The same, short, beside the item: "bank" or the character's name.
-function UI.ShortWhere(where)
-    if where == "bank" then return L["in your bank"] end
-    local name = ns.Alts and ns.Alts:NameOf(where) or nil
-    return name and L.Format("on %s", name) or L["on an alt"]
-end
-
 --- Refresh once a burst of events settles.
 function UI:RefreshSoon()
     if ns.MyGear then ns.MyGear:RefreshSoon() end

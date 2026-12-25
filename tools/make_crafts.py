@@ -35,7 +35,6 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
 from make_sources import (EQUIPPABLE, BAD_TITLE, parse_row, load_spawn_db,  # noqa: E402
                           lua_table, place, faction_of, lua_string, num)
 
@@ -222,9 +221,7 @@ def main():
     # Materials, and what a vendor sells them for when one sells them for
     # good (thread, dyes, flux, vials): the price a crafter really pays.
     sold_forever = set()
-    vendor_items = collections.defaultdict(set)
     for r in vm["npc_vendor"]:
-        vendor_items[r["item"]].add(r["entry"])
         if not r["maxcount"]:
             sold_forever.add(r["item"])
     reagents = {}

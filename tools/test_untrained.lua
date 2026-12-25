@@ -45,9 +45,6 @@ env.bags[0][2] = nil
 best = Compare:BestInBags()[16]
 suite.check("alone, the staff is still listed", best and best.link == "item:2"
     and best.result.skill == "Staves", best and best.link)
-env.bags[0][1] = nil
-
-env.bags[0][1] = "item:2"
 _G.C_Item.EquipItemByName = function() end
 _G.InCombatLockdown = function() return false end
 local can, why = ns.Wear:Can("item:2")

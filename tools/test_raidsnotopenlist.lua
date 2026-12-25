@@ -81,7 +81,7 @@ suite.check("and its count stays 0", data.upgrades == 0, data.upgrades)
 suite.check("its gain cell is empty", Tab.GainText(data.rows[1]) == "", Tab.GainText(data.rows[1]))
 
 -- 2.
-suite.check("Upgrades Only lists nothing there", #DL:Rows("409", nil, nil, true).rows == 0)
+suite.check("Upgrades Only lists nothing there", #DL:Rows("409", true).rows == 0)
 
 -- 3.
 Tab.upgradesOnly = false

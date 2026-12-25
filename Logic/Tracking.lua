@@ -29,25 +29,16 @@ local function Now()
     return ok and value or 0
 end
 
-local function Store(create)
+-- A character's saved list, made when `create` asks for it.
+local function Kept(key, create)
     local char = ns.charDB
     if not char then return nil end
-    if type(char.tracked) ~= "table" then
-        if not create then return nil end
-        char.tracked = {}
-    end
-    return char.tracked
+    if create and type(char[key]) ~= "table" then char[key] = {} end
+    return type(char[key]) == "table" and char[key] or nil
 end
 
-local function DoneList(create)
-    local char = ns.charDB
-    if not char then return nil end
-    if type(char.trackedDone) ~= "table" then
-        if not create then return nil end
-        char.trackedDone = {}
-    end
-    return char.trackedDone
-end
+local function Store(create) return Kept("tracked", create) end
+local function DoneList(create) return Kept("trackedDone", create) end
 
 --- Where to go for a source, kept with the hunt so the tracker and the map
 --- pin need no new scan: { text, kind, zone, x, y }.

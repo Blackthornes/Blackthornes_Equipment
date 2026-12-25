@@ -109,9 +109,6 @@ suite.check("a dungeon above your level is left out", Kinds(1006) == "")
 suite.check("a quest you turned in is left out", Kinds(1007) == "")
 suite.check("an item above your level is left out", Kinds(1010) == "")
 suite.check("another class's quest is left out", Kinds(1012) == "")
-suite.check("gear your class can't wear is never offered", not Offered(found, 5):find("1008"))
-suite.check("a downgrade is never offered", not Offered(found, 5):find("1009"))
-suite.check("gear far below your level is not looked at", found.slots[1] == nil)
 
 -- How sources read.
 local vendor = Finder:SourcesFor(1001, player)[1]

@@ -29,7 +29,6 @@ local TOOLTIP_SOURCES = 8
 -- The tag in front of a source, in its own colour.
 local KIND_COLORS = { vendor = "accent", quest = "quest", dungeon = "dungeon", raid = "raid", craft = "craft",
     auction = "gilt" }
-FinderUI.KIND_COLORS = KIND_COLORS
 
 --- The colour a source's tag is drawn in: a raid's drop has its own, apart
 --- from a dungeon's (FinderUI.SourceKind).
@@ -72,88 +71,7 @@ FinderUI.GROUP_OF = GROUP_OF
 -- How many levels ahead the stepper can look.
 local MOST_AHEAD = 10
 
---------------------------------------------------------------------------------
--- Text that fits
---------------------------------------------------------------------------------
-
---- `text` cut back to the last whole word that fits in `width` pixels at
--- `size`, with no "..." (the row's tooltip has the whole line).
--- Measured, never guessed: the game's font runs wider than it looks.
--- Colour codes take no room and are kept whole, so a cut line keeps its
--- green zone, its source colour and its tags; a colour left open by the
--- cut is closed.
-function FinderUI.Fit(size, text, width)
-    if Theme.TextWidth(size, text) <= width then return text end
-
-    -- The text as pieces: a colour code, a colour end, or one character.
-    local pieces, chars = {}, {}
-    local index = 1
-    while index <= #text do
-        local code = text:match("^|c%x%x%x%x%x%x%x%x", index)
-        if code then
-            pieces[#pieces + 1] = { code, open = true }
-            index = index + #code
-        elseif text:sub(index, index + 1) == "|r" then
-            pieces[#pieces + 1] = { "|r", close = true }
-            index = index + 2
-        else
-            -- A whole character, never half of one ("Zul'Farrak" is plain,
-            -- but a name with an accent is two bytes).
-            local char = text:match("^[\194-\244][\128-\191]*", index) or text:sub(index, index)
-            pieces[#pieces + 1] = { char, char = true }
-            chars[#chars + 1] = char
-            index = index + #char
-        end
-    end
-
-    -- The first `count` characters, with every code before them, trailing
-    -- spaces and commas taken off and an open colour closed.
-    local function Line(count)
-        local out, seen, open = {}, 0, false
-        for _, piece in ipairs(pieces) do
-            if piece.char then
-                if seen >= count then break end
-                seen = seen + 1
-            elseif piece.open then
-                open = true
-            elseif piece.close then
-                open = false
-            end
-            out[#out + 1] = piece[1]
-        end
-        local cut = table.concat(out)
-        local trimmed
-        repeat
-            trimmed = cut
-            cut = cut:gsub("[%s,;:]+$", ""):gsub("[%s,;:]+(|r)$", "%1")
-        until cut == trimmed
-        return cut .. (open and "|r" or "")
-    end
-
-    local low, high = 0, #chars
-    while low < high do
-        local mid = math.ceil((low + high) / 2)
-        if Theme.TextWidth(size, Line(mid)) <= width then
-            low = mid
-        else
-            high = mid - 1
-        end
-    end
-    -- Back to the last word that ends whole, unless the cut already ends
-    -- one or no word fits whole.
-    if low < #chars and not chars[low + 1]:match("[%s,;:]") then
-        local back = low
-        while back > 0 and not chars[back]:match("%s") do back = back - 1 end
-        if back > 0 then low = back end
-    end
-    return Line(low)
-end
-
-local function Colored(key, text)
-    local r, g, b = Theme.Unpack(key)
-    return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
-        math.floor(b * 255 + 0.5), text)
-end
+local Colored = Theme.Colored
 
 --- The zone the character is in, named in green wherever `text` names it
 --- as a whole word (a player asked, 2026-10-09: easier to spot what is
@@ -308,6 +226,32 @@ end
 
 FinderUI.ShowRowTooltip = ShowTooltip
 
+--- Shift-click puts a link in the chat box. `link` may be a function that
+--- makes it. True when Shift was held.
+local function Linked(link)
+    if type(IsModifiedClick) ~= "function" or type(ChatEdit_InsertLink) ~= "function" then return false end
+    local ok, held = pcall(IsModifiedClick, "CHATLINK")
+    if not (ok and held) then return false end
+    if type(link) == "function" then
+        local okLink, made = pcall(link)
+        link = okLink and made or nil
+    end
+    if link then pcall(ChatEdit_InsertLink, link) end
+    return true
+end
+
+--- The game's own clicks on a pick: Alt pins its place on the map, Ctrl
+--- tries it on, Shift links it. True when one was taken.
+function FinderUI.GameClick(pick)
+    local ok, alt = pcall(function() return IsAltKeyDown() == true end)
+    if ok and alt then
+        local place = FinderUI.Place(pick)
+        if place and ns.Waypoints then ns.Waypoints:Show(place, place.name, Theme.ItemIcon(pick.link)) end
+        return true
+    end
+    return Widgets.ItemTryOn(nil, pick.link) or Linked(pick.link)
+end
+
 --- A click on a list row, here or on My Gear (UI/MyGear.lua): `self` is
 --- the row, with its `pick`, `owned` or `enchant`.
 function FinderUI.RowClicked(self, button)
@@ -323,47 +267,19 @@ function FinderUI.RowClicked(self, button)
     if owned then
         -- Ctrl-click tries it on, as the game's bags do.
         if Widgets.ItemTryOn(nil, owned.link) then return end
-        if type(IsModifiedClick) == "function" and type(ChatEdit_InsertLink) == "function" then
-            local ok, chatLink = pcall(IsModifiedClick, "CHATLINK")
-            if ok and chatLink then
-                pcall(ChatEdit_InsertLink, owned.link)
-                return
-            end
-        end
+        if Linked(owned.link) then return end
         if button ~= "RightButton" and FinderUI.CanPutOn(owned) and ns.Wear then ns.Wear:PutOn(owned.link) end
         return
     end
     -- An enchant row's buttons do its work; Shift-click links its recipe.
     local enchant = rawget(self, "enchant")
     if enchant then
-        if type(IsModifiedClick) == "function" and type(ChatEdit_InsertLink) == "function" then
-            local ok, chatLink = pcall(IsModifiedClick, "CHATLINK")
-            if ok and chatLink then
-                local okLink, link = pcall(function()
-                    local spell = _G.C_Spell and _G.C_Spell.GetSpellLink
-                    return spell and spell(enchant.pick.recipeID) or nil
-                end)
-                if okLink and link then pcall(ChatEdit_InsertLink, link) end
-            end
-        end
+        Linked(function() return _G.C_Spell.GetSpellLink(enchant.pick.recipeID) end)
         return
     end
     local pick = self.pick
     if not pick then return end
-    local okAlt, alt = pcall(function() return IsAltKeyDown() == true end)
-    if okAlt and alt then
-        local place = FinderUI.Place(pick)
-        if place and ns.Waypoints then ns.Waypoints:Show(place, place.name, Theme.ItemIcon(pick.link)) end
-        return
-    end
-    if Widgets.ItemTryOn(nil, pick.link) then return end
-    if type(IsModifiedClick) == "function" and type(ChatEdit_InsertLink) == "function" then
-        local ok, chatLink = pcall(IsModifiedClick, "CHATLINK")
-        if ok and chatLink then
-            pcall(ChatEdit_InsertLink, pick.link)
-            return
-        end
-    end
+    if FinderUI.GameClick(pick) then return end
     -- A plain click follows it on the upgrade quest panel (asked 2026-10-06).
     FinderUI:Follow(pick)
     if rawget(self, "over") == true then ShowTooltip(self) end
@@ -460,8 +376,7 @@ end
 --- The spec keys this character can pick from, "auto" first (Settings'
 --- list, so both drop-downs match).
 function FinderUI.SpecChoices()
-    if ns.SettingsUI and ns.SettingsUI.SpecChoices then return ns.SettingsUI:SpecChoices() end
-    return { "auto" }, nil
+    return ns.SettingsUI:SpecChoices()
 end
 
 --- A spec choice's words: "Auto (Retribution)", or the spec's name.
@@ -478,8 +393,7 @@ end
 
 --- The Off Spec keys, "none" first (Settings' list).
 function FinderUI.OffSpecChoices()
-    if ns.SettingsUI and ns.SettingsUI.OffSpecChoices then return ns.SettingsUI:OffSpecChoices() end
-    return { "none" }, nil
+    return ns.SettingsUI:OffSpecChoices()
 end
 
 --- An Off Spec choice's words: "None", or the spec's name.
@@ -497,7 +411,7 @@ function FinderUI.MainSpecChoice(parent, width)
         format = function(index) return FinderUI.SpecText(index) end,
         onChange = function(index)
             local choices = FinderUI.SpecChoices()
-            if ns.SettingsUI and ns.SettingsUI.SetSpec then ns.SettingsUI:SetSpec(choices[index] or "auto") end
+            ns.SettingsUI:SetSpec(choices[index] or "auto")
         end,
     })
 end
@@ -509,9 +423,7 @@ function FinderUI.OffSpecChoice(parent, width)
         format = function(index) return FinderUI.OffSpecText(index) end,
         onChange = function(index)
             local choices = FinderUI.OffSpecChoices()
-            if ns.SettingsUI and ns.SettingsUI.SetOffSpec then
-                ns.SettingsUI:SetOffSpec(choices[index] or "none")
-            end
+            ns.SettingsUI:SetOffSpec(choices[index] or "none")
         end,
     })
 end
@@ -638,11 +550,6 @@ function FinderUI.Place(pick)
     return nil
 end
 
---- Each slot's lines, by the key of its line on the left (SLOT_GROUPS):
---- `{ lines, total }`, `total` every upgrade found for it and `lines` those
---- with a source the tick boxes, "Only what I can get now" and "This zone
---- only" let through, best first. Every pick, not only the few best: the
---- list for one slot runs as long as it needs.
 --- The window's filters as one test (the source boxes, "Only what I can
 --- get now" and "This zone only"): the function it gives takes a pick and
 --- answers the sources of it that pass, in order, a fresh list each time.
@@ -652,33 +559,29 @@ function FinderUI:SourceFilter(found)
     local here = self:Here(found)
     local inZone = ns.UpgradeQuest and ns.UpgradeQuest.InZone
     local getNow = self:GetNowOnly()
-    local on = {}
-    for _, entry in ipairs(SOURCE_BOXES) do on[entry[1]] = self:SourceOn(entry[1]) end
+    local pass = self:KindFilter(function(source, pick)
+        return (not getNow or FinderUI.GetsNow(source, pick))
+            and (not here or not inZone or inZone(source, here))
+    end)
     local repOn = self:SourceOn(FinderUI.REP)
     return function(pick)
-        local sources = {}
-        if pick.rep and not repOn then return sources end
-        for _, source in ipairs(pick.sources or {}) do
-            local kind = FinderUI.SourceKind(source)
-            if on[kind] ~= false and (not getNow or FinderUI.GetsNow(source, pick))
-                and (not here or not inZone or inZone(source, here)) then
-                sources[#sources + 1] = source
-            end
-        end
-        return sources
+        if pick.rep and not repOn then return {} end
+        return pass(pick)
     end
 end
 
 --- The From boxes alone, for My Gear's Gear Road (UI/GearRoad.lua): it
 --- shows gear for later on purpose, so Only What I Can Get Now and This
---- Zone Only don't apply there.
-function FinderUI:KindFilter()
+--- Zone Only don't apply there. `also(source, pick)` narrows it further.
+function FinderUI:KindFilter(also)
     local on = {}
     for _, entry in ipairs(SOURCE_BOXES) do on[entry[1]] = self:SourceOn(entry[1]) end
     return function(pick)
         local sources = {}
         for _, source in ipairs(pick.sources or {}) do
-            if on[FinderUI.SourceKind(source)] ~= false then sources[#sources + 1] = source end
+            if on[FinderUI.SourceKind(source)] ~= false and (not also or also(source, pick)) then
+                sources[#sources + 1] = source
+            end
         end
         return sources
     end

@@ -231,7 +231,6 @@ local SPECS = {
                 intellect = 1.0, spirit = 0.7, stamina = 0.4, healing = 0.8,
                 spellPower = 0.8, mp5 = 2, spellCrit = 8, rangedDps = 2,
                 holyDamage = 0.3, shadowDamage = 0.3,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -241,7 +240,6 @@ local SPECS = {
                 intellect = 1.0, spirit = 0.9, stamina = 0.3, healing = 1.0,
                 spellPower = 0.4, mp5 = 2.5, spellCrit = 10, rangedDps = 2,
                 holyDamage = 0.3, shadowDamage = 0.2,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -251,7 +249,6 @@ local SPECS = {
                 intellect = 0.8, spirit = 0.8, stamina = 0.6, spellPower = 1.1,
                 spellHit = 12, spellCrit = 6, mp5 = 1.5, rangedDps = 3,
                 shadowDamage = 1.1, holyDamage = 0.2,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -286,7 +283,6 @@ local SPECS = {
             weights = {
                 intellect = 1.0, spirit = 0.3, stamina = 0.4, healing = 1.0,
                 spellPower = 0.4, mp5 = 3, spellCrit = 10,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -304,7 +300,6 @@ local SPECS = {
                 intellect = 1.0, spirit = 0.4, stamina = 0.5, spellPower = 1.2,
                 spellCrit = 10, spellHit = 12, mp5 = 1.5, rangedDps = 3,
                 arcaneDamage = 0.6, frostDamage = 0.6, fireDamage = 0.4,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -314,7 +309,6 @@ local SPECS = {
                 intellect = 0.9, spirit = 0.4, stamina = 0.5, spellPower = 1.2,
                 spellCrit = 14, spellHit = 12, mp5 = 1.5, rangedDps = 3,
                 fireDamage = 1.2, frostDamage = 0.2, arcaneDamage = 0.2,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -324,7 +318,6 @@ local SPECS = {
                 intellect = 0.9, spirit = 0.5, stamina = 0.6, spellPower = 1.2,
                 spellCrit = 10, spellHit = 12, mp5 = 1.5, rangedDps = 3,
                 frostDamage = 1.2, fireDamage = 0.2, arcaneDamage = 0.2,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -342,7 +335,6 @@ local SPECS = {
                 stamina = 0.8, intellect = 0.8, spirit = 0.4, spellPower = 1.2,
                 spellHit = 12, spellCrit = 5, mp5 = 1, rangedDps = 3,
                 shadowDamage = 1.2, fireDamage = 0.3,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -352,7 +344,6 @@ local SPECS = {
                 stamina = 1.0, intellect = 0.8, spirit = 0.4, spellPower = 1.1,
                 spellHit = 12, spellCrit = 5, mp5 = 1, rangedDps = 3,
                 shadowDamage = 1.1, fireDamage = 0.4,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -362,7 +353,6 @@ local SPECS = {
                 stamina = 0.7, intellect = 0.8, spirit = 0.3, spellPower = 1.2,
                 spellHit = 12, spellCrit = 8, mp5 = 1, rangedDps = 3,
                 shadowDamage = 1.2, fireDamage = 0.6,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -385,7 +375,6 @@ local SPECS = {
                 intellect = 1.0, spirit = 0.5, stamina = 0.4, spellPower = 1.1,
                 spellCrit = 10, spellHit = 10, mp5 = 2,
                 natureDamage = 0.7, arcaneDamage = 0.6,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -417,7 +406,6 @@ local SPECS = {
             weights = {
                 intellect = 1.0, spirit = 0.8, stamina = 0.4, healing = 1.0,
                 spellPower = 0.4, mp5 = 2.5, spellCrit = 8,
-                -- A tie-breaker for plain white gear, far below any caster stat.
                 meleeDps = 0.05, armor = 0.005,
             },
         },
@@ -458,12 +446,6 @@ local STAT_KEYS = {
     ["ITEM_MOD_SPIRIT_SHORT"] = "spirit",
     ["ITEM_MOD_ATTACK_POWER_SHORT"] = "attackPower",
     ["ITEM_MOD_RANGED_ATTACK_POWER_SHORT"] = "rangedAttackPower",
-    ["ITEM_MOD_CRIT_RATING_SHORT"] = "crit",
-    ["ITEM_MOD_CRIT_RANGED_RATING_SHORT"] = "crit",
-    ["ITEM_MOD_CRIT_MELEE_RATING_SHORT"] = "crit",
-    ["ITEM_MOD_HIT_RATING_SHORT"] = "hit",
-    ["ITEM_MOD_HIT_RANGED_RATING_SHORT"] = "hit",
-    ["ITEM_MOD_HIT_MELEE_RATING_SHORT"] = "hit",
     ["RESISTANCE0_NAME"] = "armor",
     ["ITEM_MOD_DAMAGE_PER_SECOND_SHORT"] = "dps",
     -- Casters and healers.
@@ -476,21 +458,9 @@ local STAT_KEYS = {
     -- Forever; Items:SchoolDamage reads the tooltip line too.
     ["ITEM_MOD_HEALTH_REGEN_SHORT"] = "hp5",
     ["ITEM_MOD_HEALTH_REGENERATION_SHORT"] = "hp5",
-    ["ITEM_MOD_CRIT_SPELL_RATING_SHORT"] = "spellCrit",
-    ["ITEM_MOD_SPELL_CRIT_RATING_SHORT"] = "spellCrit",
-    ["ITEM_MOD_HIT_SPELL_RATING_SHORT"] = "spellHit",
-    ["ITEM_MOD_SPELL_HIT_RATING_SHORT"] = "spellHit",
     -- Tanks.
     ["ITEM_MOD_DEFENSE_SKILL_RATING_SHORT"] = "defense",
-    ["ITEM_MOD_DODGE_RATING_SHORT"] = "dodge",
-    ["ITEM_MOD_PARRY_RATING_SHORT"] = "parry",
-    ["ITEM_MOD_BLOCK_RATING_SHORT"] = "block",
     ["ITEM_MOD_BLOCK_VALUE_SHORT"] = "blockValue",
-    ["ITEM_MOD_HASTE_RATING_SHORT"] = "haste",
-    ["ITEM_MOD_HASTE_MELEE_RATING_SHORT"] = "haste",
-    ["ITEM_MOD_HASTE_RANGED_RATING_SHORT"] = "haste",
-    ["ITEM_MOD_HASTE_SPELL_RATING_SHORT"] = "haste",
-    ["ITEM_MOD_EXPERTISE_RATING_SHORT"] = "expertise",
 }
 
 -- Forever's gear carries hit, crit, dodge, parry, block and defense as
@@ -816,6 +786,7 @@ local function Now()
     if ok and type(now) == "number" then return now end
     return nil
 end
+Weights.Now = Now
 
 --- TreePoints, kept a few seconds.
 function Weights:SpentPoints(class)
@@ -984,12 +955,12 @@ local racialRead
 
 local function Known(spellID)
     local Call = ns.Items and ns.Items.Call
-    if not Call then return false end
     for _, path in ipairs(SPELL_KNOWN) do
         if Call({ path }, spellID) == true then return true end
     end
     return false
 end
+Weights.SpellKnown = Known
 
 local function PercentIn(spellID)
     local Call = ns.Items and ns.Items.Call
@@ -1007,13 +978,11 @@ function Weights:Racials()
     if racialRead then return racialRead end
     local Call = ns.Items and ns.Items.Call
     local race
-    if Call then
-        local _, file = Call({ "UnitRace" }, "player")
-        local ok, copy = pcall(function()
-            if type(file) == "string" then return file .. "" end
-        end)
-        race = ok and copy or nil
-    end
+    local _, file = Call({ "UnitRace" }, "player")
+    local ok, copy = pcall(function()
+        if type(file) == "string" then return file .. "" end
+    end)
+    race = ok and copy or nil
     local found = {}
     for _, racial in ipairs(self.RACIALS) do
         if Known(racial.spell) or (race and race == racial.race) then
@@ -1213,7 +1182,6 @@ end
 -- Merged tables, so judging a bag full of gear does not rebuild one per item.
 -- Forgotten whenever a weight changes.
 local merged = {}
-
 
 --- The built-in weights for a class and spec, or nil. Never changed.
 function Weights:Defaults(class, spec)
@@ -1636,7 +1604,6 @@ function Weights:DualWieldLevel(class)
     return class and SPECS[class] and SPECS[class].dualWield or nil
 end
 
---- Turn a spec a player typed into its key, or nil.
 -- Words that mean a different spec for some classes: "tank" is Protection
 -- for a warrior or paladin and Bear Tank for a druid.
 local CLASS_ALIASES = {
@@ -1703,14 +1670,12 @@ function Weights:RatingPer(rating)
 
     local Call = ns.Items and ns.Items.Call
     local per
-    if Call then
-        local gives = Number((Call({ "GetCombatRatingBonusForCombatRatingValue" }, index, 100)))
-        if gives then per = 100 / gives end
-        if not per then
-            local have = Number((Call({ "GetCombatRating" }, index)))
-            local bonus = have and Number((Call({ "GetCombatRatingBonus" }, index)))
-            if bonus then per = have / bonus end
-        end
+    local gives = Number((Call({ "GetCombatRatingBonusForCombatRatingValue" }, index, 100)))
+    if gives then per = 100 / gives end
+    if not per then
+        local have = Number((Call({ "GetCombatRating" }, index)))
+        local bonus = have and Number((Call({ "GetCombatRatingBonus" }, index)))
+        if bonus then per = have / bonus end
     end
     if not per or per <= 0 then
         local scale = level >= 10 and (level - 8) / 52 or 2 / 52
@@ -1800,11 +1765,8 @@ end
 local SCHOOL_WEIGHTS = { "arcaneDamage", "fireDamage", "frostDamage",
     "natureDamage", "shadowDamage", "holyDamage" }
 
---- What a point of spell power is worth (a player's report, 2026-11-17):
---- it adds to every school at once, so it is worth at least all the school
---- weights together. As Affliction (Shadow 1.2, Fire 0.3, spell power 1.2)
---- +36 spell power scored below +34 Fire and +34 Shadow, though it is the
---- bigger number on every spell a warlock casts. A spell power weight set
+--- What a point of spell power is worth: it adds to every school at once, so
+--- it is worth at least all the school weights together. A weight set
 --- higher than that, by hand or built in, still counts as set.
 function Weights.SpellPowerWeight(weights)
     local own = weights and weights.spellPower or 0

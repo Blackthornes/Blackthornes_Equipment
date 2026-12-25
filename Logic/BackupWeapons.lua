@@ -46,7 +46,6 @@ local SAME_WITHIN = 1
 
 local MAIN_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
 local OFF_LOCS = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true }
-Backup.MAIN_LOCS, Backup.OFF_LOCS = MAIN_LOCS, OFF_LOCS
 
 local function InCombat()
     return type(InCombatLockdown) == "function" and InCombatLockdown() and true or false
@@ -59,10 +58,6 @@ end
 local function Now()
     local ok, now = pcall(function() return _G.GetTime() + 0 end)
     return ok and now or 0
-end
-
-local function IDOf(link)
-    return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
 end
 
 --- Is the card and banner switched on? Off unless ticked.
@@ -417,17 +412,7 @@ function Backup:WithPartner(link, result)
     out.hitLost, out.comesOff = nil, nil
     out.goesOff = asPair == "main" and "partner" or "item"
     out.weights = weights
-    if worn.score > 0 then
-        out.percent = (out.score - worn.score) / worn.score * 100
-        if math.abs(out.percent) < SAME_WITHIN then
-            out.verdict = "same"
-        else
-            out.verdict = out.percent > 0 and "upgrade" or "downgrade"
-        end
-    else
-        out.percent = nil
-        out.verdict = out.score > 0 and "upgrade" or "same"
-    end
+    out.verdict, out.percent = Compare.Verdict(out.score, worn.score)
     return out
 end
 
@@ -463,12 +448,7 @@ end
 -- Put Them On
 --------------------------------------------------------------------------------
 
-local function Equipper()
-    local item = rawget(_G, "C_Item")
-    local fn = type(item) == "table" and item.EquipItemByName or nil
-    if type(fn) ~= "function" then fn = rawget(_G, "EquipItemByName") end
-    return type(fn) == "function" and fn or nil
-end
+local Equipper = ns.SwitchGear.Equipper
 
 --- The steps that put the backup set on: { { slot, link } }.
 function Backup.Steps(set)
@@ -622,5 +602,3 @@ function Backup:OnEnable()
     end
     ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", function() Backup:FightOver() end)
 end
-
-Backup.IDOf = IDOf

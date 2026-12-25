@@ -271,7 +271,7 @@ end
 -- and a scan asked about a thousand links, each scan. A link's stats don't
 -- change while it is loaded, so they are kept until the game says the item
 -- loaded again (Items:OnItemInfo). A level gained drops only gear whose
--- stats grow with the level (Items.Scales, Items.ForgetScaling): dropping
+-- stats grow with the level (Items.ForgetScaling): dropping
 -- them all read about 1,000 stats again at every level-up (2026-12-15).
 -- Read only: never change a table Stats hands back.
 local statsOf = {}
@@ -308,15 +308,6 @@ end
 
 -- The game's quality for gear that grows with the character's level.
 Items.HEIRLOOM = 7
-
---- Does this link's gear grow with the character's level? Only an
---- heirloom does. Nil when the client has not given the item whole yet.
-function Items.Scales(link)
-    link = Items.PlainLink(link)
-    local info = link and (infoOf[link] or Items:Info(link))
-    if not (info and info.quality) then return nil end
-    return info.quality == Items.HEIRLOOM
-end
 
 -- A link with the character's level written in it: the ninth number after
 -- "item:" (Items.SteadyKey). Found without making a table per link.
@@ -712,7 +703,6 @@ end
 
 local CLASS_WEAPON, FISHING_POLE = 2, 20
 local MAIN_HAND, OFF_HAND = 16, 17
-Items.MAIN_HAND, Items.OFF_HAND = MAIN_HAND, OFF_HAND
 
 -- Whether each item is a fishing pole, by item string; a kind never changes.
 local poles = {}

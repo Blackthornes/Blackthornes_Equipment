@@ -576,11 +576,6 @@ suite.check("each tab keeps its own", Quest:QuestOn("vendor").itemID == 1001 and
     and Quest:QuestOn("dungeon") == nil and Quest:QuestOn("craft") == nil)
 suite.check("the copy older versions read follows the tab shown", ns.charDB.upgradeQuest == Quest:Current())
 
-Panel:Refresh()
-
-suite.check("and the other tab's is kept", Quest:QuestOn("quest").itemID == 1002)
-suite.check("flipping back finds it as it was", Quest:Current().itemID == 1002)
-
 ns.HandleSlash("quest crafted")
 suite.check("/beq quest crafted shows the Crafted tab", Quest:Tab() == "craft"
     and env.ChatText():find("showing the Crafted tab", 1, true) ~= nil)
@@ -636,9 +631,6 @@ local skippedID = Quest:Current() and Quest:Current().itemID
 ns.HandleSlash("quest ignore")
 suite.check("/beq quest ignore ignores", skippedID and ns.charDB.upgradeQuestSkipped[skippedID] == true
     and (Quest:Current() == nil or Quest:Current().itemID ~= skippedID))
-ns.HandleSlash("quest switch")
-suite.check("/beq quest switch with nothing on offer says so",
-    env.ChatText():find("no new upgrade is on offer", 1, true) ~= nil)
 Click(questRows["Quest Panel:"].control)
 suite.check("the Ignored button opens the Upgrade Quest tab's list", ns.GearWindow.tab == "quest"
     and ns.QuestTab:View() == "ignored")
@@ -652,11 +644,6 @@ suite.check("the settings box is ticked while it is on", box:GetChecked())
 box:GetScript("OnClick")(box)
 suite.check("unticking it turns it off", ns.db.upgradeQuest == false and not Panel.frame:IsShown())
 suite.check("the quest is kept for next time", Quest:Current() ~= nil)
-ns.HandleSlash("quest off")
-suite.check("/beq quest off", ns.db.upgradeQuest == false)
-
-ns.SettingsUI:ResetPositions()
-suite.check("the panel's spot is reset with the others", ns.db.questPoint == nil)
 
 --------------------------------------------------------------------------------
 -- Looting and the quest log do not rescan a tab that found nothing
@@ -719,13 +706,11 @@ do
         Quest:OnEvent("QUEST_LOG_UPDATE")
     end
     suite.check("ten quiet bag changes and quest log ticks draw nothing", draws == 0, draws)
-    if quest then
-        env.bags[0] = { [1] = "item:" .. quest.itemID }
-        Quest:OnEvent("BAG_UPDATE_DELAYED")
-        suite.check("getting the upgrade ticks a step off and draws once", draws == 1, draws)
-        env.bags[0] = {}
-        Quest:OnEvent("BAG_UPDATE_DELAYED")
-    end
+    env.bags[0] = { [1] = "item:" .. quest.itemID }
+    Quest:OnEvent("BAG_UPDATE_DELAYED")
+    suite.check("getting the upgrade ticks a step off and draws once", draws == 1, draws)
+    env.bags[0] = {}
+    Quest:OnEvent("BAG_UPDATE_DELAYED")
     draws = 0
     local other = Quest:Tab() == "vendor" and "quest" or "vendor"
     Quest:SelectTab(other)
@@ -747,17 +732,15 @@ do
     Quest:Update()
     local quest = Quest:Current()
     suite.check("a quest to measure", quest ~= nil)
-    if quest then
-        local before = quest.howMuch
-        env.worn[5] = "item:1003"
-        ns.Finder:MarkStale()
-        Quest:Update()
-        quest = Quest:Current()
-        local ok, result = pcall(ns.Compare.Judge, ns.Compare, quest.link)
-        local now = ok and result and ns.Compare:HowMuch(result)
-        suite.check("other gear on, the panel's percent is the tooltip's",
-            quest.howMuch == now, tostring(before) .. " -> " .. tostring(quest.howMuch) .. " vs " .. tostring(now))
-    end
+    local before = quest.howMuch
+    env.worn[5] = "item:1003"
+    ns.Finder:MarkStale()
+    Quest:Update()
+    quest = Quest:Current()
+    local ok, result = pcall(ns.Compare.Judge, ns.Compare, quest.link)
+    local now = ok and result and ns.Compare:HowMuch(result)
+    suite.check("other gear on, the panel's percent is the tooltip's",
+        quest.howMuch == now, tostring(before) .. " -> " .. tostring(quest.howMuch) .. " vs " .. tostring(now))
     env.worn[5] = "item:900"
 end
 

@@ -19,27 +19,15 @@ local _, ns = ...
 local DL = ns.NewModule("DungeonLoot")
 local L = ns.L
 
--- The armor chips, by the client's armor subclass.
-DL.ARMOR = { cloth = 1, leather = 2, mail = 3 }
--- The stat chips, by the stat the item's stats name.
-DL.STATS = {
-    strength = "ITEM_MOD_STRENGTH_SHORT", agility = "ITEM_MOD_AGILITY_SHORT",
-    stamina = "ITEM_MOD_STAMINA_SHORT", intellect = "ITEM_MOD_INTELLECT_SHORT",
-    spirit = "ITEM_MOD_SPIRIT_SHORT",
-}
 -- Items asked of the server each time a dungeon's list is laid out.
 DL.ASK = 30
-
-local function Sources()
-    return ns.Sources
-end
 
 --- How many items drop in each dungeon: { counts = { [key] = n }, drops =
 --- { [key] = what DL:Drops laid out } }. Read once; no drop is laid out for
 --- a dungeon until its list is asked for.
 function DL:Index()
     if self.index then return self.index end
-    local S = Sources()
+    local S = ns.Sources
     local counts = {}
     if not S then return { counts = counts, drops = {} } end
     local bosses, forever, items = S.BOSSES or {}, S.FOREVER or {}, S.ITEMS or {}
@@ -84,7 +72,7 @@ function DL:Drops(key)
     local list = index.drops[key]
     if list or not index.counts[key] then return list or {} end
     list = {}
-    local S = Sources()
+    local S = ns.Sources
     local function Add(itemID, boss, chance, row)
         if not boss then return end
         local kept = list[itemID]
@@ -132,7 +120,7 @@ DL.SAME_BOSS = { ["handler ashka"] = "war handler ashka", ["overseer mugg"] = "o
 --- The dungeons with drops for this side: { key, name, low, high, door,
 --- raid, forever, count }, by level, raids after.
 function DL:Dungeons(player)
-    local S = Sources()
+    local S = ns.Sources
     local DQ = ns.DungeonQuests
     local list = {}
     local keys = {}
@@ -147,36 +135,12 @@ function DL:Dungeons(player)
             list[#list + 1] = dungeon
         end
     end
-    table.sort(list, function(a, b)
-        if (a.raid or false) ~= (b.raid or false) then return not a.raid end
-        local x, y = tonumber(a.low) or 999, tonumber(b.low) or 999
-        if x ~= y then return x < y end
-        return a.name < b.name
-    end)
+    table.sort(list, ns.DungeonQuests.ByLevel)
     return list
 end
 
 local function Link(itemID)
     return ("item:%d"):format(itemID)
-end
-
---- Is a piece the armor chip asks for? Cloth, leather and mail chips leave
---- out other body armor; cloaks, jewelry, shields and weapons always stay.
-function DL.ArmorMatches(info, armor)
-    if not armor or armor == "all" then return true end
-    if not info or info.classID ~= 4 or info.equipLoc == "INVTYPE_CLOAK" then return true end
-    local sub = info.subclassID
-    if sub == nil or sub < 1 or sub > 4 then return true end
-    return sub == DL.ARMOR[armor]
-end
-
---- Does a piece give the stat the chip asks for? Nil while its stats have
---- not come in.
-function DL.StatMatches(link, stat)
-    if not stat or stat == "all" then return true end
-    local stats = ns.Items and ns.Items:Stats(link)
-    if not stats then return nil end
-    return (tonumber(stats[DL.STATS[stat]]) or 0) > 0
 end
 
 --- What the slot column says: "Legs, Leather" for body armor, the weapon's
@@ -198,14 +162,14 @@ function DL.SlotText(link, info)
     return slot
 end
 
---- One dungeon's rows for the chips picked: { rows = { { itemID, link,
+--- One dungeon's rows: { rows = { { itemID, link,
 --- boss, chance, slot, upgrade, gain (whole percent or nil), result, owned
 --- ("bags" or "bank" when you have it already) } },
 --- shown, waiting, upgrades }. Rows come best first: upgrades by gain, an
---- empty slot's ahead of any, then the rest by name. With no chip picked, a
+--- empty slot's ahead of any, then the rest by name. Unless `upgradesOnly`, a
 --- Forever boss no drop names yet follows as a row of its own (`bossOnly`,
 --- `order` its place in the game's list); `shown` counts only the items.
-function DL:Rows(key, armor, stat, upgradesOnly)
+function DL:Rows(key, upgradesOnly)
     local items = self:Drops(key)
     local Finder, Compare = ns.Finder, ns.Compare
     local judged = Finder and Finder:Judged()
@@ -228,47 +192,42 @@ function DL:Rows(key, armor, stat, upgradesOnly)
         if info == nil or (gear and Finder and not Finder:IsCached(itemID)) then
             waiting = waiting + 1
             if Finder and asked < DL.ASK and Finder:Request(itemID) then asked = asked + 1 end
-        elseif gear and DL.ArmorMatches(info, armor) then
-            local statOK = DL.StatMatches(link, stat)
-            if statOK == nil then
-                waiting = waiting + 1
-            elseif statOK then
-                local result
-                if Finder and judged then
-                    local _, ok, judgedResult = Finder:JudgeOnce(judged, itemID)
-                    result = ok and judgedResult or nil
+        elseif gear then
+            local result
+            if Finder and judged then
+                local _, ok, judgedResult = Finder:JudgeOnce(judged, itemID)
+                result = ok and judgedResult or nil
+            end
+            local where = owned[itemID]
+            local upgrade = not closed and not where and result ~= nil
+                and Compare.WearableUpgrade(result) == true
+            if upgrade then upgrades = upgrades + 1 end
+            -- An upgrade only for the Off Spec (Logic/OffSpec.lua): shown
+            -- in blue, after the Main Spec's.
+            local offUpgrade, offGain = false, nil
+            if not closed and not upgrade and not where and ns.OffSpec and ns.OffSpec:On() then
+                local _, okOff, offResult = ns.OffSpec:JudgeOnce(itemID)
+                if okOff and Compare.WearableUpgrade(offResult) then
+                    offUpgrade, offGain = true, Finder.Shown(offResult)
                 end
-                local where = owned[itemID]
-                local upgrade = not closed and not where and result ~= nil
-                    and Compare.WearableUpgrade(result) == true
-                if upgrade then upgrades = upgrades + 1 end
-                -- An upgrade only for the Off Spec (Logic/OffSpec.lua): shown
-                -- in blue, after the Main Spec's.
-                local offUpgrade, offGain = false, nil
-                if not closed and not upgrade and not where and ns.OffSpec and ns.OffSpec:On() then
-                    local _, okOff, offResult = ns.OffSpec:JudgeOnce(itemID)
-                    if okOff and Compare.WearableUpgrade(offResult) then
-                        offUpgrade, offGain = true, Finder.Shown(offResult)
-                    end
-                end
-                if upgrade or offUpgrade or not upgradesOnly then
-                    local row = {
-                        itemID = itemID, link = link, boss = drop[1], chance = tonumber(drop[3]) or 0,
-                        slot = DL.SlotText(link, info), upgrade = upgrade, result = result,
-                        name = DL.NameOf(itemID),
-                    }
-                    -- What most drops lack is left out: a field set to
-                    -- nothing takes room too.
-                    if upgrade then row.gain = Finder.Shown(result) end
-                    if offUpgrade then row.offUpgrade, row.offGain = true, offGain end
-                    if where then row.owned = where end
-                    rows[#rows + 1] = row
-                end
+            end
+            if upgrade or offUpgrade or not upgradesOnly then
+                local row = {
+                    itemID = itemID, link = link, boss = drop[1], chance = tonumber(drop[3]) or 0,
+                    slot = DL.SlotText(link, info), upgrade = upgrade, result = result,
+                    name = DL.NameOf(itemID),
+                }
+                -- What most drops lack is left out: a field set to
+                -- nothing takes room too.
+                if upgrade then row.gain = Finder.Shown(result) end
+                if offUpgrade then row.offUpgrade, row.offGain = true, offGain end
+                if where then row.owned = where end
+                rows[#rows + 1] = row
             end
         end
     end
     local shown = #rows
-    if (not armor or armor == "all") and (not stat or stat == "all") and not upgradesOnly then
+    if not upgradesOnly then
         for order, boss in ipairs(self:Bosses(key)) do
             if not dropped[DL.BossKey(boss)] then
                 rows[#rows + 1] = { bossOnly = true, boss = boss, order = order,
@@ -309,39 +268,6 @@ function DL.Best(a, b)
     end
     if a.name ~= b.name then return a.name < b.name end
     return a.itemID < b.itemID
-end
-
---- A sorted copy by a column (item, slot, boss, gain), flipped on a second
---- click; nil key keeps best first.
-function DL.SortRows(rows, key, flip)
-    if not key then return rows end
-    local function Value(row)
-        if key == "item" then return row.name ~= "" and row.name or nil end
-        if key == "slot" then return row.slot ~= "" and row.slot or nil end
-        if key == "boss" then return row.boss end
-        if key == "gain" then
-            return row.gain or (row.upgrade and math.huge) or row.offGain or (row.offUpgrade and 100000) or nil
-        end
-    end
-    local keyed = {}
-    for index, row in ipairs(rows) do keyed[index] = { row = row, index = index, value = Value(row) } end
-    table.sort(keyed, function(a, b)
-        if a.value ~= b.value then
-            if a.value == nil then return false end
-            if b.value == nil then return true end
-            if key == "gain" then return a.value > b.value end
-            return a.value < b.value
-        end
-        return a.index < b.index
-    end)
-    local sorted = {}
-    for index, entry in ipairs(keyed) do sorted[index] = entry.row end
-    if flip then
-        local flipped = {}
-        for index = #sorted, 1, -1 do flipped[#flipped + 1] = sorted[index] end
-        sorted = flipped
-    end
-    return sorted
 end
 
 --- Where the dungeon's door is, for the arrow and the map pin: the spot

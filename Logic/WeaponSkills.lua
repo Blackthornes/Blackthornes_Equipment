@@ -28,16 +28,7 @@ local WeaponTrainers = ns.WeaponTrainers
 
 local CLASS_WEAPON = 2
 
-local SPELL_CALLS = { "C_SpellBook.IsSpellKnown", "IsPlayerSpell", "IsSpellKnown" }
-
---- Does any of the client's spell calls say this spell is known?
-local function SpellKnown(spellID)
-    for _, path in ipairs(SPELL_CALLS) do
-        local known = Items.Call({ path }, spellID)
-        if known == true then return true end
-    end
-    return false
-end
+local SpellKnown = ns.Weights.SpellKnown
 
 --- The names in classic's skill list, as a set, or an empty set.
 local function SkillLines()
@@ -336,49 +327,32 @@ local function ZoneNow()
     return copy
 end
 
---- Where to learn the skill an item needs: { name, zone, x, y, skill },
---- the trainer in the city the character is in when one there teaches it,
---- else the first listed. Forever's spot wins when one was learned. Nil
---- when the item needs no training.
+--- Where to learn the skill an item needs (MasterOf). Nil when the item
+--- needs no training.
 function WeaponSkills:Master(link)
-    local skillName, subclassID = self:Untrained(link)
-    local faction = skillName and self:Faction()
-    if not faction then return nil end
-    local teachers = WeaponTrainers:Teachers(faction, subclassID)
-    if #teachers == 0 then return nil end
-    local here = ZoneNow()
-    local pick = teachers[1]
-    for _, trainer in ipairs(teachers) do
-        if trainer.city == here then pick = trainer break end
-    end
-    local name, zone, x, y = pick.name, pick.city, pick.x, pick.y
-    if ns.NPCSpots and pick.npc then
-        local ok, a, b, c, d = pcall(ns.NPCSpots.Place, ns.NPCSpots, pick.npc, name, zone, x, y)
-        if ok and a then name, zone, x, y = a, b, c, d end
-    end
-    -- The client's own word for the skill, as MasterOf gives it: the
-    -- English name showed on other clients (bug hunt, 2026-12-15).
-    local skill = WeaponTrainers.SKILLS[subclassID]
-    return { name = name, zone = zone, x = x, y = y,
-        skill = skill and SpellName(skill.spell) or skillName }
+    local _, subclassID = self:Untrained(link)
+    return subclassID and self:MasterOf(subclassID) or nil
 end
 
---- Point the quest arrow at the weapon master for an item's skill, and say
---- where in chat. True when there was one to point at.
-function WeaponSkills:ShowMaster(link)
-    local place = self:Master(link)
+local function Point(place)
     if not place then
         ns.Print(L["no weapon master to show for that."])
         return false
     end
     local where = place.x and ("%s (%.0f, %.0f)"):format(place.zone, place.x, place.y) or place.zone
-    ns.Print(L.Format("%s teaches %s, in %s.", place.name, place.skill, where))
+    ns.Print(L.Format("%s teaches %s, in %s.", place.name, place.skill, where)) -- house-ok
     local arrow = ns.QuestArrow
     if arrow and arrow.AimAtQuest then
         pcall(arrow.AimAtQuest, arrow, nil, L.Format("Learn %s", place.skill),
             { zone = place.zone, x = place.x, y = place.y, name = place.name })
     end
     return true
+end
+
+--- Point the quest arrow at the weapon master for an item's skill, and say
+--- where in chat. True when there was one to point at.
+function WeaponSkills:ShowMaster(link)
+    return Point(self:Master(link))
 end
 
 --- Every weapon skill this character's class can learn, for the Training
@@ -422,8 +396,9 @@ function WeaponSkills.CityList(cities)
 end
 
 --- Where to learn a weapon skill by its subclass ID: { name, zone, x, y,
---- skill }, the trainer in the city the character is in first. Nil when
---- this side has none.
+--- skill }, the trainer in the city the character is in when one there
+--- teaches it, else the first listed. Forever's spot wins when one was
+--- learned. Nil when this side has none.
 function WeaponSkills:MasterOf(subclassID)
     local skill = WeaponTrainers.SKILLS[subclassID]
     local faction = skill and self:Faction()
@@ -446,19 +421,7 @@ end
 --- Point the quest arrow at the weapon master for a skill, and say where
 --- in chat. True when there was one to point at.
 function WeaponSkills:ShowMasterOf(subclassID)
-    local place = self:MasterOf(subclassID)
-    if not place then
-        ns.Print(L["no weapon master to show for that."])
-        return false
-    end
-    local where = place.x and ("%s (%.0f, %.0f)"):format(place.zone, place.x, place.y) or place.zone
-    ns.Print(L.Format("%s teaches %s, in %s.", place.name, place.skill, where))
-    local arrow = ns.QuestArrow
-    if arrow and arrow.AimAtQuest then
-        pcall(arrow.AimAtQuest, arrow, nil, L.Format("Learn %s", place.skill),
-            { zone = place.zone, x = place.x, y = place.y, name = place.name })
-    end
-    return true
+    return Point(self:MasterOf(subclassID))
 end
 
 function WeaponSkills:OnEnable()

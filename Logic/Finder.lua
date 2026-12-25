@@ -47,7 +47,6 @@ local ANSWER_WAIT = 5
 
 -- How many upgrades to keep per slot.
 local PER_SLOT = 3
-Finder.PER_SLOT = PER_SLOT
 
 -- Classic's class and race bits, as quests and items carry them.
 local CLASS_BITS = {
@@ -81,8 +80,6 @@ end
 
 Finder.Band = Band
 
-Finder.KINDS = { "vendor", "quest", "dungeon", "craft" }
-
 --- Lay the Forever client's own numbers (Data/ForeverItems.lua) over the
 --- Classic rows: required level, item level, classes and races, and the
 --- vendor price of gear a vendor sells. Done once as the addon loads, so the
@@ -100,8 +97,6 @@ function Finder.LayForeverItems(client, sources, crafts)
             craft[4], craft[5], craft[6], craft[7] = row[1], row[2], row[3], row[4]
         end
     end
-    -- Levels and prices moved: places worked out before are let go.
-    if Finder.SourcesMoved then Finder:SourcesMoved() end
 end
 
 Finder.LayForeverItems(ns.ForeverItems, ns.Sources and ns.Sources.ITEMS, ns.Crafts and ns.Crafts.ITEMS)
@@ -146,21 +141,7 @@ Finder.DropGoneQuests(ns.ForeverGoneQuests, ns.Sources)
 -- The character
 --------------------------------------------------------------------------------
 
---- A plain copy of a client string, or nil (a secret value raises when used).
-local function Plain(value)
-    local ok, copy = pcall(function()
-        if type(value) == "string" and value ~= "" then return value .. "" end
-    end)
-    if ok then return copy end
-    return nil
-end
-
-local function Read(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local result = { pcall(fn, ...) }
-    if not result[1] then return nil end
-    return unpack(result, 2)
-end
+local Read, Plain = ns.Read, ns.Plain
 
 --- The character's side, "Alliance" or "Horde", and its Classic race bit.
 --- A race Classic never had (Forever's Skyborne) gets every race of its
@@ -783,15 +764,9 @@ function Finder:PlacesFor(itemID, player)
     for i = 1, #vendors, 2 do
         local npc = S.NPCS[vendors[i]]
         if npc and npc[5]:find(player.faction, 1, true) then
-            -- Where Forever has the vendor, when seen there (Logic/NPCSpots.lua).
-            local name, zone, x, y = npc[1], ZoneName(npc[2]), npc[3], npc[4]
-            if ns.NPCSpots then name, zone, x, y = ns.NPCSpots:Place(vendors[i], name, zone, x, y) end
-            -- What the vendor charges on Forever, once a merchant window showed it.
-            local seenPrice = ns.NPCSpots and ns.NPCSpots:Price(itemID)
+            -- Its name, spot and price come from FreshVendor.
             found[#found + 1] = {
-                kind = "vendor", name = name, zone = zone, x = x, y = y,
-                price = seenPrice or item[5], priceSeen = seenPrice ~= nil, limited = vendors[i + 1] > 0,
-                npcID = vendors[i], dataPrice = item[5],
+                kind = "vendor", limited = vendors[i + 1] > 0, npcID = vendors[i], dataPrice = item[5],
             }
         end
     end
@@ -1291,8 +1266,7 @@ end
 --- Gear the character playing owns already, as { [itemID] = "bags" or
 --- "bank" }: the carried bags, and its own bank as last seen open
 --- (Alts:ReadBank). No GUID (a dungeon can keep it back): the bags only.
---- Nothing owned is an upgrade to go and get (a player's report,
---- 2026-11-25: dungeon drops already in the bags were listed).
+--- Nothing owned is an upgrade to go and get.
 function Finder:Owned()
     local owned = {}
     local Alts = ns.Alts
@@ -1328,10 +1302,6 @@ local function Remote(sources)
     return true
 end
 
---- The verdicts kept from earlier scans, for gear, level, talents, weapon
---- skills and stat weights as they are now. Judging thousands of items on
---- every scan made the game hitch; most scans only need the few items whose
---- details just arrived judged. Started afresh when any of those changes.
 local function WornStatsRead()
     local read = 0
     for slot = 1, 19 do
@@ -1353,7 +1323,6 @@ local function WornKey()
     end
     return table.concat(parts, ";")
 end
-Finder.WornKey = WornKey
 
 --- The worn gear's key, the most of its stats ever read for that gear, and
 --- how many read now. The client lets worn gear go from its memory now and
@@ -1386,15 +1355,7 @@ function Finder:JudgeKey()
     -- Worn gear whose stats had not loaded yet (just after login) scores
     -- nothing, so the most of its stats read is part of the key too.
     local wornKey, wornBest = self:WornState()
-    return table.concat({
-        tostring(wornKey), tostring(wornBest), tostring(Items:PlayerLevel()),
-        tostring(Weights.generation or 0), tostring(self.judgeGeneration or 0),
-        -- A character skipped for upgrades has none (Alts:SetSkipped).
-        tostring(ns.Alts and ns.Alts:PlayerSkipped() or false),
-        -- Learning Dual Wield changes what an off-hand weapon is judged
-        -- against, and may come with no skill or talent event.
-        tostring(Weights:CanDualWield(Weights:PlayerClass(), Items:PlayerLevel())),
-    }, "|")
+    return table.concat({ tostring(wornKey), tostring(wornBest), self:VerdictKey() }, "|")
 end
 
 --- What every kept verdict leans on besides the gear worn: level, stat
@@ -1405,7 +1366,10 @@ function Finder:VerdictKey()
         tostring(Weights.judgeAs or ""),
         tostring(Items:PlayerLevel()),
         tostring(Weights.generation or 0), tostring(self.judgeGeneration or 0),
+        -- A character skipped for upgrades has none (Alts:SetSkipped).
         tostring(ns.Alts and ns.Alts:PlayerSkipped() or false),
+        -- Learning Dual Wield changes what an off-hand weapon is judged
+        -- against, and may come with no skill or talent event.
         tostring(Weights:CanDualWield(Weights:PlayerClass(), Items:PlayerLevel())),
     }, "|")
 end
@@ -1437,7 +1401,6 @@ end
 function Finder:SlotChanged(slot, was, now)
     local looks = self.slotLooks
     looks[slot] = (looks[slot] or 0) + 1
-    self.toLook[slot] = true
     local weights = Weights:ForPlayer()
     local far = false
     if weights and Weights.HitKind(weights) then
@@ -1459,7 +1422,6 @@ end
 --- event was missed is still caught.
 function Finder:LookAtWorn()
     self.slotLooks = self.slotLooks or {}
-    self.toLook = self.toLook or {}
     local seen, links = self.wornSeen, self.wornLinks
     local first = seen == nil
     if first then
@@ -1480,12 +1442,6 @@ function Finder:LookAtWorn()
             links[slot] = link
         end
     end
-end
-
---- Does this slot need a new look: has what is worn there changed since
---- the last whole scan?
-function Finder:NeedsLook(slot)
-    return self.toLook ~= nil and self.toLook[slot] == true
 end
 
 --- What a kept verdict leans on, as one number: it moves when any of the
@@ -1538,15 +1494,13 @@ end
 --- The verdicts kept from earlier scans. All of them start afresh when
 --- the level, weights, talents or weapon skills change; a change of gear
 --- drops only the verdicts that lean on the slot that changed (Kept).
+--- Judging thousands of items on every scan made the game hitch.
 function Finder:Judged()
     local key = self:JudgeKey()
     local verdictKey = self:VerdictKey()
     -- `judgedKey` cleared by hand starts afresh too.
     if verdictKey ~= self.verdictKey or self.judgedKey == nil or type(self.judged) ~= "table" then
         self.verdictKey, self.judged = verdictKey, {}
-        -- Every slot is looked at again.
-        self.toLook = self.toLook or {}
-        for slot = 1, 19 do self.toLook[slot] = true end
     end
     self.judgedKey = key
     self:LookAtWorn()
@@ -1792,7 +1746,6 @@ function Finder:MakePairs(notes, plan, only, skip)
                             },
                             pair = {
                                 itemID = off.itemID, link = off.link, sources = offFrom.sources,
-                                result = off.result,
                             },
                         }
                         used[main.itemID], used[off.itemID] = true, true
@@ -1897,11 +1850,6 @@ function Finder:Build(only, ahead, pause, wide)
             local id = link and tonumber(link:match("item:(%d+)"))
             if id and not Items:Stats(link) then self:Request(id) end
         end
-    end
-    -- The slots waiting for a look as this scan begins.
-    local looking = {}
-    for slot, yes in pairs(self.toLook or {}) do
-        if yes then looking[slot] = (self.slotLooks or {})[slot] or 0 end
     end
     -- A worn two-hander: one-handers and off hands are noted as they are
     -- judged, to weigh pairs of them against it (Finder:MakePairs). The
@@ -2012,12 +1960,7 @@ function Finder:Build(only, ahead, pause, wide)
 
     local count, all = 0, {}
     local spot = Finder.Spot(player.zone)
-    -- The slots in a list of their own, since the loop below changes `slots`
-    -- and may be left and come back to between frames.
-    local order = {}
-    for slot in pairs(slots) do order[#order + 1] = slot end
-    for _, slot in ipairs(order) do
-        local list = slots[slot]
+    for slot, list in pairs(slots) do
         -- Sorting every slot in one go was the scan's longest frame.
         if pause then pause() end
         -- Best first, by Finder.Order.
@@ -2034,7 +1977,6 @@ function Finder:Build(only, ahead, pause, wide)
         for _, pick in ipairs(list) do
             if not pick.mainToo then count = count + 1 end
         end
-        slots[slot] = list
     end
 
     local skipped = ns.UpgradeQuest and ns.UpgradeQuest.Skipped and ns.UpgradeQuest:Skipped() or nil
@@ -2057,11 +1999,6 @@ function Finder:Build(only, ahead, pause, wide)
         -- made it, so the upgrade quest and the character sheet read this
         -- one and start no second scan of their own.
         if (self.changes or 0) == changes then self.stale = false end
-        -- The slots that waited for a look have had it, unless one changed
-        -- again while the scan ran.
-        for slot, was in pairs(looking) do
-            if ((self.slotLooks or {})[slot] or 0) == was then self.toLook[slot] = nil end
-        end
     end
     -- What this scan left unasked. Set only by a scan that finished, so one
     -- dropped half way keeps the list the last whole scan made.
@@ -2155,8 +2092,6 @@ end
 -- How long after the last answer the server sent about items a scan asked
 -- for before it counts as settled. The answers come in bursts of dozens.
 local ANSWER_SETTLE = 2
-Finder.ANSWER_SETTLE = ANSWER_SETTLE
-
 Finder.ANSWER_WAIT = ANSWER_WAIT
 
 --- What wants to hear once a burst of item answers has settled, each
@@ -2188,9 +2123,7 @@ function Finder:AnswersSettled()
     if not again and self:KeepsAsking() then
         done = self:AskMore() == 0
         -- Every batch is in, and some came after the last scan began, so
-        -- that scan lacks them: the page showing looks once more. My Gear
-        -- read the old scan and showed fewer upgrades until Judge Gear As
-        -- made a new one (a player's report on 1.18.0). The scan that
+        -- that scan lacks them: the page showing looks once more. The scan that
         -- follows asks for nothing new, so this stops there.
         if done and self.latest and (self.answers or 0) > (self.latestAnswers or 0) then
             self.stale = true
@@ -2316,9 +2249,7 @@ function Finder:OnItemAnswer(itemID, success)
     local pending = self.pending
     if not (ok and id and pending and pending[id]) then return false end
     pending[id] = nil
-    -- The server does not have it: never asked again, and no scan waits on
-    -- it. Every full scan used to ask once more, three in all, while the
-    -- page said it was still asking (a player's report on 2.10.0).
+    -- The server does not have it: never asked again, and no scan waits on it.
     local okSaid, lacks = pcall(function() return success == false end)
     if okSaid and lacks then
         self.tries = self.tries or {}
@@ -2417,29 +2348,14 @@ function Finder:Scanning()
     return self.background ~= nil
 end
 
---- Run `build(pause)` a slice per frame on the frame worker
---- (Core/Worker.lua) and hand what it returns to `finish(found, why)`.
---- With `calm` the scan rests while the character fights and goes on when
---- the fight ends. The shared scan is calm (rework step 4): it judges every
---- item, and the small panel says "Your next upgrade comes after the
---- fight." meanwhile. A window's own scan still runs, since the player
---- opened that window and waits on it.
-local function Sliced(build, finish, calm, gentle)
-    return ns.Worker:Run(build, finish, calm, gentle)
-end
-
---- How many scans are under way (for the tests).
-function Finder.SlicedNow()
-    return ns.Worker.Count()
-end
-
 --- Make a full scan for now, a slice per frame, then call each of the
 --- waiting `done` functions with it (or with nil and why). A scan already
 --- under way takes the new caller too. Without timers it runs at once.
 --- With `gentle` nothing on screen waits for the scan (a level-up, a
 --- hover, the upgrade quest's own look), so it takes the worker's small
 --- share of each frame. A caller without it (an open page) hurries a
---- gentle scan already under way.
+--- gentle scan already under way. It rests while the character fights; a
+--- window's own scan (ScanSliced) runs on, since the player waits on it.
 function Finder:ScanInBackground(done, gentle)
     if self.background then
         if done then self.background.waiting[#self.background.waiting + 1] = done end
@@ -2451,7 +2367,7 @@ function Finder:ScanInBackground(done, gentle)
     -- Whatever changes from here on makes this scan stale.
     self.stale = false
 
-    job.work = Sliced(function(pause) return Finder:Build(nil, nil, pause) end, function(found, why)
+    job.work = ns.Worker:Run(function(pause) return Finder:Build(nil, nil, pause) end, function(found, why)
         Finder.background = nil
         for _, fn in ipairs(job.waiting) do
             local ok, err = pcall(fn, found, why)
@@ -2469,7 +2385,7 @@ end
 function Finder:ScanSliced(only, ahead, done)
     local job = {}
     self.sliced = job
-    Sliced(function(pause) return Finder:Build(only, ahead, pause) end, function(found, why)
+    ns.Worker:Run(function(pause) return Finder:Build(only, ahead, pause) end, function(found, why)
         if Finder.sliced ~= job then return end
         Finder.sliced = nil
         if done then
@@ -2489,7 +2405,7 @@ end
 -- change. Nothing runs with Off Spec on None.
 --------------------------------------------------------------------------------
 
-local OFF_STATE = { "judged", "verdictKey", "judgedKey", "toLook", "slotLooks", "wornSeen",
+local OFF_STATE = { "judged", "verdictKey", "judgedKey", "slotLooks", "wornSeen",
     "wornLinks", "hitLooks", "setLooks", "wornKey", "wornBest" }
 
 --- Swap the kept verdicts and what they lean on with the Off Spec's set
@@ -2558,7 +2474,7 @@ function Finder:ScanOff(ahead, done)
     end
     job = { key = key, waiting = { done } }
     self.offJobs[ahead] = job
-    Sliced(function(pause) return OffSpec:Build(spec, ahead, pause) end, function(found, why)
+    ns.Worker:Run(function(pause) return OffSpec:Build(spec, ahead, pause) end, function(found, why)
         if Finder.offJobs[ahead] == job then Finder.offJobs[ahead] = nil end
         if found then
             Finder.offKept = Finder.offKept or {}
@@ -2569,11 +2485,6 @@ function Finder:ScanOff(ahead, done)
             if not ok then ns.Debug("finder:", tostring(err)) end
         end
     end, ahead == 0)
-end
-
---- Is an Off Spec scan under way?
-function Finder:ScanningOff()
-    return self.offJobs ~= nil and next(self.offJobs) ~= nil
 end
 
 function Finder:OnEnable()

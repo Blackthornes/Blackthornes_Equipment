@@ -490,7 +490,7 @@ new gear or a level started the upgrade quest's scan and the window's own
 at once, each taking a whole slice of every frame, and the frame a scan
 ended in also sorted every slot and drew the window. Now every sliced scan
 shares one `SLICE_MS` (4) a frame (`Pump` in `Logic/Finder.lua`, the scans
-in turn; `Finder.SlicedNow()` for the tests), a scan's first slice waits
+in turn; `ns.Worker.Count()` for the tests), a scan's first slice waits
 for the next frame, and a finished scan is handed to whoever asked at the
 start of the frame after, with no slice on top. `Build` rests before each
 slot is sorted and keeps each pick's percent on it (`shown`, `shownFor`;
@@ -767,8 +767,8 @@ Thunder Bluff's own map too. `tools/classic_maps.py` (the same bounds as
 Tradeskills') moved the Mulgore spots in `Data/Sources.lua`,
 `Data/Crafts.lua`, `Data/DungeonQuests.lua`, `Data/QuestStarts.lua` and
 `Data/QuestEnds.lua` once (a moved file carries its mark in the header);
-a QuestEnds or QuestStarts spot within `NEAR` of one Farmer saw on Forever
-is Farmer's and was kept. `make_sources.py`'s `place` and
+a QuestEnds or QuestStarts spot Farmer saw on Forever was kept. The mover is
+gone since; the bounds stay. `make_sources.py`'s `place` and
 `make_quest_starts.py`'s `spot` call its `forever_spot`, so every generator
 writes Forever's numbers, and each writes the mark. The Forever files
 (`ForeverNPCs`, `ForeverQuests`, `ForeverVendors`,
@@ -913,7 +913,7 @@ comparison and saved text; only what is shown asks the game.
 (by `Waypoints.ZONE_MAPS`) or a dungeon's from `GetRealZoneText` (by its
 `Sources.DUNGEONS` key), kept per name, the English on an English client
 or when the game won't say. Quest titles come from `DQ:TitleOf`.
-`Finder.ShownZone`/`ShownTitle` and `UpgradeQuest.ShownZone`/`ShownTitle`
+`Finder.ShownZone`/`ShownTitle`
 wrap them; `Finder:Describe(source, plain)` keeps the data's names when
 `plain` (Tracking's saved text). NPC and objective item names stay the
 data's. Show on Map (`Waypoints:Show`) also lays a big marker
@@ -1195,7 +1195,7 @@ Tested in `tools/test_travel.lua`.
 Tabs follow the gear window's boxes (the owner said build it 2026-11-17,
 from a mockup): a source tab whose boxes are all unticked in Where to get
 upgrades (`finderSourcesOff`) is left out of the panel and the rest
-widen (`UpgradeQuest:TabShown`, `TAB_BOXES`; Dungeons and Raids stays
+widen (`UpgradeQuest:TabShown`; Dungeons and Raids stays
 while Dungeons or Raids is ticked). The Quest log tab always stays. A
 picked tab left out gives way to the first one shown (`UpgradeQuest:Tab`,
 saved by `WindowFiltersChanged`). With every box unticked every tab shows.
@@ -1247,7 +1247,7 @@ Status is Done (`Finder:QuestDone`), In Log or To Do. `UI/DungeonQuestsWindow.lu
 Upgrade quest) lists the dungeons and the picked one's quests; Follow aims
 the quest arrow, Show the Way the game's map pin. Saved, account wide,
 never rename them: `learnedDungeonQuests`, `dungeonQuestsHideDone` (off
-unless ticked), `dungeonQuestsMyLevel` (false when unticked),
+unless ticked), `dungeonQuestsMyLevel` (read by nothing now, left as saved),
 `dungeonQuestsPick` and the window's `dungeonQuestsPoint`,
 `dungeonQuestsRelPoint`, `dungeonQuestsX`, `dungeonQuestsY`. `/beq probe`
 has a "dungeon quests" line. Tested in `tools/test_dungeonquests.lua` and
@@ -1686,7 +1686,7 @@ after (`ItemSets:Change(link, slots, weights)`, distinct item IDs counted,
 every slot the swap empties: `Compare.ReplacedSlots`, a two-hander takes
 the off hand too), scored with the gear's own weights. A gain is added to
 the new item's score, a loss to the score it has to beat
-(`ItemSets:Apply`, through `Compare.WithSets` in `Judge`, `JudgeCarried`
+(`ItemSets:Apply`, through `WithSets` in `Judge`, `JudgeCarried`
 and `BestInBags`' second ring; `result.setChange`, nil when no set is
 touched). A set that asks for a profession counts only once
 `Crafting:Professions` reads the skill high enough. Only the character
@@ -2092,7 +2092,7 @@ keeps a gold label, so it never reads as an empty box
 `UI/Titanforged.lua` (`Titanforged:Dress(frame, opts)`, `:Opened(frame)`)
 and `tools/make_frame_art.py` are Tradeskills' copies; the art is
 `Media/Frame/*.tga`, which the tool writes. Equipment's emblem is the
-shield (`EMBLEM = "shield"`): a rimmed heater shield with the upgrade arrow
+shield: a rimmed heater shield with the upgrade arrow
 cut out, redrawn here (`heater_shield`, `EMBLEM_RIM`) so it reads at the
 36 pixels the portrait shows it at. The Lua differs from Tradeskills' only
 where Equipment's differs: `Theme.TextWidth(size, text)`, and optional
@@ -2248,14 +2248,6 @@ adds "Saved. /reload to write it." It wraps `/bts probe`
 has no probe). None has a Settings button (the owner, 2026-10-23: checks and debug are typed only, so players never see them; `RegisterHiddenCommand` keeps them out of help, Tradeskills' short help leaves them out). Never rename `lastProbe`; a new
 check that players run for a report goes through `ns.KeepCheck` too, and a
 fix to it belongs in all four.
-
-`/beq probe looks` (2026-11-26, before Try It On and Another Player's
-Gear are built): makes a hidden DressUpModel, PlayerModel and ModelScene
-actor once, dresses them with a worn item, asks to inspect the target,
-waits `Probe.LOOKS_WAIT` (2) seconds and saves the report as `probe looks`.
-"model file" with a number means a body loaded; "links after" counts the
-target's gear links. Target a player of your class first. Tested in
-`tools/test_probe.lua`.
 
 When the owner says "read the probe": he has run the check and typed
 `/reload` (or logged out). Read the addon's account save, read only, from
@@ -2948,8 +2940,7 @@ the old windows read it through the same finder calls as before.
   data and the client's instant item table are read (`Items:Kind`), so
   nothing is asked of the server. At login `GearList:Make` sorts every
   row on the worker; a row met earlier or learned in play is sorted when a
-  scan reaches it. `GearList:ForSlot(slot)` lists the usable gear for a
-  slot, for the new screens. Level, sources, quests done and a tooltip's
+  scan reaches it. Level, sources, quests done and a tooltip's
   "Classes:" line stay the finder's to check, so the list never hides
   gear the finder would show. Not saved.
 - **Verdicts kept by slot** (`Logic/Finder.lua`): a kept verdict records
@@ -2957,8 +2948,8 @@ the old windows read it through the same finder calls as before.
   rings; both trinkets) and whether it leans on hit or on a set.
   `Finder:LookAtWorn` compares the worn gear with the last look, slot by
   slot, read from the gear and not from an event. A changed slot bumps
-  `slotLooks[slot]` and sets `toLook[slot]` (`Finder:NeedsLook(slot)`,
-  cleared when a whole scan finishes). A piece with hit taken off or put
+  `slotLooks[slot]` and sets `toLook[slot]` (cleared
+  when a whole scan finishes). A piece with hit taken off or put
   on, or any change to a hand, bumps `hitLooks`; a set piece bumps
   `setLooks`. `Finder:Kept` drops a verdict whose stamp (the sum of what
   it leans on) moved. So a helm swap judges the heads again and nothing
@@ -3291,10 +3282,8 @@ Upgrades, Upgrade Quest, Dungeons, Training, Enchants, then Settings.
   that tests the old tabs sets `env.OLD_PANELS`, which clears it.
 - **Saved keys.** None new. The dungeon picked is the old tab's
   `dungeonLootPick`, Hide Finished Quests is `dungeonQuestsHideDone`.
-  Upgrades Only is for the session. The old tab's My Level Only
-  (`dungeonQuestsMyLevel`) is passed by: `DungeonQuests:Build(true)`
-  counts every quest the character can ever take. The old tab's armor and
-  stat chips have no place on the new page.
+  Upgrades Only is for the session. `DungeonQuests:Build()` counts every
+  quest the character can ever take.
 - A click on a drop the finder holds a line for opens the upgrade lists'
   menu (`FinderUI.PickMenu`: Follow, Track, Show on Map, Queue It). Shift
   and Ctrl clicks are the game's own.
@@ -3537,7 +3526,7 @@ lists show upgrades for both.
   writes `latest`, `stale` or `queue`. `Finder:ScanOff(ahead, done)` runs
   one on the worker (calm for now, not for Plan Ahead), kept per `ahead`
   in `offKept` until `OffKey` moves (outfit, level, weights, pick,
-  `changes`). `OffFound`, `OffLatest`, `ScanningOff`. Nothing runs with
+  `changes`). `OffFound`, `OffLatest`. Nothing runs with
   None.
 - **What shows it**: Find Upgrades gets MAIN and OFF columns (`LayColumns`,
   sortable, key "off"), "Main only"/"Off only" tags, Show: Both, Main Spec,
@@ -3791,7 +3780,7 @@ Figure, List and Road; `myGearView` (never rename) now also takes "road".
 - **The view** (`UI/GearRoad.lua`, `ns.GearRoad`): built into My Gear's
   body under the View row. In Road the cards and the slot side step aside
   and the road takes the whole body. Levels ahead sit on one gold line:
-  Now, at most `GearRoad.MIDDLE` (4) stops, then the goal at 60. Each card
+  Now, at most four stops, then the goal at 60. Each card
   shows its best two pieces and "%d more pieces"; a click lists every piece
   under the line in dark glass rows with a gain bar and Make It My Quest
   (dimmed for gear that waits, with "Not a quest yet: ..." in chat). The
@@ -4144,7 +4133,7 @@ GetChecked, SetDisabled, `.checked`, onToggle). Settings passes no word
 beside it (the old "On" and "Show" went). A settings row flips the first
 switch made on it when clicked anywhere (`row.flipsSwitch`, `rowSwitch`,
 OnMouseUp; right click does nothing). Rows that pick several things are
-chips (`Widgets.CreateToggleChip`, same calls; `Widgets.PlaceChips`).
+chips (`Widgets.CreateToggleChip`, same calls).
 Two to four short choices show side by side in a pick bar:
 `Widgets.CreatePickBar` takes CreateChoice's opts and calls,
 `Widgets.CreatePickDropdown` takes CreateDropdown's; both keep the
@@ -4629,7 +4618,7 @@ Four fixes, each with a test that fails without it.
   spec number into every item link (the ninth and tenth numbers after
   "item:"), so the same piece has a new link after each level-up.
   `Items.SteadyKey(link)` (Data/Items.lua) is the link without them.
-  `charDB.wornOnce` is now `{ [key] = true }` by `SwitchGear.WornKey`
+  `charDB.wornOnce` is now `{ [key] = true }` by `Items.SteadyKey`
   (never rename it); a list kept by whole link is read once and kept by
   the new keys (`Steady` in Logic/SwitchGear.lua). Ask
   `SwitchGear.WasWorn(known, link)`, never index the list with a link.
@@ -5213,7 +5202,7 @@ project files under `Docs/handoff/speed-save-audit-2026-12-15/rigs/eq/`,
 run like the real-save rig in `Docs/handoff/equipment-stutter/`.
 
 - **Stats kept over a level-up.** `Items.ForgetScaling` (PLAYER_LEVEL_UP)
-  drops only heirlooms (`Items.HEIRLOOM`, quality 7, `Items.Scales`),
+  drops only heirlooms (`Items.HEIRLOOM`, quality 7),
   links with the old level written in them, and links whose quality is
   not known. `Items:Info` keeps `quality`. A second level-up in the rig
   read 11 stats where it read 1,011. Scores are still forgotten at a level
@@ -5297,7 +5286,7 @@ The owner approved the mockups and the new words. Shared files: `UI/GlassLook.lu
 - **Art** ships in `Media/Glass` (14 files from Blackthornes UI's Media, coins included); Blackthornes UI's copies are the fallback (`Glass.FindArt`). Never rename them.
 - **Colors:** Blackthornes UI's neutral smoke (body 46,48,52 / 22,23,26 / 19,20,23; text #ECE7DE; muted #9C968B).
 - **Glass pieces any addon can use:** view tabs (`Widgets.CreateViewTabs`) and top tab strips are words with a gold line under the open one (`opts.quiet` for a thinner, dimmer line); a check box is a switch named first with a ":" (`L["%s:"]`; "On" and "Show" are left off; a fifth argument is the room its name may take); `Glass.Money(copper)` draws coins as pictures; `CreatePanelGems(header, { smallGems = true })`; `Dress(frame, { portrait = true, cornerName = "Equipment", cornerAt = { x, y } })` shows the short name where the emblem was.
-- **Equipment:** the window names itself "Equipment" in its corner and the tabs start past it (`Gear.Clear`); My Gear's cards lose their boxes and numbers, with a faint line between; the row Put It On buttons are plain, so each screen has one bronze button; the Upgrade Quest panel's gems are smaller. Old capital headings are Title Case in every look (German in normal German case); "Turn it on" is "Turn It On". MAIN and OFF over Find Upgrades' two gain columns stay as they were: "Off" is already a key that means a switch is off.
+- **Equipment:** the window names itself "Equipment" in its corner and the tabs start past it; My Gear's cards lose their boxes and numbers, with a faint line between; the row Put It On buttons are plain, so each screen has one bronze button; the Upgrade Quest panel's gems are smaller. Old capital headings are Title Case in every look (German in normal German case); "Turn it on" is "Turn It On". MAIN and OFF over Find Upgrades' two gain columns stay as they were: "Off" is already a key that means a switch is off.
 - **Tests:** `tools/test_glassdefault.lua`. `tools/testenv.lua` sets Gold Frame for every suite and keeps the card shut, so suites test the house look unless they pick Glass.
 - Left to tidy (from the mockups): the picked View button could stand out more, the trainer line's coins wrap, and "Click a slot" is helper text.
 

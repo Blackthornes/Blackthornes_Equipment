@@ -135,7 +135,7 @@ end
 S.DUNGEONS = { ["9001"] = { "Test Keep", 10, 20, "Westfall", "", false } }
 DQ.version = (DQ.version or 0) + 1
 local function Rows()
-    for _, dungeon in ipairs(DQ:Build(true).dungeons) do
+    for _, dungeon in ipairs(DQ:Build().dungeons) do
         if dungeon.key == "9001" then return dungeon.quests end
     end
 end

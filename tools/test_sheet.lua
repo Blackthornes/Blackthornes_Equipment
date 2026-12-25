@@ -131,7 +131,6 @@ suite.check("ticked, they come back", Arrow(1) and Arrow(5) and Arrow(7))
 --------------------------------------------------------------------------------
 
 local kept = { ns.db.finderPoint, ns.db.finderX, ns.db.finderY }
-suite.check("the old floating panel is gone", Sheet.Build == nil and Sheet.frame == nil)
 _G.IsAltKeyDown = function() return true end
 slots[1]:GetScript("OnClick")(slots[1])
 local frame = Gear.frame
@@ -194,7 +193,7 @@ _G.IsAltKeyDown = nil
 -- The slot's tooltip says so.
 local tip = env.Stub({ _lines = {}, AddLine = function(self, t) self._lines[#self._lines + 1] = t end,
     NumLines = function(self) return #self._lines end })
-Sheet:AddLines(tip, 5)
+Sheet:AddLines(tip, 5, {})
 suite.check("the slot's tooltip names My Gear",
     table.concat(tip._lines, "\n"):find("Alt-click to see this slot in My Gear", 1, true) ~= nil,
     table.concat(tip._lines, " | "))
@@ -234,7 +233,6 @@ suite.check("a new page takes the percent off", Label(first) == nil)
 --------------------------------------------------------------------------------
 
 do
-    ns.charDB = ns.charDB or {}
     ns.charDB.toastSpot = nil
     local SW = ns.SharedWindow
     local function Span(key, height)

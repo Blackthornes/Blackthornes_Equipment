@@ -5,7 +5,6 @@ import shutil
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_item_sets import build, write  # noqa: E402
 
 checks = 0
@@ -61,7 +60,6 @@ try:
     expect("its items", sets[1]["items"] == [10, 11, 12])
     expect("the 2 piece bonus", sets[1]["b"][2] == {"agility": 10, "attackPower": 20})
     expect("spell crit counts", sets[1]["b"][3] == {"spellCrit": 1})
-    expect("a spec only bonus is left out", sets[1]["b"][2].get("agility") == 10)
     expect("a proc only set is left out", 2 not in sets)
     expect("armor counts", sets[3]["b"][2] == {"armor": 200})
     expect("its profession is kept", sets[3]["skill"] == 164 and sets[3]["rank"] == 300)

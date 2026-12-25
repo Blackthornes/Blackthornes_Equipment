@@ -60,36 +60,13 @@ local MOST_ROWS = 8
 local SCALE_MIN, SCALE_MAX = 50, 150
 
 Panel.WIDTH = WIDTH
-Panel.MARKS = MARKS
 
 local DONE_ICON = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
 local TURN_IN_ICON = [[Interface\GossipFrame\ActiveQuestIcon]]
 
 local VIEWS = { "quest", "tracking", "log" }
 
-local function Colored(key, text)
-    local r, g, b = Theme.Unpack(key)
-    return ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
-        math.floor(b * 255 + 0.5), text)
-end
-
-local function Shown(frame)
-    if not frame then return false end
-    local ok, shown = pcall(frame.IsShown, frame)
-    return ok and shown == true
-end
-
---- How tall a label's words run at its width: the client's answer, else a
---- measure of the words.
-local function TextHeight(label, size, width)
-    local text = label:GetText() or ""
-    if text == "" then return 0 end
-    local ok, height = pcall(label.GetStringHeight, label)
-    if ok and type(height) == "number" and height > 0 then return height end
-    local plain = text:gsub("|H.-|h", ""):gsub("|h", "")
-    local lines = math.max(1, math.ceil(Theme.TextWidth(size, plain) / math.max(1, width)))
-    return lines * ((Theme.sizes[size] or 12) + 2)
-end
+local Colored, Shown, TextHeight = Theme.Colored, Theme.Shown, Theme.TextHeight
 
 local function InCombat()
     return ns.Worker ~= nil and ns.Worker.InCombat() == true
@@ -299,20 +276,7 @@ end
 --- it, a gold edge under the mouse or when picked.
 local function Glass(parent, index)
     local row = CreateFrame("Button", nil, parent)
-    row.restKey = index % 2 == 0 and "glassAlt" or "glass"
-    row.background = Theme.Fill(row, row.restKey)
-    local under = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-    under:SetPoint("BOTTOMLEFT")
-    under:SetPoint("BOTTOMRIGHT")
-    under:SetHeight(1)
-    under:SetColorTexture(Theme.Unpack("border", 0.6))
-    row.under = under
-    local edge = row:CreateTexture(nil, "ARTWORK")
-    edge:SetPoint("TOPLEFT")
-    edge:SetPoint("BOTTOMLEFT")
-    edge:SetWidth(3)
-    edge:Hide()
-    row.edge = edge
+    local under = Theme.DressRow(row, index)
     if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     if ns.SeeThrough then
         ns.SeeThrough:AddGlass("panel", row.background)
@@ -321,13 +285,7 @@ local function Glass(parent, index)
     return row
 end
 
-local function PaintGlass(row)
-    local picked = rawget(row, "picked") == true
-    local over = rawget(row, "over") == true
-    row.background:SetColorTexture(Theme.Unpack(picked and "glassActive" or over and "glassHover" or row.restKey))
-    row.edge:SetShown(picked or over)
-    row.edge:SetColorTexture(Theme.Unpack(picked and "accentHi" or "accent"))
-end
+local PaintGlass = Theme.PaintRow
 
 function Panel:BuildTab(key)
     local tab = CreateFrame("Button", nil, self.bar)
@@ -530,8 +488,6 @@ function Panel:Build()
     -- The gems ride on a holder of their own, so the fold gem can stay on
     -- the one line when the bar is gone.
     local holder = CreateFrame("Frame", nil, frame)
-    holder:SetPoint("TOPRIGHT")
-    holder:SetSize(GEM * 2 + 14, BAR)
     self.gemHolder = holder
     local gems = Widgets.CreatePanelGems(holder, {
         size = GEM,
@@ -692,109 +648,6 @@ Panel.SIZES = {
     { key = "large", text = L["Large"], scale = 1.2 },
 }
 
---- The quest level stepper's place: 0 to 10 levels up, or 11 for any.
-function Panel.QuestLevelsValue()
-    local finder = ns.Finder
-    if not finder then return 4 end
-    return finder:QuestLevelsAbove() or finder.QUEST_LEVELS_ANY
-end
-
---- Its words, as Where to get upgrades says them.
-function Panel.QuestLevelsText(value)
-    if ns.FinderUI and ns.FinderUI.QuestLevelsText then return ns.FinderUI.QuestLevelsText(value) end
-    return tostring(value)
-end
-
---- The lines the right-click menu shares with Settings and the Upgrade
---- Quest tab, each ticked as it stands. A click changes it.
-function Panel:OptionLines()
-    local quest, finder = ns.UpgradeQuest, ns.Finder
-    local lines = {}
-    if quest then
-        local zoneOnly = quest:ZoneOnly()
-        lines[#lines + 1] = { text = L["This Zone Only"], checked = zoneOnly,
-            run = function()
-                quest:SetZoneOnly(not zoneOnly)
-                quest:BoxChanged("zone", not zoneOnly)
-            end }
-        local swap = quest:ZoneSwap()
-        lines[#lines + 1] = { text = L["Change on a New Zone"], checked = swap, disabled = not zoneOnly,
-            run = function() quest:SetZoneSwap(not swap) end }
-    end
-    if finder then
-        local solo = finder:SoloOnly()
-        lines[#lines + 1] = { text = L["Solo Quests Only"], checked = solo,
-            run = function()
-                finder:SetSoloOnly(not solo)
-                if quest then quest:BoxChanged("solo", not solo) end
-            end }
-    end
-    if quest then
-        local stepOnly = quest:StepOnly()
-        lines[#lines + 1] = { text = L["Current Step Only"], checked = stepOnly,
-            run = function() quest:SetStepOnly(not stepOnly) end }
-    end
-    if quest and quest.STYLES then
-        -- How You Gear Up: one pick sets the boxes and the tab order (card D).
-        local style = quest:Style()
-        lines[#lines + 1] = { text = L["How You Gear Up:"] .. " " .. (style.label or L["Anything"]),
-            run = function() Panel:OpenStyles() end }
-    end
-    if finder then
-        lines[#lines + 1] = { text = L["Quest Level:"] .. " " .. Panel.QuestLevelsText(Panel.QuestLevelsValue()),
-            run = function() Panel:OpenLevels() end }
-    end
-    lines[#lines + 1] = { text = L["Settings"], run = function()
-        -- Opened on the Upgrade Quest page of the one Settings window.
-        if ns.SettingsUI then ns.SettingsUI:Show("quest") end
-    end }
-    return lines
-end
-
---- Quest Level's choices, the one set ticked.
-function Panel:LevelLines()
-    local finder = ns.Finder
-    if not finder then return {} end
-    local now = Panel.QuestLevelsValue()
-    local lines = {}
-    for value = 0, finder.QUEST_LEVELS_ANY or 11 do
-        lines[#lines + 1] = { text = Panel.QuestLevelsText(value), checked = value == now,
-            run = function() finder:SetQuestLevelsAbove(value) end }
-    end
-    return lines
-end
-
---- How You Gear Up's choices, the one picked ticked, then what it sets.
-function Panel:StyleLines()
-    local quest = ns.UpgradeQuest
-    if not (quest and quest.STYLES) then return {} end
-    local now = quest:Style()
-    local lines = {}
-    for _, style in ipairs(quest.STYLES) do
-        lines[#lines + 1] = { text = style.label, checked = style.key == now.key,
-            run = function() quest:SetStyle(style.key) end }
-    end
-    local sets = quest.StyleLines(now)
-    if sets and #sets > 0 then
-        lines[#lines + 1] = { text = L["This sets:"], disabled = true }
-        for _, line in ipairs(sets) do lines[#lines + 1] = { text = "  " .. line, disabled = true } end
-    end
-    return lines
-end
-
-function Panel:OpenStyles()
-    if not ns.RowMenu then return end
-    local function Open() ns.RowMenu:Open(Panel:StyleLines(), { title = L["How You Gear Up:"] }) end
-    if C_Timer and C_Timer.After then C_Timer.After(0, Open) else Open() end
-end
-
-function Panel:OpenLevels()
-    if not ns.RowMenu then return end
-    -- The menu closes as a line runs; open the levels once it has.
-    local function Open() ns.RowMenu:Open(Panel:LevelLines(), { title = L["Quest Level:"] }) end
-    if C_Timer and C_Timer.After then C_Timer.After(0, Open) else Open() end
-end
-
 function Panel:ShowOnMap()
     local place = ns.UpgradeQuest and ns.UpgradeQuest:NextPlace()
     if not (place and ns.Waypoints) then return false end
@@ -871,11 +724,9 @@ function Panel:HuntMenu(hunt)
             ns.Waypoints:Show(hunt.place, hunt.place.name)
         end }
     end
-    if not hunt.done and ns.Tracking then
-        lines[#lines + 1] = { text = L["Stop Tracking"], run = function()
-            ns.Tracking:Untrack(hunt.itemID)
-        end }
-    end
+    lines[#lines + 1] = { text = L["Stop Tracking"], run = function()
+        ns.Tracking:Untrack(hunt.itemID)
+    end }
     return ns.RowMenu:Open(lines, { title = ns.Items and ns.Items.ShowLink(hunt.link) or nil })
 end
 
@@ -978,23 +829,15 @@ function Panel:FillBar(view, line)
         end
     end
     local open = self.openTab
-    if open then
-        open:ClearAllPoints()
-        open:SetPoint("LEFT", bar, "LEFT", x + 4, 0)
-        open:Show()
-    end
+    open:ClearAllPoints()
+    open:SetPoint("LEFT", bar, "LEFT", x + 4, 0)
+    open:Show()
     local search = self.searchButton
-    if search then
-        search:ClearAllPoints()
-        if open then
-            search:SetPoint("LEFT", open, "RIGHT", 4, 0)
-        else
-            search:SetPoint("LEFT", bar, "LEFT", x + 4, 0)
-        end
-        search.dimmed = Panel.Searching()
-        search:SetAlpha(search.dimmed and 0.45 or 1)
-        search:Show()
-    end
+    search:ClearAllPoints()
+    search:SetPoint("LEFT", open, "RIGHT", 4, 0)
+    search.dimmed = Panel.Searching()
+    search:SetAlpha(search.dimmed and 0.45 or 1)
+    search:Show()
 end
 
 --------------------------------------------------------------------------------

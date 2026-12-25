@@ -281,7 +281,6 @@ suite.check("Restore All brings every one back", #Quest:IgnoredList() == 0 and L
 
 ns.HandleSlash("quest ignored")
 suite.check("/beq quest ignored opens this list", Window.tab == "quest" and Tab:View() == "ignored")
-suite.check("there is no window for it", ns.IgnoredUI == nil)
 
 --------------------------------------------------------------------------------
 -- 8. Done
@@ -327,5 +326,4 @@ Tab:OnUpgradeQuestChanged()
 Tab:OnTrackingChanged()
 suite.check("nor when the quest or a hunt changes", Tab.pending ~= true)
 
-Compare.Judge, Finder.Build = realJudge, realBuild
 suite.done()

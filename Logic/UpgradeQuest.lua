@@ -147,17 +147,7 @@ local NEED_NOTES = {
     battleground = L["Done in a battleground."],
 }
 
--- What a pcall gave, without its first word. The reads below make no table or
--- function of their own: some run many times a second.
-local function Passed(ok, ...)
-    if not ok then return nil end
-    return ...
-end
-
-local function Read(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    return Passed(pcall(fn, ...))
-end
+local Read, Plain = ns.Read, ns.Plain
 
 local function Now()
     local ok, value = pcall(function() return time() end)
@@ -223,27 +213,16 @@ function UpgradeQuest:Quests()
     return char.upgradeQuestTabs
 end
 
---- The boxes in Where to get upgrades each tab leans on.
-UpgradeQuest.TAB_BOXES = {
-    vendor = { "vendor" }, quest = { "quest" }, dungeon = { "dungeon" }, raid = { "raid" }, craft = { "craft" },
-}
-
---- Is this tab shown? A tab whose boxes are all unticked in the gear
+--- Is this tab shown? A tab whose box is unticked in the gear
 --- window (`finderSourcesOff`) has nothing to chase, so the panel leaves
 --- it out. With every box unticked, every tab shows as before.
 function UpgradeQuest:TabShown(key)
     if not IS_TAB[key] then return false end
     local off = ns.db and ns.db.finderSourcesOff
     if type(off) ~= "table" then return true end
-    local function On(tabKey)
-        for _, kind in ipairs(self.TAB_BOXES[tabKey] or { tabKey }) do
-            if off[kind] ~= true then return true end
-        end
-        return false
-    end
-    if On(key) then return true end
+    if off[key] ~= true then return true end
     for _, tab in ipairs(TABS) do
-        if On(tab.key) then return false end
+        if off[tab.key] ~= true then return false end
     end
     return true
 end
@@ -335,19 +314,16 @@ end
 --- GET_ITEM_INFO_RECEIVED says when it arrives.
 function UpgradeQuest:IgnoredList()
     local list = {}
-    local Items = ns.Items
     for itemID in pairs(self:Skipped()) do
         local id = tonumber(itemID)
         if id then
             local name, link
-            if Items then
-                local rawName, rawLink = Items.Call({ "C_Item.GetItemInfo", "GetItemInfo" }, id)
-                link = Items.PlainLink(rawLink)
-                local ok, copy = pcall(function()
-                    if type(rawName) == "string" and rawName ~= "" then return rawName .. "" end
-                end)
-                name = ok and copy or nil
-            end
+            local rawName, rawLink = Items.Call({ "C_Item.GetItemInfo", "GetItemInfo" }, id)
+            link = Items.PlainLink(rawLink)
+            local ok, copy = pcall(function()
+                if type(rawName) == "string" and rawName ~= "" then return rawName .. "" end
+            end)
+            name = ok and copy or nil
             if not name then
                 local C = _G.C_Item
                 if C and type(C.RequestLoadItemDataByID) == "function" then
@@ -510,9 +486,7 @@ function UpgradeQuest.InZone(source, here)
 end
 
 --- The zone a source is got in. A quest that starts from an item has no
---- giver, so it is where the item is got (Data/QuestStarts.lua). Before,
---- such a quest counted as in every zone, so "This zone only" could send
---- a player to another zone for it. Nil when not known.
+--- giver, so it is where the item is got (Data/QuestStarts.lua).
 function UpgradeQuest.SourceZone(source)
     if type(source) ~= "table" then return nil end
     if source.zone then return source.zone end
@@ -906,27 +880,9 @@ function UpgradeQuest:PickEmpty()
     end
 end
 
---- The picked tab's next upgrade, when it has none.
--- @return the quest, or nil and "waiting" or "none"
-function UpgradeQuest:PickNext()
-    self:PickEmpty()
-    local quest = self:Current()
-    if quest then return quest end
-    return nil, self.states[self:Tab()] or "none"
-end
-
 --------------------------------------------------------------------------------
 -- What the game says is done
 --------------------------------------------------------------------------------
-
-local function CopyText(value)
-    if type(value) == "string" and value ~= "" then return value .. "" end
-end
-
-local function Plain(value)
-    local ok, copy = pcall(CopyText, value)
-    return ok and copy or nil
-end
 
 --- The zone the character is in: the instance's name inside a dungeon. By
 --- the data's name for it, on a client in another language too.
@@ -961,15 +917,7 @@ function UpgradeQuest.Worn(itemID)
     return false
 end
 
---- Is a quest in the quest log? Nil when the client cannot say.
-local function OnQuest(questID)
-    local log = _G.C_QuestLog
-    local on = Read(log and log.IsOnQuest, questID)
-    if on ~= nil then return on == true end
-    local index = Read(log and log.GetLogIndexForQuestID, questID)
-    if index ~= nil then return (tonumber(index) or 0) > 0 end
-    return nil
-end
+local OnQuest = ns.Finder.OnQuest
 
 --- Are a quest's objectives done, ready to hand in?
 local function QuestReady(questID)
@@ -978,7 +926,6 @@ local function QuestReady(questID)
     return Read(log and log.IsComplete, questID) == true
 end
 UpgradeQuest.QuestReady = QuestReady
-
 
 --------------------------------------------------------------------------------
 -- The steps
@@ -999,21 +946,7 @@ end
 -- and quest titles in English, and every check compares those; only the
 -- words a step shows go through these, so a German client reads "Reise nach
 -- Wald von Elwynn" and the quest's German title.
-local function Z(zone)
-    local waypoints = ns.Waypoints
-    if not (zone and waypoints and waypoints.ShowZone) then return zone end
-    local ok, shown = pcall(waypoints.ShowZone, zone)
-    return ok and shown or zone
-end
-UpgradeQuest.ShownZone = Z
-
-local function T(questID, title)
-    local quests = ns.DungeonQuests
-    if not (questID and title and quests and quests.TitleOf) then return title end
-    local ok, shown = pcall(quests.TitleOf, quests, { questID = questID, title = title })
-    return ok and type(shown) == "string" and shown ~= "" and shown or title
-end
-UpgradeQuest.ShownTitle = T
+local Z, T = ns.Finder.ShownZone, ns.Finder.ShownTitle
 
 --- Where to get the item that starts a quest (Data/QuestStarts.lua), for a
 --- quest that starts from an item rather than a person: { itemID, item,
@@ -1122,6 +1055,17 @@ local function Names(text, goal)
     return ok and found or false
 end
 
+--- Whether the log shows a place's objective done, or a trade's item got.
+local function GoalDone(goal, objectives)
+    for _, objective in ipairs(type(objectives) == "table" and objectives or {}) do
+        if type(objective) == "table" and objective.done and type(objective.text) == "string"
+            and Names(objective.text, goal) then
+            return true
+        end
+    end
+    return false
+end
+
 --- The objective to work on now: the first of the quest's places whose
 --- objective the log does not show done. `objectives` is the log's list
 --- ({ text, done } each); without it, the first place. A place the log
@@ -1132,15 +1076,7 @@ function UpgradeQuest.OpenGoal(ender, objectives)
     local goals = ender.goals or { ender.goal }
     if type(objectives) ~= "table" or #objectives == 0 then return goals[1] end
     for _, goal in ipairs(goals) do
-        local done = false
-        for _, objective in ipairs(objectives) do
-            if type(objective) == "table" and objective.done and type(objective.text) == "string"
-                and Names(objective.text, goal) then
-                done = true
-                break
-            end
-        end
-        if not done then return goal end
+        if not GoalDone(goal, objectives) then return goal end
     end
     return nil
 end
@@ -1152,7 +1088,6 @@ local function LogObjectives(questID)
     local ok, found = pcall(ns.QuestLog.Find, ns.QuestLog, questID)
     return ok and type(found) == "table" and found.objectives or nil
 end
-UpgradeQuest.LogObjectives = LogObjectives
 
 --- "to Morin Cloudstalker in Mulgore (51.9, 59.6)", "at" for an object.
 local function HandText(hand, withZone)
@@ -1223,24 +1158,12 @@ local CRAFTERS = {
     [333] = L["an enchanter"],
 }
 
---- Whether the log shows a trade's quest item collected.
-local function Traded(trade, objectives)
-    for _, objective in ipairs(type(objectives) == "table" and objectives or {}) do
-        if type(objective) == "table" and objective.done and type(objective.text) == "string"
-            and Names(objective.text, trade) then
-            return true
-        end
-    end
-    return false
-end
-UpgradeQuest.Traded = Traded
-
 --- The step to get the item a trade costs: make it when this character
 --- knows the recipe, else buy it or ask a crafter. Done once it is in the
 --- bags, or the quest item is.
 function UpgradeQuest:TradeStep(trade, objectives, finished, Add, steps)
     local wanted = Items.ColorName(trade.wants, trade.wantsName)
-    local done = finished or self.Count(trade.wants) > 0 or Traded(trade, objectives)
+    local done = finished or self.Count(trade.wants) > 0 or GoalDone(trade, objectives)
     local craft = ns.Crafts and ns.Crafts.ITEMS and ns.Crafts.ITEMS[trade.wants]
     local crafting = ns.Crafting
     local knows = craft and crafting and Read(crafting.Knows, crafting, craft[3]) == true
@@ -1682,10 +1605,8 @@ function UpgradeQuest:OffWanted(quest)
     return false
 end
 
---- Keep the quest's "+N% over what you wear" true to the gear worn now. It
---- was worked out once, when the quest was picked, and kept: after a new
---- weapon or off hand went on, the panel still said the old number while
---- the item's tooltip said the new one. Judged like the finder judges
+--- Keep the quest's "+N% over what you wear" true to the gear worn now, as
+--- the item's tooltip says it. Judged like the finder judges
 --- (gear with random rolls at its best roll), else like the tooltip.
 function UpgradeQuest:FreshGain(quest, result)
     local finder = ns.Finder
@@ -2042,14 +1963,10 @@ function UpgradeQuest:Check()
 
     -- A step ticked off since last time: a little cheer.
     local steps
-    if quest and quest.itemID == before then
+    if quest then
         local current
         steps, current = self:Steps(quest)
-        if lastStep and current > lastStep then self.stepDone = current - 1 end
-        self.lastStep = current
-    elseif quest then
-        local current
-        steps, current = self:Steps(quest)
+        if quest.itemID == before and lastStep and current > lastStep then self.stepDone = current - 1 end
         self.lastStep = current
     end
 
@@ -2216,11 +2133,7 @@ function UpgradeQuest:OnQuestFilterChanged()
             if not allowed then quests[tab.key] = nil end
         end
     end
-    self:Mirror()
-    self.rescan = true
-    self.offer = nil
-    self.lastStep = nil
-    if self:IsEnabled() then self:Update() else self:Changed() end
+    self:PickAgain()
 end
 
 --- Is the character only passing through: on a flight, or inside a
@@ -2265,6 +2178,15 @@ function UpgradeQuest:LetGoOutOfZone()
     return any
 end
 
+--- The filters changed: each empty tab looks again.
+function UpgradeQuest:PickAgain()
+    self:Mirror()
+    self.rescan = true
+    self.offer = nil
+    self.lastStep = nil
+    if self:IsEnabled() then self:Update() else self:Changed() end
+end
+
 --- Tick or untick "This zone only". Ticked, the tabs' quests elsewhere are
 --- let go and each tab picks again from the zone the character is in;
 --- unticked, the quests it picked are let go and every tab picks again
@@ -2281,11 +2203,7 @@ function UpgradeQuest:SetZoneOnly(on)
             if quest and quest.here and not quest.followed then quests[tab.key] = nil end
         end
     end
-    self:Mirror()
-    self.rescan = true
-    self.offer = nil
-    self.lastStep = nil
-    if self:IsEnabled() then self:Update() else self:Changed() end
+    self:PickAgain()
 end
 
 --- Where to get upgrades' "This zone only", source boxes or "Only what I
@@ -2311,11 +2229,7 @@ function UpgradeQuest:WindowFiltersChanged()
     if ns.charDB and ns.charDB.upgradeQuestTab and ns.charDB.upgradeQuestTab ~= self:PickedTab() then
         ns.charDB.upgradeQuestTab = self:PickedTab()
     end
-    self:Mirror()
-    self.rescan = true
-    self.offer = nil
-    self.lastStep = nil
-    if self:IsEnabled() then self:Update() else self:Changed() end
+    self:PickAgain()
 end
 
 --- Is this item one of the tabs' own upgrades?
@@ -2350,12 +2264,7 @@ end
 --- item a finder scan asked for, or one of the tabs' upgrades?
 function UpgradeQuest:WantsItem(itemID)
     if ns.Finder and ns.Finder:Asked(itemID) then return true end
-    local ok, id = pcall(function() return tonumber(itemID) end)
-    if not (ok and id) then return false end
-    for _, quest in pairs(self:Quests()) do
-        if type(quest) == "table" and quest.itemID == id then return true end
-    end
-    return false
+    return self:OwnItem(itemID)
 end
 
 function UpgradeQuest:OnEvent(event, level)
@@ -2840,16 +2749,6 @@ function UpgradeQuest.WhyText(quest)
     else text = L.Format(words[4], away) end
     whyKept[key] = text
     return text
-end
-
---- The filters on now, in words, for the Options button's count and hover.
-function UpgradeQuest:FiltersOn()
-    local on = {}
-    if self:KeepsToZone() then on[#on + 1] = L["This Zone Only"] end
-    if ns.Finder and ns.Finder:SoloOnly() then on[#on + 1] = L["Solo Quests Only"] end
-    if ns.db and ns.db.finderGetNow == true then on[#on + 1] = L["Only What I Can Get Now"] end
-    if self:StepOnly() then on[#on + 1] = L["Current Step Only"] end
-    return on
 end
 
 --- The chips above the steps (card C): what the quest asks of you, each

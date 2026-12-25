@@ -94,6 +94,7 @@ local player = Finder:Player()
 
 suite.check("before, Classic's level and class keep it out", #Finder:SourcesFor(1001, player) == 0)
 Finder.LayForeverItems({ [1001] = { 20, 25, 0, 0, 850 } }, S.ITEMS, ns.Crafts.ITEMS)
+Finder:SourcesMoved()
 local found = Finder:SourcesFor(1001, player)
 suite.check("after, the vendor is offered", #found == 1 and found[1].kind == "vendor")
 suite.check("at Forever's price", found[1] and found[1].price == 850)

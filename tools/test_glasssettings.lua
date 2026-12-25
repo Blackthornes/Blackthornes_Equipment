@@ -29,7 +29,6 @@ local function Load(bui)
         IsAddOnLoadable = function(name) return bui and name == "Blackthornes_UI" end,
     }
     local ns = env.Load()
-    ns.db.oneWindow = false
     return ns
 end
 

@@ -32,7 +32,6 @@ _G.C_Item.GetItemInfo = function(link)
     if not item then return nil end
     local values = { realInfo(link) }
     values[1] = "Item " .. link:match("%d+")
-    values[14] = item.bind
     return unpack(values, 1, 14)
 end
 local bound = {}

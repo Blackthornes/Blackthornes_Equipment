@@ -64,15 +64,6 @@ local function Now()
     return steps[current], current
 end
 
--- The panel's marks: the header's and the step to do now (asked
--- 2026-10-10: a quest done shows the game's ? like over a quest giver).
-local marks, spied = {}, {}
-local function Marks()
-    local mark
-end
-local function SpyMarks()
-end
-
 ns.HandleSlash("quest quest")
 local quest = Quest:Current()
 suite.check("the quest reward is picked", quest and quest.itemID == 1002)
@@ -136,8 +127,6 @@ step = Now()
 suite.check("ready, hand it in to Morin", step.text == "Hand it in to Morin Cloudstalker (51.9, 59.6) and choose item:1002",
     step.text)
 suite.check("the hand-in is marked ready", step.turnIn == true)
-SpyMarks()
-local badge, mark = Marks()
 suite.check("and the arrow goes there", (Quest:NextPlace() or {}).name == "Morin Cloudstalker")
 -- The objective met: the clicked step moved on, so the arrow follows the
 -- steps again without another click (asked 2026-10-10).
@@ -154,8 +143,6 @@ step = Now()
 suite.check("a chain quest ready to hand in",
     step.text == "Hand in The Ravaged Caravan to Morin Cloudstalker in Mulgore (51.9, 59.6)", step.text)
 suite.check("is marked ready", step.turnIn == true)
-SpyMarks()
-badge, mark = Marks()
 
 -- Nothing known about where it ends: no place made up.
 S.ENDS[751] = nil
@@ -163,7 +150,5 @@ ready[751] = nil
 step = Now()
 suite.check("nothing known, just complete it", step.text == "Complete The Ravaged Caravan (level 8)", step.text)
 suite.check("with no place, not the giver's", step.place == nil)
-SpyMarks()
-badge, mark = Marks()
 
 suite.done()

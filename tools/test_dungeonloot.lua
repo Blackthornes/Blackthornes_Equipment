@@ -77,7 +77,6 @@ end
 local realName = DL.NameOf
 DL.NameOf = function(itemID) return ITEMS[itemID] and ITEMS[itemID].name or realName(itemID) end
 local gains = { [8001] = 12, [8004] = 9 }
-local realJudge, realCached, realWearable, realShown = ns.Finder.JudgeOnce, ns.Finder.IsCached, ns.Compare.WearableUpgrade, ns.Finder.Shown
 ns.Finder.IsCached = function() return true end
 ns.Finder.JudgeOnce = function(_, _, itemID) return nil, true, { itemID = itemID } end
 ns.Compare.WearableUpgrade = function(result) return gains[result.itemID] ~= nil end
@@ -89,33 +88,15 @@ for _, d in ipairs(DL:Dungeons({ level = 20, faction = "H" })) do
 end
 suite.check("the dungeon is listed with its count", found and found.count == 5, found and found.count)
 
-local data = DL:Rows("test_wc", "all", "all", false)
+local data = DL:Rows("test_wc")
 suite.check("every piece shows", #data.rows == 5, #data.rows)
 suite.check("two are upgrades", data.upgrades == 2)
 suite.check("upgrades come first, biggest gain first",
     data.rows[1].itemID == 8001 and data.rows[2].itemID == 8004, data.rows[1].itemID)
 suite.check("each row names its boss", data.rows[1].boss == "Lord Test")
 
-data = DL:Rows("test_wc", "leather", "all", false)
-local ids = {}
-for _, row in ipairs(data.rows) do ids[row.itemID] = true end
-suite.check("Leather leaves cloth body armor out", not ids[8002])
-suite.check("but keeps cloaks and weapons", ids[8003] and ids[8004] and ids[8001] and ids[8005])
-
-data = DL:Rows("test_wc", "all", "agility", false)
-suite.check("Agility shows only pieces with agility", #data.rows == 2, #data.rows)
-
-data = DL:Rows("test_wc", "all", "all", true)
+data = DL:Rows("test_wc", true)
 suite.check("Upgrades Only shows only upgrades", #data.rows == 2 and data.upgrades == 2)
-
-data = DL:Rows("test_wc", "all", "all", false)
-local byBoss = DL.SortRows(data.rows, "boss")
-suite.check("sorting by boss", byBoss[1].boss == "Lady Test" and byBoss[#byBoss].boss == "Lord Test")
-local flipped = DL.SortRows(data.rows, "boss", true)
-suite.check("a second click flips it", flipped[1].boss == "Lord Test")
-local byItem = DL.SortRows(data.rows, "item")
-suite.check("sorting by item name", byItem[1].name == "Belt of Test")
-suite.check("no column keeps best first", DL.SortRows(data.rows, nil) == data.rows)
 
 local door = DL.Door(found)
 suite.check("the door is the dungeon's zone", door and door.zone == "The Barrens")
@@ -132,27 +113,13 @@ for _, d in ipairs(DL:Dungeons({ level = 20, faction = "H" })) do
 end
 suite.check("a Forever dungeon with no drops seen is listed", crypts ~= nil and crypts.name == "Karazhan Crypts")
 ns.FOREVER_BOSSES = { test_wc = { "Lord Test", "The Hidden Test", "Lady Test", "Silent Test" } }
-data = DL:Rows("test_wc", "all", "all", false)
+data = DL:Rows("test_wc")
 suite.check("bosses with no drops seen add rows", #data.rows == 7, #data.rows)
 suite.check("the foot still counts only the loot", data.shown == 5, data.shown)
 suite.check("they come after the loot, in the game's order",
     data.rows[6].bossOnly and data.rows[6].boss == "The Hidden Test" and data.rows[7].boss == "Silent Test")
 suite.check("a boss with drops gets no extra row", data.rows[6].boss ~= "Lord Test")
 suite.check("\"The\" and case don't stop a match", DL.BossKey("The Hidden Test") == DL.BossKey("hidden test"))
-suite.check("a chip leaves them out", #DL:Rows("test_wc", "leather", "all", false).rows == 4)
-suite.check("so does Upgrades Only", #DL:Rows("test_wc", "all", "all", true).rows == 2)
-local sortedByBoss = DL.SortRows(data.rows, "boss")
-suite.check("sorting by boss puts them among the rest", sortedByBoss[1].boss == "Lady Test"
-    and sortedByBoss[#sortedByBoss].boss == "The Hidden Test")
-local sortedByGain = DL.SortRows(data.rows, "gain")
-suite.check("sorting by gain leaves them last", not sortedByGain[1].bossOnly)
-ns.FOREVER_BOSSES = realBosses
-
-ns.Items.Info, ns.Items.Stats, DL.NameOf = realInfo, realStats, realName
-ns.Finder.JudgeOnce, ns.Finder.IsCached, ns.Compare.WearableUpgrade, ns.Finder.Shown =
-    realJudge, realCached, realWearable, realShown
-for id in pairs(ITEMS) do S.ITEMS[id] = nil end
-S.DUNGEONS["test_wc"], S.BOSSES[9101], S.BOSSES[9102] = nil, nil, nil
-DL.index = nil
+suite.check("Upgrades Only leaves them out", #DL:Rows("test_wc", true).rows == 2)
 
 suite.done()

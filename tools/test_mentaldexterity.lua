@@ -26,7 +26,6 @@ local function LoadShaman(ranks, spell, opts)
     local ns = env.Load()
     _G.UnitClass = function() return opts.class or "SHAMAN", opts.class or "SHAMAN" end
     env.InstallItems(ITEMS, {}, {}, 60)
-    _G.GetNumTalentTabs, _G.GetTalentTabInfo = nil, nil
     _G.UnitRace = function() return "Orc", "Orc", 2 end
     local layout = {
         [DEXTERITY] = { posX = DEXTERITY, posY = 0, ranksPurchased = ranks, activeEntry = { entryID = 1 } },
@@ -117,5 +116,4 @@ suite.check("a mage is never given Mental Dexterity",
     ns.Weights:ForPlayer() == ns.Weights:Get("MAGE", ns.Weights:CurrentSpec()))
 suite.check("hunters keep Careful Aim", ns.Weights.IntellectTalent("HUNTER") == ns.Weights.CAREFUL_AIM)
 
-_G.C_ClassTalents, _G.C_Traits, _G.C_Spell = nil, nil, nil
 suite.done()

@@ -27,10 +27,6 @@ local Weights = ns.Weights
 -- with gear (Compare's SAME_WITHIN).
 Enchants.MIN_PERCENT = 1
 
--- Health and mana count as the stamina and intellect that give them.
-Enchants.HEALTH_PER_STAMINA = 10
-Enchants.MANA_PER_INTELLECT = 15
-
 -- Weapon damage counts as damage a second at a usual speed for the kind
 -- of weapon. The client gives no speed to an addon without reading the
 -- tooltip, and these are close enough to rank one enchant over another.
@@ -44,7 +40,6 @@ local SLOT_NAMES = {
     [7] = L["Legs"], [8] = L["Feet"], [9] = L["Wrist"], [10] = L["Hands"],
     [15] = L["Back"], [16] = L["Main hand"], [17] = L["Off hand"], [18] = L["Ranged"],
 }
-Enchants.SLOT_NAMES = SLOT_NAMES
 
 local RANGED_LOCS = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
 local ONE_HAND_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true }
@@ -82,16 +77,7 @@ end
 function Enchants:StatsOf(enchantID, equipLoc, slot)
     local effect = Data().EFFECTS[enchantID]
     if not effect then return nil end
-    local stats = {}
-    for key, value in pairs(effect.s or {}) do
-        if key == "health" then
-            stats.stamina = (stats.stamina or 0) + value / Enchants.HEALTH_PER_STAMINA
-        elseif key == "mana" then
-            stats.intellect = (stats.intellect or 0) + value / Enchants.MANA_PER_INTELLECT
-        else
-            stats[key] = (stats[key] or 0) + value
-        end
-    end
+    local stats = ns.ItemSets.StatsOf(effect.s)
     if effect.dmg then
         stats.dps = (stats.dps or 0) + effect.dmg / SpeedFor(equipLoc) * (slot == 17 and 0.5 or 1)
     end
@@ -110,11 +96,7 @@ end
 function Enchants.Fits(recipe, slot, info)
     if not (recipe and info) then return false end
     local loc = info.equipLoc
-    if slot == 17 then
-        if loc == "INVTYPE_SHIELD" then
-            for _, s in ipairs(recipe.slots) do if s == 17 then return true end end
-            return false
-        end
+    if slot == 17 and loc ~= "INVTYPE_SHIELD" then
         -- An off-hand weapon takes what a one-handed weapon takes.
         return ONE_HAND_LOCS[loc] and recipe.w == 1 or false
     end
@@ -154,14 +136,6 @@ function Enchants:ShownName(recipeID)
     return name
 end
 
---- Is the game in English? The data's enchant names are only right there.
-local function EnglishClient()
-    local Waypoints = ns.Waypoints
-    if Waypoints and Waypoints.English then return Waypoints.English() end
-    local ok, locale = pcall(function() return GetLocale() .. "" end)
-    return not ok or locale:sub(1, 2) == "en"
-end
-
 -- [stat key] = the weights' entry for it, built once.
 local statEntry
 -- Health and mana have no weight of their own: the game's words name them.
@@ -190,7 +164,7 @@ end
 function Enchants:EnchantName(enchantID)
     local effect = Data().EFFECTS[enchantID]
     if not effect then return L["an enchant"] end
-    if effect.n and EnglishClient() then return effect.n end
+    if effect.n and ns.Waypoints.English() then return effect.n end
     local parts = {}
     for key, value in pairs(effect.s or {}) do
         parts[#parts + 1] = StatText(key, value)
@@ -237,7 +211,6 @@ local PROFESSIONS = {
     [333] = L["Enchanting"], [165] = L["Leatherworking"],
     [202] = L["Engineering"], [164] = L["Blacksmithing"],
 }
-Enchants.PROFESSIONS = PROFESSIONS
 
 --- What one of each material costs, all told: copper, and whether some
 --- have no price.
@@ -389,11 +362,6 @@ function Enchants.Now()
     return ok and tonumber(now) or os.time()
 end
 
---- Forget the kept plans (the gear or a setting changed).
-function Enchants:Forget()
-    self.kept, self.keptKey, self.keptWeights, self.byRecipe = nil, nil, nil, nil
-end
-
 --- Something worn may have changed: look again on the next ask.
 function Enchants:GearChanged()
     self.dirty = true
@@ -499,11 +467,7 @@ end
 -- Words
 --------------------------------------------------------------------------------
 
-local function Who(names)
-    if #names == 1 then return names[1] end
-    if #names == 2 then return L.Format("%s or %s", names[1], names[2]) end
-    return L.Format("%s, %s or %d more", names[1], names[2], #names - 2)
-end
+local Who = ns.Crafting.Who
 
 --- How to get it, in words: "You can make it (Enchanting)".
 function Enchants:Describe(source, money)
@@ -568,15 +532,6 @@ end
 -- Queue it and Show the way
 --------------------------------------------------------------------------------
 
-local function TSQueueModule()
-    local ts = _G.BlackthornesTS
-    if type(ts) ~= "table" then return nil end
-    local ok, queue = pcall(function() return ts.Queue end)
-    if not ok or type(queue) ~= "table" then return nil end
-    if type(queue.Ensure) ~= "function" or type(queue.EnsureBuy) ~= "function" then return nil end
-    return queue
-end
-
 local function LearnNextModule()
     local ts = _G.BlackthornesTS
     if type(ts) ~= "table" then return nil end
@@ -588,7 +543,7 @@ end
 
 --- Can Queue it do anything?
 function Enchants:CanQueue()
-    return TSQueueModule() ~= nil
+    return ns.TradeskillsQueue.Module() ~= nil
 end
 
 --- Where to learn a recipe, from Tradeskills: { kind, name, zone, x, y,
@@ -618,7 +573,7 @@ end
 --- the shopping list (a kit nobody makes goes on the list itself). Says in
 --- chat what happened.
 function Enchants:Queue(recipeID)
-    local queue = TSQueueModule()
+    local queue = ns.TradeskillsQueue.Module()
     local recipe = Data().RECIPES[recipeID]
     if not (queue and recipe) then
         ns.Print(L["Queue it needs Blackthornes Tradeskills."])
@@ -671,11 +626,6 @@ end
 -- Events
 --------------------------------------------------------------------------------
 
-function Enchants:OnRecipesChanged()
-    -- Who knows what moved; the scores did not.
-    self.byRecipe = nil
-end
-
 function Enchants:OnItemInfo()
     if self.missing then self.dirty = true end
 end
@@ -685,9 +635,6 @@ function Enchants:OnInventory(_, unit)
 end
 
 function Enchants:OnEnable()
-    for _, event in ipairs({ "NEW_RECIPE_LEARNED", "LEARNED_SPELL_IN_TAB", "SKILL_LINES_CHANGED" }) do
-        ns.RegisterEvent(self, event, self.OnRecipesChanged)
-    end
     for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP" }) do
         ns.RegisterEvent(self, event, self.GearChanged)
     end

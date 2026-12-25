@@ -35,22 +35,7 @@ local ICON_WIDTH = 34
 local labels = setmetatable({}, { __mode = "k" })
 local hookedFrames = setmetatable({}, { __mode = "k" })
 
-local function Get(object, key) return object[key] end
-
-local function Field(object, key)
-    if type(object) ~= "table" then return nil end
-    local ok, value = pcall(Get, object, key)
-    if ok then return value end
-    return nil
-end
-
-local function Ask(object, method, ...)
-    local fn = Field(object, method)
-    if type(fn) ~= "function" then return nil end
-    local ok, value = pcall(fn, object, ...)
-    if ok then return value end
-    return nil
-end
+local Field, Ask = ns.Field, ns.Ask
 
 -- The same switch as the bag arrows: one setting for every upgrade arrow.
 function LootRolls:IsEnabled()
@@ -200,12 +185,10 @@ function LootRolls:Refresh()
     local marked, shown = 0, 0
     for _, frame in ipairs(self:Frames()) do
         self:HookFrame(frame)
-        if Ask(frame, "IsShown") then shown = shown + 1 end
         local ok, on = pcall(self.UpdateFrame, self, frame)
         if ok and on then marked = marked + 1 end
     end
     self.lastMarked = marked
-    self.lastShown = shown
     return marked
 end
 

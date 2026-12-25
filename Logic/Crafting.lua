@@ -20,36 +20,7 @@ local Crafting = ns.NewModule("Crafting")
 
 local Items = ns.Items
 
--- What a pcall gave, without its first word. The reads below make no table or
--- function of their own: some run many times a second.
-local function Passed(ok, ...)
-    if not ok then return nil end
-    return ...
-end
-
-local function Read(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    return Passed(pcall(fn, ...))
-end
-
---- A plain copy of a client string, or nil. In an instance the client can
---- hand back names that raise when compared, and a kept one would raise
---- forever.
-local function CopyText(value)
-    if type(value) == "string" and value ~= "" then return value .. "" end
-end
-
-local function Plain(value)
-    local ok, copy = pcall(CopyText, value)
-    if ok then return copy end
-    return nil
-end
-
-local function Number(value)
-    local ok, copy = pcall(tonumber, value)
-    if ok then return copy end
-    return nil
-end
+local Read, Plain, Number = ns.Read, ns.Plain, ns.Number
 
 --------------------------------------------------------------------------------
 -- This character's professions
@@ -77,7 +48,6 @@ local function LineOf(skillLineID, name)
     if id and MODERN_LINES[id] then return MODERN_LINES[id] end
     return LineByName(name)
 end
-Crafting.LineOf = LineOf
 
 --- Read the professions this character has, { [skill line] = skill }, from
 --- whichever calls the client has. Forever lists each profession twice
@@ -566,6 +536,7 @@ local function Who(names)
     if #names == 2 then return L.Format("%s or %s", names[1], names[2]) end
     return L.Format("%s, %s or %d more", names[1], names[2], #names - 2)
 end
+Crafting.Who = Who
 
 --- Where, as "Darnassus (64, 21)" or "Darnassus", or nil.
 local function Place(place)
@@ -680,10 +651,6 @@ end
 -- Events
 --------------------------------------------------------------------------------
 
-function Crafting:OnEvent()
-    self:Forget()
-end
-
 --- A skill point or a craft: the skill levels are read again, but who
 --- knows which recipe stays. Reading that walks every recipe of every
 --- character in Tradeskills, and the profession window says its list
@@ -695,7 +662,7 @@ end
 function Crafting:OnEnable()
     for _, event in ipairs({ "TRADE_SKILL_SHOW", "LEARNED_SPELL_IN_TAB", "NEW_RECIPE_LEARNED",
         "PLAYER_ENTERING_WORLD" }) do
-        ns.RegisterEvent(self, event, self.OnEvent)
+        ns.RegisterEvent(self, event, self.Forget)
     end
     for _, event in ipairs({ "SKILL_LINES_CHANGED", "TRADE_SKILL_LIST_UPDATE" }) do
         ns.RegisterEvent(self, event, self.OnSkillPoint)

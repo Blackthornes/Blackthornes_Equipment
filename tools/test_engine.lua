@@ -157,26 +157,16 @@ suite.check("and is asked again", GearList:State(1303, player) == nil and GearLi
 
 GearList:Forget()
 GearList.sorted = 0
-local made = false
 fighting = true
-GearList:Make(function() made = true end)
+GearList:Make()
 RunFrames()
-suite.check("the list is not made during a fight", not made and not GearList.ready and GearList.sorted == 0,
+suite.check("the list is not made during a fight", not GearList.ready and GearList.sorted == 0,
     GearList.sorted)
 fighting = false
 Worker.FightOver()
 local listFrames = RunFrames()
-suite.check("it is made once the fight ends", made and GearList.ready == true)
+suite.check("it is made once the fight ends", GearList.ready == true)
 suite.check("every item in the data is sorted", GearList.sorted == 14, GearList.sorted)
-local function Same(list, want)
-    return table.concat(list, ",") == table.concat(want, ",")
-end
-suite.check("heads are listed for the head slot", Same(GearList:ForSlot(1), { 1101, 1102, 1103 }),
-    table.concat(GearList:ForSlot(1), ","))
-suite.check("chests for the chest, without plate or mage gear",
-    Same(GearList:ForSlot(5), { 1001, 1002, 1003, 1304 }), table.concat(GearList:ForSlot(5), ","))
-suite.check("a ring for both fingers", Same(GearList:ForSlot(11), { 1401 }) and Same(GearList:ForSlot(12), { 1401 }))
-suite.check("the weapon waiting on a skill is not listed", #GearList:ForSlot(16) == 0)
 suite.check("making it again does nothing", GearList:Make() == true and GearList.sorted == 14 and #frames == 0)
 suite.check("it took at least one frame", listFrames >= 1, listFrames)
 
@@ -193,7 +183,6 @@ suite.check("and works out where each comes from once", sources == 10, sources)
 suite.check("it finds the upgrades", found and found.count == 7
     and found.slots[1][1].itemID == 1102 and found.slots[5][1].itemID == 1002, found and found.count)
 suite.check("no item is sorted again", GearList.sorted == 14, GearList.sorted)
-suite.check("no slot waits for a look after a whole scan", not Finder:NeedsLook(1) and not Finder:NeedsLook(5))
 
 found = Scan()
 suite.check("a second scan judges nothing", judges == 0, judges)
@@ -208,12 +197,9 @@ suite.check("with the same picks", found.count == 7 and found.slots[1][1].itemID
 
 env.worn[1] = "item:801"
 Finder:Judged()
-suite.check("a new helm marks the head for a look", Finder:NeedsLook(1) == true)
-suite.check("and no other slot", not Finder:NeedsLook(5) and not Finder:NeedsLook(7) and not Finder:NeedsLook(11))
 found = Scan()
 suite.check("the scan judges only the three heads again", judges == 3, judges)
 suite.check("and shows what a scan from nothing shows", MatchesFresh(found))
-suite.check("the head has had its look", not Finder:NeedsLook(1))
 suite.check("the picks follow the new helm", found.slots[1][1].itemID == 1102 and #found.slots[1] == 2
     and found.slots[5][1].itemID == 1002)
 found = Scan()
@@ -335,12 +321,9 @@ do
     suite.check("a resized minimap moves the button", MB.lastMinimapWidth == 222, MB.lastMinimapWidth)
 
     -- A minimap that can't be listened to keeps the look every few seconds.
-    local hook = Minimap.HookScript
     Minimap.HookScript = function() error("this minimap takes no hooks") end
     MB:OnEnable()
     suite.check("without the hook it falls back on the ticker", tickers == 1, tickers)
-    Minimap.HookScript = hook
-    _G.C_Timer.NewTicker = realTicker
 end
 
 suite.done()

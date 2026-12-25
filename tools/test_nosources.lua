@@ -54,7 +54,6 @@ _G.C_QuestLog = {
     IsOnQuest = function() return false end,
 }
 
-local HUMAN = 1   -- the race bit the data uses for a human
 local S = ns.Sources
 ns.Crafts.ITEMS = {}
 ns.RollData.ITEMS = {}
@@ -90,10 +89,6 @@ S.QUESTS[12][4] = 2
 local Finder = ns.Finder
 ns.db.soloQuestsOnly = true
 ns.charDB.questsNotOffered = { [15] = level }
--- Does the fake data read as meant? Only the vendor's chest has a place.
-local function Places(itemID)
-    return #Finder:SourcesFor(itemID, Finder:Player())
-end
 
 local worked = {}
 local realSources = Finder.SourcesFor
@@ -326,6 +321,5 @@ suite.check("rows laid during a rest don't break the walk", ok and not twice, to
 local missing = 0
 for _, id in ipairs(ids) do if not seen[id] then missing = missing + 1 end end
 suite.check("and every row listed before is listed still", ok and missing == 0, missing)
-for id = 30001, 30000 + laid do S.ITEMS[id] = nil end
 
 suite.done()

@@ -53,13 +53,11 @@ Fire("NEW_RECIPE_LEARNED")
 suite.check("a new recipe forgets who knows what", ns.Crafting.known == nil)
 
 -- Nothing the client names: nothing is held back.
-local saved = _G.GetNumSkillLines
 _G.GetNumSkillLines = function() return 0 end
 local gen = ns.Finder.judgeGeneration or 0
 Fire("SKILL_LINES_CHANGED")
 Fire("SKILL_LINES_CHANGED")
 suite.check("a client that names no skills passes every event on",
     (ns.Finder.judgeGeneration or 0) >= gen + 1)
-_G.GetNumSkillLines = saved
 
 suite.done()

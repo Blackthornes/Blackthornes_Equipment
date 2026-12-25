@@ -27,21 +27,17 @@ suite.check("two chips on Quest Filters", #chips == 2, #chips)
 suite.check("named as on the quest tab", chips[1] and chips[2]
     and chips[1].label:GetText() == "Solo Quests Only" and chips[2].label:GetText() == "Change on a New Zone",
     chips[1] and chips[1].label:GetText())
-if chips[2] then
-    chips[2]:GetScript("OnEnter")(chips[2])
-    local said = table.concat(GameTooltip._lines, "\n")
-    suite.check("the hover says on, not ticked", said:find("This Zone Only is on.", 1, true) ~= nil
-        and not said:find("ticked", 1, true), said)
-    chips[2]:GetScript("OnLeave")(chips[2])
-end
+chips[2]:GetScript("OnEnter")(chips[2])
+local said = table.concat(GameTooltip._lines, "\n")
+suite.check("the hover says on, not ticked", said:find("This Zone Only is on.", 1, true) ~= nil
+    and not said:find("ticked", 1, true), said)
+chips[2]:GetScript("OnLeave")(chips[2])
 -- The chip takes a style's name off, and the row under it shows that.
 ns.UpgradeQuest:SetStyle("nodungeon")
 ns.OneSettings:Refresh()
-if chips[1] then
-    suite.check("the chip is on with a style that sets it", chips[1]:GetChecked() == true)
-    chips[1]:GetScript("OnClick")(chips[1])
-    suite.check("off at the chip reads Anything", ns.UpgradeQuest:Style().key == "anything")
-end
+suite.check("the chip is on with a style that sets it", chips[1]:GetChecked() == true)
+chips[1]:GetScript("OnClick")(chips[1])
+suite.check("off at the chip reads Anything", ns.UpgradeQuest:Style().key == "anything")
 
 -- 2. and 3.
 local function Capitals(text)
@@ -74,20 +70,17 @@ for _, locale in ipairs({ "zhCN", "frFR" }) do
     for _, module in ipairs(here.moduleOrder) do
         if module.OnEnable then pcall(module.OnEnable, module) end
     end
-    here.db.oneWindow = false
     here.db.welcomeSeen = false
     here.GearWindow:Open()
     local row = here.Welcome.rows and here.Welcome.rows[1]
     suite.check(locale .. ": the welcome card shows a row", row ~= nil)
-    if row then
-        local name = row.name:GetText()
-        local bare = here.L["Upgrade Quest"]
-        row:GetScript("OnEnter")(row)
-        suite.check(locale .. ": the row keeps its colon", name == here.L["Upgrade Quest:"], name)
-        suite.check(locale .. ": the hover's heading is the name with no colon", GameTooltip._lines[1] == bare,
-            tostring(GameTooltip._lines[1]) .. " vs " .. tostring(bare))
-        row:GetScript("OnLeave")(row)
-    end
+    local name = row.name:GetText()
+    local bare = here.L["Upgrade Quest"]
+    row:GetScript("OnEnter")(row)
+    suite.check(locale .. ": the row keeps its colon", name == here.L["Upgrade Quest:"], name)
+    suite.check(locale .. ": the hover's heading is the name with no colon", GameTooltip._lines[1] == bare,
+        tostring(GameTooltip._lines[1]) .. " vs " .. tostring(bare))
+    row:GetScript("OnLeave")(row)
 end
 
 -- 4.
@@ -96,7 +89,6 @@ _G.UnitClass = function() return "Hunter", "HUNTER" end
 for _, module in ipairs(ns.moduleOrder) do
     if module.OnEnable then pcall(module.OnEnable, module) end
 end
-ns.db.oneWindow = false
 local Gear, Dungeons = ns.GearWindow, ns.DungeonsTab
 Gear:Open()
 Gear:ShowTab("dungeons")
@@ -113,12 +105,10 @@ local kept = _G.BlackthornesEquipmentDB
 ns = env.Load()
 _G.BlackthornesEquipmentDB = kept
 ns.LoadSavedVariables()
-ns.db.windowStyle = "titanforged"
 _G.UnitClass = function() return "Hunter", "HUNTER" end
 for _, module in ipairs(ns.moduleOrder) do
     if module.OnEnable then pcall(module.OnEnable, module) end
 end
-ns.db.oneWindow = false
 ns.GearWindow:Open()
 ns.GearWindow:ShowTab("dungeons")
 suite.check("the next session opens with it on", ns.DungeonsTab.upgradesOnly == true

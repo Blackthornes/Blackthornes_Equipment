@@ -28,45 +28,9 @@ local L = ns.L
 local DQ = ns.NewModule("DungeonQuests")
 
 DQ.SETTLE = 0.3
--- A quest this many levels under the character counts as past it.
-DQ.BELOW = 6
--- City doors: these zones are named alone, not "Door in".
-DQ.CITIES = {
-    ["Orgrimmar"] = true, ["Stormwind City"] = true, ["Undercity"] = true,
-    ["Ironforge"] = true, ["Darnassus"] = true, ["Thunder Bluff"] = true,
-}
 
-local function Read(fn, ...)
-    if type(fn) ~= "function" then return nil end
-    local result = { pcall(fn, ...) }
-    if not result[1] then return nil end
-    return unpack(result, 2)
-end
-
-local function Plain(value)
-    local ok, copy = pcall(function()
-        if type(value) == "string" and value ~= "" then return value .. "" end
-    end)
-    return ok and copy or nil
-end
-
-local function Number(value)
-    local ok, copy = pcall(function()
-        local n = tonumber(value)
-        if n and n == n then return n + 0 end
-    end)
-    return ok and copy or nil
-end
-
-local function Band(a, b)
-    if bit and bit.band then return bit.band(a, b) end
-    local result, place = 0, 1
-    while a > 0 and b > 0 do
-        if a % 2 == 1 and b % 2 == 1 then result = result + place end
-        a, b, place = math.floor(a / 2), math.floor(b / 2), place * 2
-    end
-    return result
-end
+local Read, Plain, Number = ns.Read, ns.Plain, ns.Number
+local Band = ns.Finder.Band
 
 --------------------------------------------------------------------------------
 -- Dungeons
@@ -221,14 +185,6 @@ function DQ.ForMe(quest, player)
     return true
 end
 
---- Near the character's level: it can take it now, and it is not far past.
-function DQ.AtLevel(quest, level)
-    if not level then return true end
-    if (quest.min or 0) > level then return false end
-    local questLevel = quest.level or 0
-    return questLevel <= 0 or questLevel + DQ.BELOW >= level
-end
-
 --- The quest IDs in the log now, read once per burst of log events.
 function DQ:InLog()
     if self.log and not self.logStale then return self.log end
@@ -252,25 +208,12 @@ function DQ:Status(quest)
     return "todo"
 end
 
-DQ.Settings = {}
-
 function DQ.HideDone()
     return type(ns.db) == "table" and ns.db.dungeonQuestsHideDone == true
 end
 
---- On unless unticked, as the mockup has it.
-function DQ.MyLevelOnly()
-    return not (type(ns.db) == "table" and ns.db.dungeonQuestsMyLevel == false)
-end
-
 function DQ:SetHideDone(on)
     if type(ns.db) == "table" then ns.db.dungeonQuestsHideDone = on and true or nil end
-    self:Changed()
-end
-
-function DQ:SetMyLevelOnly(on)
-    if type(ns.db) ~= "table" then return end
-    if on then ns.db.dungeonQuestsMyLevel = nil else ns.db.dungeonQuestsMyLevel = false end
     self:Changed()
 end
 
@@ -286,18 +229,24 @@ local function ReadsFrom(self, quest)
     return meta
 end
 
+--- Dungeons by level, raids after.
+function DQ.ByLevel(a, b)
+    if (a.raid or false) ~= (b.raid or false) then return not a.raid end
+    local x, y = tonumber(a.low) or 999, tonumber(b.low) or 999
+    if x ~= y then return x < y end
+    return a.name < b.name
+end
+
 --- What the window shows: { dungeons = { { key, name, low, high, door,
 --- raid, forever, done, all, quests = { quest + status } } }, done, all }.
---- Counts follow My Level Only; Hide Done only takes rows out. With
---- `everyLevel` (the Dungeons tab, UI/DungeonsTab.lua) My Level Only is
---- passed by, so a dungeon counts every quest this character can ever take.
-function DQ:Build(everyLevel)
+--- A dungeon counts every quest this character can ever take; Hide Done
+--- only takes rows out.
+function DQ:Build()
     local player = ns.Finder and ns.Finder.Player and ns.Finder:Player()
-    local level = player and player.level
-    local myLevel, hideDone = not everyLevel and DQ.MyLevelOnly(), DQ.HideDone()
+    local hideDone = DQ.HideDone()
     local byKey, done, all = {}, 0, 0
     for _, quest in pairs(self:All()) do
-        if DQ.ForMe(quest, player) and (not myLevel or DQ.AtLevel(quest, level)) then
+        if DQ.ForMe(quest, player) then
             local dungeon = byKey[quest.dungeon]
             if not dungeon then
                 dungeon = DQ.Dungeon(quest.dungeon)
@@ -331,21 +280,8 @@ function DQ:Build(everyLevel)
     end
     -- By their levels, raids after dungeons; none set apart for where it
     -- came from (the owner, 2026-12-02).
-    table.sort(list, function(a, b)
-        if (a.raid or false) ~= (b.raid or false) then return not a.raid end
-        local x, y = tonumber(a.low) or 999, tonumber(b.low) or 999
-        if x ~= y then return x < y end
-        return a.name < b.name
-    end)
+    table.sort(list, DQ.ByLevel)
     return { dungeons = list, done = done, all = all }
-end
-
---- Where a quest starts, as the row's second line says it.
-function DQ.From(quest)
-    if quest.giver and quest.zone and quest.zone ~= "" then
-        return L.Format("%s, %s", quest.giver, quest.zone)
-    end
-    return quest.giver or ""
 end
 
 --- The place it starts, for the arrow and the map pin, or nil.

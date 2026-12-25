@@ -85,7 +85,6 @@ do
         { "the lighter stripe", stripe },
         { "the row under the mouse, at its gold wash", washed },
         { "the picked row, at its gold glow", glow },
-        -- Measured behind the names of a picked top row in the test game.
         { "the picked top row as measured", Rgb(0x3B, 0x35, 0x24) },
         { "a fill at 0.95 of the stripe (the Enchant strip)", enchant },
     }
@@ -258,33 +257,6 @@ do
     label:SetText("|cff9d9d9dJunk|r")
     check("with glass off a label keeps the code", label.text == "|cff9d9d9dJunk|r", label.text)
     glassOn = true
-end
-
--- This addon's own --------------------------------------------------------------
-
-print("")
--- Equipment's lists paint glassHover in place, with no wash; the house
--- row light (Widgets.SetRowLight) follows the other addons for later lists.
-print("Equipment: the house row light")
-do
-    local env = dofile(lfs_cwd .. "/tools/testenv.lua")
-    local sns = env.Load()
-    sns.GlassLook.On = function() return glassOn end
-    local washes = {}
-    local house = sns.Theme.LightGradient
-    sns.Theme.LightGradient = function(texture, _, _, strength, _, value)
-        washes[texture] = { strength = strength, value = value }
-    end
-    local row = CreateFrame("Button", nil, UIParent)
-    sns.Widgets.RowLight(row)
-    sns.Widgets.SetRowLight(row, 1)
-    check("its gold wash is half as strong in glass", washes[row.lightWash] and washes[row.lightWash].strength == 0.05,
-        washes[row.lightWash] and washes[row.lightWash].strength)
-    glassOn = false
-    sns.Widgets.SetRowLight(row, 1)
-    check("outside glass it keeps 0.10", washes[row.lightWash] and washes[row.lightWash].strength == 0.10)
-    glassOn = true
-    sns.Theme.LightGradient = house
 end
 
 for key, value in pairs(saved) do
