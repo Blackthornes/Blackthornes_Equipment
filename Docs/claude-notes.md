@@ -5662,3 +5662,28 @@ Shared, the same in all five: `Logic/Travel.lua` (FILE_VERSION 12),
   passes through `Glass.LiftColor` and `Glass.LiftText`. The small functions
   they run inside a pcall are now made once, when the file loads. One redraw
   of Pets' Pet tab leaves 90 KB to clean up instead of 142 KB (fake game).
+
+## Less work, less memory (2026-12-25)
+
+Nothing a player sees changed. Measured in the fake game on a real-sized
+save, not in the real game. The scripts are in the project files under
+`Docs/handoff/equipment-speed-2026-12-25/`; its README says how to compare
+two versions word for word.
+
+- **Bags.** `Items:BagSignature` reads again only the bags BAG_UPDATE named
+  since the last look. It reads all of them when none was named, when one
+  could not be read, while a fishing pole is in hand, and every
+  `Items.ALL_BAGS_EVERY` seconds. `Items` asks for a slot's count, quality
+  and bound state once for each piece of work.
+- **Scans.** `Finder.DropPlace` hands one table to every item a boss drops
+  at one rate, items with nowhere share one empty list, and `Items:Info`
+  hands one table to every item of a kind, level and quality. All of these
+  are read only: copy one before you change it.
+- **Pages** make rows, cards and views when something first goes in them.
+  Code that reaches into another page's frames must allow for one not made
+  yet (`MyGear.list`, `MyGear.strip`, `MyGear.backupCard`,
+  `Find.sheetTrip`, `UpgradeQuestTab.listView`).
+- **The quest arrow** reuses its tables from one draw to the next.
+- Tested in `tools/test_scanmemory.lua`, `test_bagwork.lua`,
+  `test_loginwork.lua`, `test_buildlater.lua` and `test_findlines.lua`,
+  which count work and tables, not time.
