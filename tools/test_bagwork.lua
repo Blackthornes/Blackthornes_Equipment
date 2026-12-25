@@ -117,4 +117,21 @@ suite.check("the level and spec are taken out",
 suite.check("a link that ends at the level", Items.SteadyKey("item:12:1:2:3:4:5:6:7:45") == "item:12:1:2:3:4:5:6:7:")
 suite.check("a short link stays as it is", Items.SteadyKey("item:12:0:0") == "item:12:0:0")
 
+--------------------------------------------------------------------------------
+-- What the game says about a slot is asked once in one piece of work
+--------------------------------------------------------------------------------
+
+infoReads = 0
+Items.Scoped(function()
+    Items:SlotQuality(1, 1, "item:901")
+    Items:SlotBound(1, 1)
+    Items:SlotCount(1, 1)
+    suite.check("a slot's quality, binding and count are one read", infoReads == 1, infoReads)
+    Items.Forget()
+    Items:SlotCount(1, 1)
+    suite.check("read again once gear was moved", infoReads == 2, infoReads)
+end)
+counts[101] = 4
+suite.check("and nothing is kept past the work", Items:SlotCount(1, 1) == 4)
+
 suite.done()

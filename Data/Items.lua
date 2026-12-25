@@ -758,10 +758,28 @@ function Items:InBag(bag, slot)
     return self.PlainLink(Call(BAG_LINK, bag, slot))
 end
 
+--- What the game says about a bag slot (how many, quality, bound), or nil.
+--- It makes a new table for each ask, so one piece of work asks once a slot.
+local function SlotInfo(bag, slot)
+    if not held or type(bag) ~= "number" or type(slot) ~= "number" then return (Call(SLOT_INFO, bag, slot)) end
+    local shared = held.info
+    if not shared then
+        shared = {}
+        held.info = shared
+    end
+    local where = bag * 1000 + slot
+    local known = shared[where]
+    if known == nil then
+        known = Call(SLOT_INFO, bag, slot) or false
+        shared[where] = known
+    end
+    return known or nil
+end
+
 --- The quality of the item in a bag slot (0 grey, 1 white, 2 green and up),
 --- or nil when the client cannot say.
 function Items:SlotQuality(bag, slot, link)
-    local info = Call(SLOT_INFO, bag, slot)
+    local info = SlotInfo(bag, slot)
     local ok, quality = pcall(function()
         if type(info) == "table" and type(info.quality) == "number" then return info.quality + 0 end
     end)
@@ -777,7 +795,7 @@ end
 
 --- Is the item in a bag slot soulbound? False when the client cannot say.
 function Items:SlotBound(bag, slot)
-    local info = Call(SLOT_INFO, bag, slot)
+    local info = SlotInfo(bag, slot)
     local ok, bound = pcall(function()
         if type(info) == "table" and info.isBound ~= nil then return info.isBound == true end
     end)
@@ -843,7 +861,7 @@ end
 
 --- How many are in a bag slot (1 when the client cannot say).
 function Items:SlotCount(bag, slot)
-    local info = Call(SLOT_INFO, bag, slot)
+    local info = SlotInfo(bag, slot)
     if type(info) == "table" then return tonumber(info.stackCount) or 1 end
     local _, count = Call(OLD_SLOT_INFO, bag, slot)
     return tonumber(count) or 1
