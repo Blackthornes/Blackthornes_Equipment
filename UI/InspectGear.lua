@@ -30,6 +30,10 @@ local ROW = 52
 local ICON = 32
 local FOOT = 30
 local ROWS = 10
+-- More pieces than rows scroll: the room the bar takes from the rows, and
+-- how many pieces a turn of the wheel moves.
+local SCROLL = 12
+local WHEEL = 3
 -- Reading again for links that have not come yet: this many tries, this
 -- far apart.
 local TRIES = 6
@@ -172,6 +176,15 @@ local function Light(row, p)
     row.edge:SetColorTexture(Theme.Unpack("accentHi", p))
 end
 
+--- The hover for the piece a row holds now.
+local function ShowPiece(row)
+    local piece = rawget(row, "piece")
+    if not piece then return GameTooltip:Hide() end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    pcall(GameTooltip.SetHyperlink, GameTooltip, piece.link)
+    GameTooltip:Show()
+end
+
 function InspectGear:BuildRow(parent, index)
     local row = CreateFrame("Button", nil, parent)
     row:SetHeight(ROW)
@@ -203,15 +216,12 @@ function InspectGear:BuildRow(parent, index)
     row.track = track
 
     row:SetScript("OnEnter", function(self)
+        self.over = true
         Motion:Blend(self, "hover", 1, 0.12, function(p) Light(self, p) end)
-        local piece = rawget(self, "piece")
-        if piece then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            pcall(GameTooltip.SetHyperlink, GameTooltip, piece.link)
-            GameTooltip:Show()
-        end
+        ShowPiece(self)
     end)
     row:SetScript("OnLeave", function(self)
+        self.over = false
         Motion:Blend(self, "hover", 0, 0.18, function(p) Light(self, p) end)
         GameTooltip:Hide()
     end)
@@ -250,10 +260,24 @@ function InspectGear:Build()
     self.rows = {}
     for index = 1, ROWS do
         local row = self:BuildRow(frame, index)
-        row:SetPoint("TOPLEFT", 2, -(HEAD + (index - 1) * ROW))
-        row:SetPoint("TOPRIGHT", -2, -(HEAD + (index - 1) * ROW))
         self.rows[index] = row
     end
+    self:PlaceRows(false)
+
+    -- The house scroll bar, down the right of the rows, clear of the rim.
+    local bar = CreateFrame("Frame", nil, frame)
+    bar:SetPoint("TOPRIGHT", -8, -HEAD)
+    bar:SetSize(4, ROWS * ROW)
+    Theme.Fill(bar, "well")
+    local thumb = bar:CreateTexture(nil, "OVERLAY")
+    thumb:SetWidth(4)
+    thumb:SetColorTexture(Theme.Unpack("accent", 0.7))
+    bar:Hide()
+    self.bar, self.thumb = bar, thumb
+    frame:EnableMouseWheel(true)
+    frame:SetScript("OnMouseWheel", function(_, delta)
+        InspectGear:ScrollBy(delta > 0 and -WHEEL or WHEEL)
+    end)
 
     local foot = Theme.CreateLabel(frame, "small", "muted")
     foot:SetPoint("BOTTOMLEFT", 16, 10)
@@ -263,6 +287,15 @@ function InspectGear:Build()
     return frame
 end
 
+--- Stand the rows under each other, clear of the scroll bar when it shows.
+function InspectGear:PlaceRows(scrolls)
+    for index, row in ipairs(self.rows) do
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 2, -(HEAD + (index - 1) * ROW))
+        row:SetPoint("TOPRIGHT", -(2 + (scrolls and SCROLL or 0)), -(HEAD + (index - 1) * ROW))
+    end
+end
+
 --- How much better, short: "+12%", "empty slot" or "better".
 function InspectGear.Gain(result)
     if result.empty then return L["empty slot"] end
@@ -270,17 +303,16 @@ function InspectGear.Gain(result)
     return L["better"]
 end
 
---- Draw the window from the pieces found.
-function InspectGear:Paint(name, list, theirs)
-    local frame = self:Build()
-    self.title:SetText(L.Format("%s wears", name or ""))
-    local count = #list
-    local heading = count == 1 and L["1 piece would be an upgrade for you"]
-        or L.Format("%d pieces would be upgrades for you", count)
-    self.heading:SetText(heading)
+--- Fill the rows from the list, from where it is scrolled to. The place is
+--- kept when the same player is read again, and never past the last piece.
+function InspectGear:PaintRows()
+    local list = self.list or {}
+    local most = math.max(0, #list - ROWS)
+    local offset = math.min(self.offset or 0, most)
+    self.offset = offset
     local FinderUI = ns.FinderUI
     for index, row in ipairs(self.rows) do
-        local piece = list[index]
+        local piece = list[offset + index]
         row.piece = piece or false
         if piece then
             Theme.SetItemIcon(row.icon, piece.link)
@@ -292,6 +324,38 @@ function InspectGear:Paint(name, list, theirs)
             row:Hide()
         end
     end
+    self:PlaceRows(most > 0)
+    self.bar:SetShown(most > 0)
+    if most > 0 then
+        local room = ROWS * ROW
+        local size = room * ROWS / #list
+        self.thumb:SetHeight(size)
+        self.thumb:ClearAllPoints()
+        self.thumb:SetPoint("TOPRIGHT", 0, -(room - size) * offset / most)
+    end
+end
+
+--- The mouse wheel: a few pieces up or down, never past either end.
+function InspectGear:ScrollBy(steps)
+    local before = self.offset or 0
+    self.offset = math.max(0, before + steps)
+    self:PaintRows()
+    if self.offset == before then return end
+    for _, row in ipairs(self.rows) do
+        if rawget(row, "over") == true then ShowPiece(row) end
+    end
+end
+
+--- Draw the window from the pieces found.
+function InspectGear:Paint(name, list, theirs)
+    local frame = self:Build()
+    self.title:SetText(L.Format("%s wears", name or ""))
+    local count = #list
+    local heading = count == 1 and L["1 piece would be an upgrade for you"]
+        or L.Format("%d pieces would be upgrades for you", count)
+    self.heading:SetText(heading)
+    self.list = list
+    self:PaintRows()
     local yours = ns.UpgradeQuest and Call(ns.UpgradeQuest.GearRating, ns.UpgradeQuest)
     local mine = yours and yours.rating and yours.rating.label
     if theirs and mine then
@@ -333,6 +397,7 @@ end
 --- Take it all down: the window, the arrows and what was read.
 function InspectGear:Close()
     self.unit, self.guid, self.tries = nil, nil, 0
+    self.list, self.offset = nil, 0
     if self.frame then self.frame:Hide() end
     self:Mark({})
 end
@@ -377,7 +442,7 @@ function InspectGear:Look()
     if not self:IsOn() then return self:Close() end
     local unit, guid, name = InspectGear.Who()
     if not unit then return self:Close() end
-    if InspectGear.IsOther(guid, self.guid) then self.tries = 0 end
+    if InspectGear.IsOther(guid, self.guid) then self.tries, self.offset = 0, 0 end
     self.unit, self.guid, self.name = unit, guid, name
     local gear, waiting = InspectGear.ReadGear(unit)
     -- No links yet: wait for them rather than show an empty list.

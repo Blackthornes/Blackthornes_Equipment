@@ -3100,6 +3100,8 @@ rename it). Tested in `tools/test_inspectgear.lua`.
 In a dungeon the game hands out GUIDs that raise when compared, so the
 INSPECT_READY GUID and the last one read are compared only inside a pcall
 (`InspectGear.Answers`, `InspectGear.IsOther`; bug pass, 2026-12-10).
+More than ten pieces scroll under the mouse wheel (`InspectGear:ScrollBy`,
+the owner's pick, 2026-12-25); the window never grows past ten.
 
 ## Find Upgrades (rework step 3, 2026-11-23)
 
