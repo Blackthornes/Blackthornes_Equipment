@@ -135,8 +135,14 @@ function Dungeons.Counts(found)
             if not pick.mainToo and ns.Compare.WearableUpgrade(pick.result) then
                 for _, source in ipairs(pick.sources or {}) do
                     local key = source.kind == "dungeon" and keyOf[source.dungeon]
-                    if key and not seen[key .. ":" .. pick.itemID] then
-                        seen[key .. ":" .. pick.itemID] = true
+                    -- An item may be listed for two slots, or drop twice there.
+                    local items = key and seen[key]
+                    if key and not items then
+                        items = {}
+                        seen[key] = items
+                    end
+                    if key and not items[pick.itemID] then
+                        items[pick.itemID] = true
                         counts[key] = (counts[key] or 0) + 1
                     end
                 end

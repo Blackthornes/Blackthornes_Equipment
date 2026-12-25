@@ -1748,8 +1748,11 @@ local function AddCasterPower(stats, power)
     if healing > 0 then stats.healing = (stats.healing or 0) + healing end
 end
 
+-- Handed back when every stat was known, as for nearly all gear. Read only.
+local NONE_UNKNOWN = {}
+
 function Weights:Normalize(clientStats)
-    local stats, unknown, power = {}, {}, nil
+    local stats, unknown, power = {}, nil, nil
     for key, value in pairs(clientStats or {}) do
         local rating = RATINGS[key]
         if CASTER_POWER[key] and type(value) == "number" then
@@ -1765,12 +1768,13 @@ function Weights:Normalize(clientStats)
             if rating then value = value / self:RatingPer(rating) end
             stats[name] = (stats[name] or 0) + value
         else
+            unknown = unknown or {}
             unknown[#unknown + 1] = key
         end
     end
     if power then AddCasterPower(stats, power) end
-    table.sort(unknown)
-    return stats, unknown
+    if unknown then table.sort(unknown) end
+    return stats, unknown or NONE_UNKNOWN
 end
 
 --- Lay school damage read off the tooltip (Items:SchoolDamage) over the
