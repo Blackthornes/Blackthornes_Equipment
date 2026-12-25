@@ -1550,6 +1550,12 @@ a piece the game would not put on falls back to the banner. A What's New
 card (`autoEquip`) offers to turn it on once. Tested in
 `tools/test_autoequip.lua`.
 
+The chat line (`upgradeChat`) and the banner (`upgradeToast`) each have
+their own switch (2026-12-25). `UpgradeChat:ScanNow` looks for new upgrades
+when either is on or Put On Upgrades is (`UpgradeChat:Wanted`); chat lines
+go through `UpgradeChat:Say` and the banner through `Toast:Show`, which each
+ask their own switch. Tested in `tools/test_upgradebanneralone.lua`.
+
 The banner can be dragged (a player asked, the owner said build it,
 2026-11-05): it is no guarded button, so it moves in a fight too. Its top
 left is kept per character in `BlackthornesEquipmentCharDB.toastSpot`

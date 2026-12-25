@@ -417,3 +417,10 @@ Check: A guessed length (a ship's loop, a respawn) is never run forward for
   sign for its ship) is checked against where the thing itself is.
 Why: A zeppelin's loop was guessed at 270 seconds for 356, so its wait was
   wrong within the hour and sent a player the long way round (2026-12-23).
+
+## A switch that turns off more than it names
+Lines: IsEnabled\(\)|ns\.db\.\w+ == false
+Check: The switch guards only its own output. Anything else the same code
+  brings (a banner, a sound, a mark) still comes with this switch off.
+Why: With Upgrades in Chat off, the bags were never looked at, so the
+  Upgrade Banner never showed either (2026-12-25).
