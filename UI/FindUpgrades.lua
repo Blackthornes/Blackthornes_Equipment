@@ -55,6 +55,8 @@ local DUAL_GAIN = 62
 local CELL_GAP = 6
 -- Rows built: more than the tallest list holds at their shortest.
 local ROWS = 22
+-- A line with no place to get it from. Never written to.
+local NOTHING = {}
 -- Lines the mouse wheel moves.
 local WHEEL = 3
 -- Who Makes It: a step's least height, where its words start.
@@ -194,6 +196,8 @@ function Find:Read(found, off)
     if not found then return state end
     local quest = ns.UpgradeQuest
     local skipped = quest and quest:Skipped() or {}
+    state.skipped = {}
+    for itemID, is in pairs(skipped) do state.skipped[itemID] = is end
     local all = type(found.all) == "table" and found.all or found.slots or {}
     -- The Off Spec's scan (Logic/OffSpec.lua): its picks join the Main
     -- Spec's line for the same item, or make a line of their own.
@@ -286,6 +290,29 @@ function Find:Read(found, off)
     return state
 end
 
+--- The lines read last, while they still stand: the same two scans (a scan
+--- never changes once it is made) and the same ignored upgrades. What a
+--- line keeps of the game's answers is asked again, as in a fresh read.
+function Find:KeptRead(found, off)
+    local state = self.state
+    if not (found and state and state.found == found and state.off == off and state.skipped) then return nil end
+    local quest = ns.UpgradeQuest
+    local skipped = quest and quest:Skipped() or {}
+    for itemID, is in pairs(skipped) do
+        if state.skipped[itemID] ~= is then return nil end
+    end
+    for itemID in pairs(state.skipped) do
+        if skipped[itemID] == nil then return nil end
+    end
+    -- Cleared only where set: even a nil put in a new field makes a line's
+    -- table grow, and there are hundreds.
+    for _, line in ipairs(state.lines) do
+        if line.hay ~= nil then line.hay = nil end
+        if line.level ~= nil then line.level = nil end
+    end
+    return state
+end
+
 --- Is an Off Spec picked and its list in? Then the list shows two gain
 --- columns, unless Show picks one.
 function Find:Dual()
@@ -362,9 +389,16 @@ function Find:Filtered(state)
             and on[FinderUI.SourceKind(source)] ~= false
             and (source.kind ~= "auction" or ns.AuctionGear:Affords(source))
     end
-    for _, line in ipairs(state.lines) do
+    local which = self:ShowWhich()
+    local AuctionGear, SourceKind = ns.AuctionGear, FinderUI.SourceKind
+    -- The last line that counted for each kind: one table for them all.
+    local countedFor = {}
+    for number, line in ipairs(state.lines) do
         local pick = line.pick
-        local sources, kinds = {}, {}
+        local all = pick.sources or NOTHING
+        -- A new list only when a source is held back: most lines keep all of
+        -- theirs, and nothing ever writes to `line.sources`.
+        local sources, kept, counted = nil, 0, false
         if line.pair then
             local partner = {}
             for _, source in ipairs(line.pair.sources or {}) do
@@ -372,26 +406,33 @@ function Find:Filtered(state)
             end
             line.pairSources = partner
         end
-        for _, source in ipairs(pick.sources or {}) do
+        for index, source in ipairs(all) do
+            local passes = false
             if (not getNow or FinderUI.GetsNow(source, pick))
                 and (not here or not inZone or inZone(source, here)) then
-                local kind = FinderUI.SourceKind(source)
-                if not kinds[kind] then
-                    kinds[kind] = true
+                local kind = SourceKind(source)
+                counted = true
+                if countedFor[kind] ~= number then
+                    countedFor[kind] = number
                     counts[kind] = (counts[kind] or 0) + 1
                 end
                 -- The auction house: only what you can pay for, within
                 -- Auction Price.
-                if on[kind] ~= false and (kind ~= "auction" or ns.AuctionGear:Affords(source)) then
-                    sources[#sources + 1] = source
-                end
+                passes = on[kind] ~= false and (kind ~= "auction" or AuctionGear:Affords(source))
+            end
+            if passes then
+                kept = kept + 1
+                if sources then sources[kept] = source end
+            elseif not sources then
+                sources = {}
+                for before = 1, index - 1 do sources[before] = all[before] end
             end
         end
-        if line.pair and not line.pair.owned and #line.pairSources == 0 then sources = {} end
+        sources = sources or all
+        if line.pair and not line.pair.owned and #line.pairSources == 0 then sources = NOTHING end
         line.sources = sources
-        if pick.rep and next(kinds) then counts[REP] = counts[REP] + 1 end
-        if pick.rep and not repOn then sources = {} end
-        local which = self:ShowWhich()
+        if pick.rep and counted then counts[REP] = counts[REP] + 1 end
+        if pick.rep and not repOn then sources = NOTHING end
         local wanted = which == "both" or (which == "main" and line.main ~= nil)
             or (which == "off" and line.off ~= nil)
         if wanted and (not slot or line.group == slot)
@@ -435,28 +476,36 @@ end
 --- last under Gain, as the mockup has it.
 function Find:Sorted(lines)
     local key, flip = self.sortKey or "gain", self.sortFlip == true
-    local keyed = {}
+    local gains = key == "gain" or key == "off"
+    local showOff = self:ShowWhich() == "off" or nil
+    -- What each line sorts by is kept beside it, by the line itself.
+    local keyed, values = {}, {}
     for index, line in ipairs(lines) do
-        line.showOff = self:ShowWhich() == "off" or nil
-        keyed[index] = { line = line, value = Find.SortValue(line, key),
-            waits = (key == "gain" or key == "off") and line.pick.needs ~= nil }
+        if line.showOff ~= showOff then line.showOff = showOff end
+        keyed[index] = line
+        values[line] = Find.SortValue(line, key)
     end
     table.sort(keyed, function(a, b)
-        if a.waits ~= b.waits then return not a.waits end
-        local va, vb = a.value, b.value
+        if gains then
+            local waits = a.pick.needs ~= nil
+            if waits ~= (b.pick.needs ~= nil) then return not waits end
+        end
+        local va, vb = values[a], values[b]
         if va ~= vb then
             if va == nil then return false end
             if vb == nil then return true end
-            if key == "gain" or key == "off" then return va > vb end
+            if gains then return va > vb end
             return va < vb
         end
-        return a.line.index < b.line.index
+        return a.index < b.index
     end)
-    local sorted = {}
-    for index, entry in ipairs(keyed) do
-        sorted[flip and (#keyed - index + 1) or index] = entry.line
+    if flip then
+        local count = #keyed
+        for index = 1, math.floor(count / 2) do
+            keyed[index], keyed[count - index + 1] = keyed[count - index + 1], keyed[index]
+        end
     end
-    return sorted
+    return keyed
 end
 
 --- A heading clicked: sort by it; a second click turns it round, and a
@@ -2308,7 +2357,7 @@ function Find:Present(found, why)
     if not self.page then return nil end
     self.lastFound, self.lastWhy = found, why
     local off = ns.OffSpec and ns.OffSpec:On() and self.offFound or nil
-    local state = self:Read(found, off)
+    local state = self:KeptRead(found, off) or self:Read(found, off)
     state.why = why
     self.state = state
     self:SyncSpec()
