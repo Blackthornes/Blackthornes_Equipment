@@ -147,11 +147,16 @@ local NEED_NOTES = {
     battleground = L["Done in a battleground."],
 }
 
+-- What a pcall gave, without its first word. The reads below make no table or
+-- function of their own: some run many times a second.
+local function Passed(ok, ...)
+    if not ok then return nil end
+    return ...
+end
+
 local function Read(fn, ...)
     if type(fn) ~= "function" then return nil end
-    local result = { pcall(fn, ...) }
-    if not result[1] then return nil end
-    return unpack(result, 2)
+    return Passed(pcall(fn, ...))
 end
 
 local function Now()
@@ -914,10 +919,12 @@ end
 -- What the game says is done
 --------------------------------------------------------------------------------
 
+local function CopyText(value)
+    if type(value) == "string" and value ~= "" then return value .. "" end
+end
+
 local function Plain(value)
-    local ok, copy = pcall(function()
-        if type(value) == "string" and value ~= "" then return value .. "" end
-    end)
+    local ok, copy = pcall(CopyText, value)
     return ok and copy or nil
 end
 

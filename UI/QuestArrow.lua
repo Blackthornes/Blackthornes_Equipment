@@ -425,7 +425,11 @@ function ArrowUI:Draw(force)
     local frame = self.frame
     if not frame then return end
 
-    local state = ns.QuestArrow:State(Clock())
+    -- Two tables take turns, so a moving character makes no new one 33 times
+    -- a second, and a read that fails leaves the last state whole.
+    local spare = self.spareState or {}
+    local state = ns.QuestArrow:State(Clock(), spare)
+    self.spareState = state == spare and self.state or spare
     self.state = state
     -- Not there (or hidden): the moment there starts again next time.
     if state.mode ~= "arrived" then self.arrivedAt, self.arrivedKey = nil, nil end

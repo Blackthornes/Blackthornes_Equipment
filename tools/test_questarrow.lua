@@ -662,4 +662,45 @@ do
     end
 end
 
+--------------------------------------------------------------------------------
+-- The dial draws 33 times a second while you move: little is made each time
+--------------------------------------------------------------------------------
+
+do
+    ns.db.questArrow = true
+    where.map, where.x, where.y, inside, zone = 37, 0.45, 0.50, false, "Elwynn Forest"
+    Arrow:AimAtQuest(999001, "A Quest", { zone = "Elwynn Forest", x = 20, y = 20, name = "Someone" })
+    local states, count = {}, 0
+    for _ = 1, 10 do
+        facing = facing + 0.1
+        ArrowUI:Draw()
+        if not states[ArrowUI.state] then states[ArrowUI.state], count = true, count + 1 end
+    end
+    suite.check("the dial points", ArrowUI.state.mode == "point", ArrowUI.state.mode)
+    suite.check("ten draws share two state tables", count == 2, count)
+
+    local other = Arrow:State(clock)
+    suite.check("anyone else gets a table of their own", not states[other])
+    suite.check("a filled table keeps nothing old", Arrow:State(clock, { trip = {}, step = "x" }).trip == nil)
+
+    -- What one look at the player's spot makes, the client's own aside.
+    local vector = { GetXY = function() return 0.45, 0.50 end }
+    local world = { GetXY = function() return 5, 6 end }
+    local realVector, realPos, realWorld = _G.CreateVector2D, _G.C_Map.GetPlayerMapPosition, _G.C_Map.GetWorldPosFromMapPos
+    _G.CreateVector2D = function() return vector end
+    _G.C_Map.GetPlayerMapPosition = function() return vector end
+    _G.C_Map.GetWorldPosFromMapPos = function() return 0, world end
+    Arrow:Here()
+    collectgarbage("collect")
+    collectgarbage("stop")
+    local before = collectgarbage("count")
+    for _ = 1, 100 do Arrow:Here() end
+    local made = (collectgarbage("count") - before) * 1024 / 100
+    collectgarbage("restart")
+    suite.check("one look makes its answer and nothing more", made < 500, made)
+    _G.CreateVector2D, _G.C_Map.GetPlayerMapPosition, _G.C_Map.GetWorldPosFromMapPos = realVector, realPos, realWorld
+    Arrow.free = nil
+    ns.db.questArrow = false
+end
+
 suite.done()

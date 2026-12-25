@@ -51,25 +51,34 @@ QuestArrow.REFRESH_FREE = 2
 -- Map types, as the client numbers them (Enum.UIMapType).
 local CONTINENT = 2
 
+-- What a pcall gave, without its first word. The reads below make no table or
+-- function of their own: some run many times a second.
+local function Passed(ok, ...)
+    if not ok then return nil end
+    return ...
+end
+
 local function Read(fn, ...)
     if type(fn) ~= "function" then return nil end
-    local result = { pcall(fn, ...) }
-    if not result[1] then return nil end
-    return unpack(result, 2)
+    return Passed(pcall(fn, ...))
+end
+
+local function CopyText(value)
+    if type(value) == "string" and value ~= "" then return value .. "" end
 end
 
 local function Plain(value)
-    local ok, copy = pcall(function()
-        if type(value) == "string" and value ~= "" then return value .. "" end
-    end)
+    local ok, copy = pcall(CopyText, value)
     return ok and copy or nil
 end
 
+local function CopyNumber(value)
+    local number = tonumber(value)
+    if number and number == number then return number + 0 end
+end
+
 local function Number(value)
-    local ok, copy = pcall(function()
-        local number = tonumber(value)
-        if number and number == number then return number + 0 end
-    end)
+    local ok, copy = pcall(CopyNumber, value)
     return ok and copy or nil
 end
 
@@ -415,6 +424,15 @@ function QuestArrow.Facing()
     return Number(Read(_G.GetPlayerFacing))
 end
 
+-- A position from the client as x and y; the older client gives x alone.
+local function ReadXY(position)
+    if type(position) == "table" and position.GetXY then
+        local px, py = position:GetXY()
+        return px + 0, py + 0
+    end
+    return position + 0, nil
+end
+
 --- Where the player stands: { map, x, y (0-1), continent, north, west,
 --- zone }, or nil when the client will not say (inside an instance,
 --- usually).
@@ -425,27 +443,23 @@ function QuestArrow:Here()
     if not mapID then return nil end
     local position = Read(map.GetPlayerMapPosition, mapID, "player")
     if position == nil then return nil end
-    local ok, x, y = pcall(function()
-        if type(position) == "table" and position.GetXY then
-            local px, py = position:GetXY()
-            return px + 0, py + 0
-        end
-        return position + 0, nil
-    end)
+    local ok, x, y = pcall(ReadXY, position)
     if not ok or not x or not y or (x == 0 and y == 0) then return nil end
 
-    local here = { map = mapID, x = x, y = y }
-    here.continent, here.north, here.west = QuestArrow.WorldPos(mapID, x, y)
-    here.zone = ns.UpgradeQuest and ns.UpgradeQuest.Zone() or nil
-    return here
+    local continent, north, west = QuestArrow.WorldPos(mapID, x, y)
+    -- Made at its full size: this runs 33 times a second.
+    return { map = mapID, x = x, y = y, continent = continent, north = north, west = west,
+        zone = ns.UpgradeQuest and ns.UpgradeQuest.Zone() or nil }
+end
+
+local function ReadInside()
+    return type(_G.IsInInstance) == "function" and _G.IsInInstance() and true or false
 end
 
 --- Inside a dungeon, raid or battleground: the game keeps the position to
 --- itself there.
 function QuestArrow.Inside()
-    local ok, inside = pcall(function()
-        return type(_G.IsInInstance) == "function" and _G.IsInInstance() and true or false
-    end)
+    local ok, inside = pcall(ReadInside)
     return ok and inside or false
 end
 
@@ -616,7 +630,9 @@ end
 --- `mode` is "off", "inside", "none" (no quest), "blind" (no position),
 --- "nowhere" (no place in the steps left), "point", "arrived", "here" or
 --- "far".
-function QuestArrow:State(clock)
+--- The dial, which asks 33 times a second, hands in a table of its own to
+--- fill (`into`); without one a new table is made.
+function QuestArrow:State(clock, into)
     if not QuestArrow.IsOn() then return { mode = "off" } end
     if QuestArrow.Inside() then return { mode = "inside" } end
 
@@ -624,7 +640,9 @@ function QuestArrow:State(clock)
     if not quest then return { mode = "none" } end
 
     local here = self:Here()
-    local state = { quest = quest, name = QuestArrow.ItemName(quest) }
+    local state = into or {}
+    for key in pairs(state) do state[key] = nil end
+    state.quest, state.name = quest, QuestArrow.ItemName(quest)
 
     -- The places are worked out again now and then (the steps read the
     -- quest log and bags), or at once for a new quest. A place picked with a
