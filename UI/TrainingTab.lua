@@ -171,9 +171,7 @@ function Train:Skills()
     for _, skill in ipairs(ok and all or {}) do
         local line = { name = skill.name, known = skill.known, subclassID = skill.subclassID }
         if not skill.known then
-            local cities = {}
-            for index, city in ipairs(skill.cities) do cities[index] = ns.Finder.ShownZone(city) end
-            local where = skills.CityList(cities)
+            local where = skills.CityList(skill.cities)
             local parts = {}
             if skill.from then
                 parts[1] = L.Format("Learn at level %d from the weapon master in %s.", skill.from, where)

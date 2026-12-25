@@ -27,14 +27,16 @@ local function Mark(button, link)
     if type(button) ~= "table" or not ns.BagIcons then return end
     local result
     if ns.BagIcons:IsEnabled() and link ~= nil then
-        local ok, judged = pcall(Compare.Judge, Compare, link)
+        -- As the bags and loot rolls judge it: a second copy of a ring you
+        -- wear goes against the other one.
+        local ok, judged = pcall(Compare.JudgeCarried, Compare, link)
         if ok then result = judged end
     end
     local show = Compare.WearableUpgrade(result)
     -- An upgrade only for the Off Spec gets the arrow in blue.
     local off = false
     if not show and ns.BagIcons:IsEnabled() and link ~= nil and ns.OffSpec then
-        local offResult = ns.OffSpec:OnlyUpgrade(link, false, result)
+        local offResult = ns.OffSpec:OnlyUpgrade(link, true, result)
         if offResult then show, off, result = true, true, offResult end
     end
     local arrow = show and ns.BagIcons:Arrow(button) or ns.BagIcons:ExistingArrow(button)

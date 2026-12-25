@@ -499,14 +499,15 @@ function UpgradeQuest.SourceZone(source)
 end
 
 --- The easiest of a pick's sources (only those for one tab, when `tab` is
---- given, only those in the zone `here`, when it is, and with `filtered`
---- only those Where to get upgrades' filters let through), and how easy it is.
+--- given, only those in the zone `here`, when it is, and with `filtered`,
+--- the pick they are for, only those Where to get upgrades' filters let
+--- through), and how easy it is.
 function UpgradeQuest.BestSource(sources, zone, tab, here, filtered)
     local best, bestEase
     for _, source in ipairs(sources or {}) do
         -- The auction house is no quest: it shows on Find Upgrades only.
         if source.kind ~= "auction" and (not tab or UpgradeQuest.TabOf(source) == tab) and UpgradeQuest.InZone(source, here)
-            and (not filtered or UpgradeQuest.WindowAllows(source)) then
+            and (not filtered or UpgradeQuest.WindowAllows(source, filtered)) then
             local ease = UpgradeQuest.Ease(source, zone)
             if not best or ease > bestEase then best, bestEase = source, ease end
         end
@@ -587,16 +588,13 @@ function UpgradeQuest:Choose(found, except, tab)
     local mostRep = { gain = 0, ease = 0 }
     -- The slots whose short list holds reputation gear.
     local crowded = {}
-    local off = ns.db and ns.db.finderSourcesOff
-    local repOff = type(off) == "table" and off.rep == true
     local function Look(slot, list, repToo)
         for _, pick in ipairs(list) do
             if pick.rep then crowded[slot] = true end
             if not pick.needs and not pick.remote and not pick.at and not WearWaits(pick)
                 and not skipped[pick.itemID]
-                and not (except and except[pick.itemID]) and (repToo or not pick.rep)
-                and not (repOff and pick.rep) then
-                local source, ease = self.BestSource(pick.sources, zone, tab, here, true)
+                and not (except and except[pick.itemID]) and (repToo or not pick.rep) then
+                local source, ease = self.BestSource(pick.sources, zone, tab, here, pick)
                 if source then
                     local worth = Worth(pick.result, pick.gain or 0, ease)
                     local top = pick.rep and mostRep or most
@@ -2752,7 +2750,8 @@ function UpgradeQuest.WhyText(quest)
 end
 
 --- The chips above the steps (card C): what the quest asks of you, each
---- { text, met }. Kept until the quest, level or a standing moves.
+--- { text, met }. Kept until the quest, the level, a standing or what is
+--- left of the quest's chain moves.
 local chipsKept = {}
 function UpgradeQuest:Chips(quest)
     if type(quest) ~= "table" then return {} end
@@ -2761,8 +2760,14 @@ function UpgradeQuest:Chips(quest)
     local level = player and player.level or 0
     local source = quest.source or {}
     local needs = finder and finder:Needs(quest.itemID)
+    local chained = source.kind == "quest" and source.questID and tonumber(source.chain) and source.chain > 0
+    local left = 0
+    if chained and finder then
+        local chain, unknown = finder:Chain(source.questID)
+        left = #chain + (unknown and 1 or 0)
+    end
     local key = table.concat({ tostring(quest.itemID), tostring(source.kind), tostring(level),
-        needs and tostring(needs.have) or "-" }, "|")
+        needs and tostring(needs.have) or "-", tostring(source.questID), left }, "|")
     if chipsKept.key == key then return chipsKept.list end
     local chips = {}
     -- The item's own level.
@@ -2776,12 +2781,7 @@ function UpgradeQuest:Chips(quest)
     if source.kind == "dungeon" and tonumber(source.minLevel) then
         chips[#chips + 1] = { text = L.Format("Dungeon from %d", source.minLevel), met = level >= source.minLevel }
     end
-    if source.kind == "quest" and source.questID and tonumber(source.chain) and source.chain > 0 then
-        local left = 0
-        if finder then
-            local chain, unknown = finder:Chain(source.questID)
-            left = #chain + (unknown and 1 or 0)
-        end
+    if chained then
         chips[#chips + 1] = { text = L.Format("Part of a %d quest chain", source.chain + 1),
             short = L.Format("part of a %d quest chain", source.chain + 1), met = left == 0 }
     end
@@ -2803,23 +2803,41 @@ local function Eligible(pick, skipped)
         and not skipped[pick.itemID]
 end
 
+--- The keys set in `set`, as one string: part of a kept answer's key, so
+--- the answer is worked out again once one is added or taken out.
+local function KeysOf(set)
+    if type(set) ~= "table" or next(set) == nil then return "" end
+    local keys = {}
+    for key, on in pairs(set) do
+        if on then keys[#keys + 1] = tostring(key) end
+    end
+    table.sort(keys)
+    return table.concat(keys, ",")
+end
+
+--- What WindowAllows reads, as one string.
+local function FiltersKey()
+    local db = ns.db or {}
+    return KeysOf(db.finderSourcesOff) .. "|" .. tostring(db.finderGetNow == true)
+        .. "|" .. tostring(UpgradeQuest:Sets("noDungeon") == true)
+end
+
 --- The next best upgrades for the quest's slot (card E), from the list the
---- finder already sorted: up to two { pick, source }, kept per scan.
+--- finder already sorted: up to two { pick, source }, kept until a new
+--- scan, or until a source box or what is ignored changes.
 local alsoKept = {}
 function UpgradeQuest:AlsoGood(quest)
     local finder = ns.Finder
     local found = finder and finder.latest
     if type(quest) ~= "table" or type(found) ~= "table" or type(found.all) ~= "table" then return {} end
-    local hidden = 0
-    for _ in pairs(self:Skipped()) do hidden = hidden + 1 end
-    local key = tostring(quest.itemID) .. "|" .. tostring(quest.slot) .. "|" .. hidden
-    if alsoKept.found == found and alsoKept.key == key then return alsoKept.list end
     local list, skipped = {}, self:Skipped()
+    local key = table.concat({ tostring(quest.itemID), tostring(quest.slot), KeysOf(skipped), FiltersKey() }, "|")
+    if alsoKept.found == found and alsoKept.key == key then return alsoKept.list end
     local zone = found.player and found.player.zone
     for _, pick in ipairs(found.all[quest.slot] or {}) do
         if #list >= 2 then break end
         if pick.itemID ~= quest.itemID and Eligible(pick, skipped) then
-            local source = self.BestSource(pick.sources, zone, nil, nil, true)
+            local source = self.BestSource(pick.sources, zone, nil, nil, pick)
             if source then list[#list + 1] = { pick = pick, source = source } end
         end
     end
@@ -2837,14 +2855,16 @@ UpgradeQuest.RATINGS = {
 
 --- How the gear worn stands against the upgrades waiting (card I), from
 --- the finder's last scan: { score (0 to 100), rating, index, waiting },
---- or nil before a scan. Kept per scan, so a redraw works nothing out.
+--- or nil before a scan. Kept until a new scan or until what is ignored
+--- changes, so a redraw works nothing out.
 local ratingKept = {}
 function UpgradeQuest:GearRating()
     local finder = ns.Finder
     local found = finder and finder.latest
     if type(found) ~= "table" or type(found.all) ~= "table" then return nil end
-    if ratingKept.found == found then return ratingKept.value end
     local skipped = self:Skipped()
+    local ignored = KeysOf(skipped)
+    if ratingKept.found == found and ratingKept.ignored == ignored then return ratingKept.value end
     local slots, sum, waiting = 0, 0, 0
     for slot = 1, 19 do
         if slot ~= 4 and slot ~= 19 then
@@ -2869,7 +2889,7 @@ function UpgradeQuest:GearRating()
     for i, rating in ipairs(self.RATINGS) do
         if rating.below and value < rating.below then index = i break end
     end
-    ratingKept.found = found
+    ratingKept.found, ratingKept.ignored = found, ignored
     ratingKept.value = { score = math.floor(value * 100 + 0.5), rating = self.RATINGS[index], index = index,
         waiting = waiting, level = found.player and found.player.level }
     return ratingKept.value

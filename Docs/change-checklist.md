@@ -424,3 +424,19 @@ Check: The switch guards only its own output. Anything else the same code
   brings (a banner, a sound, a mark) still comes with this switch off.
 Why: With Upgrades in Chat off, the bags were never looked at, so the
   Upgrade Banner never showed either (2026-12-25).
+
+## A row's own copy of a pick
+Lines: row\.pick = |RowPick|copy\.sources
+Check: A list row that holds a pick for later clicks gets it from
+  `FinderUI.RowPick`, which copies every field `UpgradeQuest.CanFollow` and
+  the hovers read. A field added to a pick goes there too.
+Why: Three lists copied a pick by hand without `wear`, so gear that needs a
+  crafting skill you lack could be followed (2026-12-24).
+
+## An answer kept under a key
+Lines: [kK]ept\.key|[kK]ey = table\.concat|FiltersKey
+Check: The key names everything the answer reads: the boxes on and off, the
+  ignored gear, the chain steps left. An answer read from a tooltip is kept
+  only when every line could be read.
+Why: Also Good, the gear rating, the quest chain chip and a school damage
+  read all showed an old answer until something else changed (2026-12-24).

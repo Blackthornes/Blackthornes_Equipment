@@ -42,6 +42,7 @@ local MOST_STEPS = 14
 local MOST_ROWS = 16
 local MOST_ALSO = 2
 local WHEEL = 3
+local DAY = 24 * 60 * 60
 
 local DONE_ICON = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
 local TURN_IN_ICON = [[Interface\GossipFrame\ActiveQuestIcon]]
@@ -79,16 +80,25 @@ function Tab:SetView(view)
 end
 
 --- The upgrades finished: the upgrade quest's (kept from this version on)
---- and the tracker's, the newest first, one line an item and day.
+--- and the tracker's, the newest first. Both can note the same upgrade, a
+--- moment apart: one finished within a day of another line for the same
+--- item is that same upgrade.
 function Tab.DoneLines()
     local lines, seen = {}, {}
+    local function Listed(itemID, at)
+        for _, other in ipairs(seen[itemID] or {}) do
+            if math.abs(other - at) < DAY then return true end
+        end
+        return false
+    end
     local function Add(list, hunt)
         for _, done in ipairs(list or {}) do
             if type(done) == "table" and done.itemID then
-                local key = tostring(done.itemID) .. "|" .. tostring(math.floor((tonumber(done.done) or 0) / 60))
-                if not seen[key] then
-                    seen[key] = true
-                    lines[#lines + 1] = { itemID = done.itemID, link = done.link, at = tonumber(done.done) or 0,
+                local at = tonumber(done.done) or 0
+                if not Listed(done.itemID, at) then
+                    seen[done.itemID] = seen[done.itemID] or {}
+                    table.insert(seen[done.itemID], at)
+                    lines[#lines + 1] = { itemID = done.itemID, link = done.link, at = at,
                         gain = done.gain, hunt = hunt }
                 end
             end
