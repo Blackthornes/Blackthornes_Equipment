@@ -265,6 +265,37 @@ S.ITEMS[1110], S.NPCS[3] = nil, nil
 Finder:SourcesMoved()
 
 --------------------------------------------------------------------------------
+-- 6. One table for each boss and rate, however many items drop there
+--------------------------------------------------------------------------------
+
+do
+    local dungeons, bosses, seen = S.DUNGEONS, S.BOSSES, S.FOREVER
+    S.DUNGEONS = { [1] = { "The Deadmines", 10, 20, "Westfall", "", false } }
+    S.BOSSES = { [1] = { "Edwin VanCleef", 1 } }
+    S.FOREVER = { [1203] = { { "Edwin VanCleef", 1, 0 } }, [1204] = { { "Edwin VanCleef", 1, 35 } } }
+    for id = 1201, 1204 do S.ITEMS[id] = { 15, 15, 0, 0, 0, d = { 1, 20 } } end
+    S.ITEMS[1205] = { 15, 15, 0, 0, 0 }
+    S.ITEMS[1206] = { 15, 15, 0, 0, 0 }
+    Finder:SourcesMoved()
+    local function From(itemID) return Finder:SourcesFor(itemID, Finder:Player()) end
+    local plain, confirmed = From(1201)[1], From(1203)[1]
+    suite.check("two items off one boss at one rate share its place",
+        plain ~= nil and rawequal(plain, From(1202)[1]))
+    suite.check("a drop seen in game is marked", confirmed.forever == true and confirmed.chance == 20)
+    suite.check("with its own rate where there is one", From(1204)[1].chance == 35 and #From(1204) == 1)
+    suite.check("and the other items' place is not marked", plain.forever == nil and plain.chance == 20)
+    suite.check("items with nowhere share one empty list",
+        #From(1205) == 0 and rawequal(From(1205), From(1206)))
+    S.DUNGEONS[1][4] = "Duskwood"
+    Finder:SourcesMoved()
+    suite.check("a dungeon's row that changed makes a new place",
+        From(1201)[1].zone == "Duskwood" and plain.zone == "Westfall")
+    for id = 1201, 1206 do S.ITEMS[id] = nil end
+    S.DUNGEONS, S.BOSSES, S.FOREVER = dungeons, bosses, seen
+    Finder:SourcesMoved()
+end
+
+--------------------------------------------------------------------------------
 -- 4. A sliced scan rests while it walks the item table
 --------------------------------------------------------------------------------
 

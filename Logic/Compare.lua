@@ -77,6 +77,7 @@ local scores = setmetatable({}, { __mode = "k" })
 function Compare:ScoreOf(link, weights)
     local kept = type(weights) == "table" and type(link) == "string" and scores[weights]
     local held = kept and kept[link]
+    if type(held) == "number" then return held, 0, 0 end
     if held then return held[1], held[2], held[3] end
 
     local raw = Items:Stats(link)
@@ -105,7 +106,8 @@ function Compare:ScoreOf(link, weights)
             kept = {}
             scores[weights] = kept
         end
-        kept[link] = { score, hit, hitValue }
+        -- Most gear has no hit: its score is kept as a plain number.
+        kept[link] = (hit == 0 and hitValue == 0) and score or { score, hit, hitValue }
     end
     return score, hit, hitValue
 end
@@ -276,31 +278,42 @@ local function OutfitHit(self, weights, current)
     return more
 end
 
---- The hit cap, worked out for these weights: a function that takes an
---- item's hit (percent) and what that hit added to its score, and the worn
---- hit it would replace, and gives back how much to take off its score.
+--- What the hit cap leaves for these weights once `wornHit` comes off: the
+--- hit left without it, the cap, and the cap for two weapons (nil with one).
 --- Nil when the spec weighs no hit or the client says nothing.
-function Compare:HitCapFor(weights, wornHit)
+local function HitRoom(self, weights, wornHit)
     local kind = Weights.HitKind(weights)
     if not kind then return nil end
     local current = self:CurrentHit(kind)
     if not current then return nil end
     current = math.max(0, current + OutfitHit(self, weights, current))
     local cap = self:HitCap(kind)
-    local dualCap = kind == "melee" and DualWielding() and self.DUAL_WIELD_CAP or nil
-    local base = current - (wornHit or 0)
-    return function(hit, hitValue)
-        if not hit or hit <= 0 or not hitValue or hitValue <= 0 then return 0 end
-        local counts = Compare.HitThatCounts(hit, base, cap, dualCap, self.DUAL_WIELD_PAST_CAP)
-        return hitValue * (1 - counts / hit)
-    end
+    return current - (wornHit or 0), cap, kind == "melee" and DualWielding() and self.DUAL_WIELD_CAP or nil
+end
+
+--- How much to take off a score for hit past the cap.
+local function Lost(self, base, cap, dualCap, hit, hitValue)
+    if not hit or hit <= 0 or not hitValue or hitValue <= 0 then return 0 end
+    local counts = Compare.HitThatCounts(hit, base, cap, dualCap, self.DUAL_WIELD_PAST_CAP)
+    return hitValue * (1 - counts / hit)
+end
+
+--- The hit cap, worked out for these weights: a function that takes an
+--- item's hit (percent) and what that hit added to its score, and the worn
+--- hit it would replace, and gives back how much to take off its score.
+--- Nil when the spec weighs no hit or the client says nothing.
+function Compare:HitCapFor(weights, wornHit)
+    local base, cap, dualCap = HitRoom(self, weights, wornHit)
+    if not base then return nil end
+    return function(hit, hitValue) return Lost(self, base, cap, dualCap, hit, hitValue) end
 end
 
 --- Score and the score to beat with hit past the cap taken off both.
 local function Capped(self, weights, score, hit, hitValue, against, wornHit, wornValue)
-    local lose = self:HitCapFor(weights, wornHit)
-    if not lose then return score, against, false end
-    local off, wornOff = lose(hit, hitValue), lose(wornHit, wornValue)
+    local base, cap, dualCap = HitRoom(self, weights, wornHit)
+    if not base then return score, against, false end
+    local off = Lost(self, base, cap, dualCap, hit, hitValue)
+    local wornOff = Lost(self, base, cap, dualCap, wornHit, wornValue)
     return score - off, math.max(0, (against or 0) - wornOff), off > 0 or wornOff > 0, off - wornOff
 end
 Compare.Capped = Capped
@@ -415,14 +428,26 @@ end
 
 --- Every slot a swap would empty: a two-hander empties the off hand too,
 --- and an off-hand item beside a worn two-hander takes the main hand off.
+-- The lists are made once and shared by every verdict. Read only.
+local ONE_SLOT, WITH_OFF_HAND, WITH_MAIN_HAND = {}, {}, { 17, 16 }
+
 local function ReplacedSlots(equipLoc, slot, shieldTank)
-    local slots = { slot }
     if equipLoc == "INVTYPE_2HWEAPON" then
-        slots[2] = 17
+        local slots = WITH_OFF_HAND[slot]
+        if not slots then
+            slots = { slot, 17 }
+            WITH_OFF_HAND[slot] = slots
+        end
+        return slots
     elseif slot == 17 and not shieldTank then
         local mainHand = Items:Equipped(16)
         local mainInfo = mainHand and Items:Info(mainHand)
-        if mainInfo and mainInfo.equipLoc == "INVTYPE_2HWEAPON" then slots[2] = 16 end
+        if mainInfo and mainInfo.equipLoc == "INVTYPE_2HWEAPON" then return WITH_MAIN_HAND end
+    end
+    local slots = ONE_SLOT[slot]
+    if not slots then
+        slots = { slot }
+        ONE_SLOT[slot] = slots
     end
     return slots
 end
@@ -438,15 +463,39 @@ function Compare.WornLinks(slots)
     return links
 end
 
+-- The last list of worn links made for each list of slots.
+local lastLinks = setmetatable({}, { __mode = "k" })
+
+--- WornLinks for a verdict: the list the last verdict on these slots got,
+--- while the same gear is in them. A list is never changed once made, so an
+--- older verdict keeps what it was judged against. Read only.
+local function SharedLinks(slots)
+    local kept = lastLinks[slots]
+    if kept then
+        local count, same = 0, true
+        for _, slot in ipairs(slots) do
+            local worn = Items:Equipped(slot)
+            if worn then
+                count = count + 1
+                if kept[count] ~= worn then same = false break end
+            end
+        end
+        if same and kept[count + 1] == nil then return kept end
+    end
+    kept = Compare.WornLinks(slots)
+    lastLinks[slots] = kept
+    return kept
+end
+
 --- Fold in what the worn sets' bonuses gain or lose by the swap
---- (Logic/ItemSets.lua). Nothing changes when no set is touched.
-local function WithSets(link, slots, weights, score, against, result)
+--- (Logic/ItemSets.lua). Nothing changes when no set is touched. The third
+--- return is the change, nil when no set was.
+local function WithSets(link, slots, weights, score, against)
     local sets = ns.ItemSets
     if not (sets and sets.Apply) then return score, against end
     local ok, newScore, newAgainst, change = pcall(sets.Apply, sets, link, slots, weights, score, against)
     if not ok or type(newScore) ~= "number" or type(newAgainst) ~= "number" then return score, against end
-    if result then result.setChange = change end
-    return newScore, newAgainst
+    return newScore, newAgainst, change
 end
 Compare.WithSets = WithSets
 
@@ -540,6 +589,14 @@ function Compare:ClassAllows(class, link)
     return false
 end
 
+-- A verdict grew field by field, each step a bigger table and the old one
+-- thrown away: each is made in one go, once all of it is known.
+local function CantUse(class, specName, field, value)
+    local result = { className = class, specName = specName, verdict = "cantuse" }
+    if field then result[field] = value end
+    return result
+end
+
 --- The verdict on one item for this character.
 --
 -- @return nil when the item is not gear this addon judges, or its details are
@@ -565,10 +622,8 @@ function Compare:Judge(link, only)
     if not weights then return nil end
 
     local class = Weights:PlayerClass()
-    local result = {
-        className = class,
-        specName = Weights:SpecName(class, spec),
-    }
+    local specName = Weights:SpecName(class, spec)
+    local train, untrained
 
     local usable, fromLevel = Weights:CanUse(class, info.classID, info.subclassID, info.equipLoc)
     -- Gear limited to other classes ("Classes: Hunter") is not for it.
@@ -583,23 +638,20 @@ function Compare:Judge(link, only)
             fromLevel = math.max(fromLevel or 0, learns)
             -- Old enough and still the client says no: it has to be
             -- trained first, so it is not an upgrade that can be worn now.
-            if (Items:PlayerLevel() or 0) >= learns then result.train = L["Dual Wield"] end
+            if (Items:PlayerLevel() or 0) >= learns then train = L["Dual Wield"] end
         else
             usable = false
         end
     end
     if not usable then
-        result.verdict = "cantuse"
-        return result
+        return CantUse(class, specName)
     end
 
     -- Armor of a kind learned later, far off yet: not for it until close,
     -- so it isn't kept in the bags for many levels.
     if info.classID == 4 and fromLevel
         and (Items:PlayerLevel() or 0) < fromLevel - Compare.LATER_ARMOR_WITHIN then
-        result.verdict = "cantuse"
-        result.laterArmor = fromLevel
-        return result
+        return CantUse(class, specName, "laterArmor", fromLevel)
     end
 
     -- Best Armor Only, ticked on this character: lighter armor than the
@@ -608,18 +660,14 @@ function Compare:Judge(link, only)
     if self.BestArmorOnly() and Weights:IsLighterArmor(class, Items:PlayerLevel(),
         info.classID, info.subclassID, info.equipLoc,
         Weights.WornArmorRank(SLOTS[info.equipLoc])) then
-        result.verdict = "cantuse"
-        result.lighterArmor = true
-        return result
+        return CantUse(class, specName, "lighterArmor", true)
     end
 
     -- Judged as a spec that tanks with a one-hander and a shield
     -- (Protection): a two-hander is not for it (no tooltip line of its own).
     local shieldTank = Weights:ShieldTank(class, spec)
     if shieldTank and info.equipLoc == "INVTYPE_2HWEAPON" then
-        result.verdict = "cantuse"
-        result.tankTwoHand = true
-        return result
+        return CantUse(class, specName, "tankTwoHand", true)
     end
 
     -- A weapon whose skill is not trained yet is still an upgrade, but one
@@ -631,62 +679,75 @@ function Compare:Judge(link, only)
         local skill, subclassID = skills:Untrained(link)
         if skill then
             if skills:IsHidden(subclassID) then
-                result.verdict = "cantuse"
-                result.ignoredSkill = skill
+                local result = CantUse(class, specName, "ignoredSkill", skill)
+                result.train = train
                 return result
             end
-            result.skill = skill
+            untrained = skill
         end
     end
 
     local playerLevel = Items:PlayerLevel()
     local needs = math.max(info.minLevel or 0, fromLevel or 0)
-    if playerLevel and needs > playerLevel then
-        result.level = needs
-    end
+    local later = playerLevel and needs > playerLevel and needs or nil
 
     local score, hit, hitValue = self:ScoreOf(link, weights)
     if not score then return nil end
 
     local against, empty, equipped, slot, wornHit, wornValue = self:Against(link, info.equipLoc, weights, shieldTank, only)
     if against == nil then return nil end
-    result.slot = slot
     if equipped then
-        result.verdict = "equipped"
+        local result = { className = class, specName = specName, slot = slot, verdict = "equipped" }
+        if train then result.train = train end
+        if untrained then result.skill = untrained end
+        if later then result.level = later end
         return result
     end
 
     -- Hit past the cap counts for less, on this item and on what it replaces.
-    score, against, result.hitCapped, result.hitLost = Capped(self, weights, score, hit, hitValue, against, wornHit, wornValue)
+    local hitCapped, hitLost, setChange
+    score, against, hitCapped, hitLost = Capped(self, weights, score, hit, hitValue, against, wornHit, wornValue)
     -- A set bonus the swap would finish counts for it, one it would break
     -- counts against it.
     local replaced = ReplacedSlots(info.equipLoc, slot, shieldTank)
-    score, against = WithSets(link, replaced, weights, score, against, result)
-    result.score, result.against, result.empty = score, against, empty
-    -- Kept for Why It's Better (Compare:Why), worked out only when shown.
-    -- Which of them is the off hand's, going on and coming off.
-    result.weights, result.replaced = weights, Compare.WornLinks(replaced)
-    result.goesOff = slot == 17 and "item" or nil
-    result.comesOff = (slot == 17 or replaced[2] == 17) and Items:Equipped(17) or nil
+    score, against, setChange = WithSets(link, replaced, weights, score, against)
 
+    local verdict, percent
     if empty then
-        result.verdict = "upgrade"
+        verdict = "upgrade"
     elseif against > 0 then
-        result.percent = (score - against) / against * 100
-        if math.abs(result.percent) < SAME_WITHIN then
-            result.verdict = "same"
-        elseif result.percent > 0 then
-            result.verdict = "upgrade"
+        percent = (score - against) / against * 100
+        if math.abs(percent) < SAME_WITHIN then
+            verdict = "same"
+        elseif percent > 0 then
+            verdict = "upgrade"
         else
-            result.verdict = "downgrade"
+            verdict = "downgrade"
         end
     elseif score > against then
         -- The worn item scores nothing (a plain shirt-like piece), so any
         -- stats at all are better; there is no percentage to give.
-        result.verdict = "upgrade"
+        verdict = "upgrade"
     else
-        result.verdict = "same"
+        verdict = "same"
     end
+
+    local result = {
+        className = class, specName = specName, slot = slot, verdict = verdict,
+        score = score, against = against, empty = empty, percent = percent, hitCapped = hitCapped,
+        -- Kept for Why It's Better (Compare:Why), worked out only when shown.
+        weights = weights, replaced = SharedLinks(replaced),
+    }
+    -- The rest most verdicts have not got: left out, since a field set to
+    -- nothing takes room too.
+    if hitLost then result.hitLost = hitLost end
+    if setChange then result.setChange = setChange end
+    if train then result.train = train end
+    if untrained then result.skill = untrained end
+    if later then result.level = later end
+    -- Which of them is the off hand's, going on and coming off.
+    if slot == 17 then result.goesOff = "item" end
+    if slot == 17 or replaced[2] == 17 then result.comesOff = Items:Equipped(17) or nil end
 
     return Skip(result)
 end

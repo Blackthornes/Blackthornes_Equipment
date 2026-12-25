@@ -334,8 +334,16 @@ end
 --- data does not have is named in the second return, by its title, so the
 --- player can still be told to do it.
 function Finder:Chain(questID)
-    local chain, unknown, seen = {}, nil, { [questID] = true }
+    local chain = {}
     local holds = type(ns.Sources.HOLD) == "table" and ns.Sources.HOLD or {}
+    -- Most quests need nothing first: answered without the walk below.
+    local own = Finder.QuestRow(questID)
+    if not own then return chain, nil end
+    local needs = type(ns.Sources.NEEDS) == "table" and ns.Sources.NEEDS[questID]
+    if not needs and not own.p and not holds[questID] then
+        return chain, (own[10] or "") ~= "" and own[10] or nil
+    end
+    local unknown, seen = nil, { [questID] = true }
     local function Walk(id, depth)
         local quest = Finder.QuestRow(id)
         if not quest or depth > CHAIN_MOST or #chain >= CHAIN_MOST then return end
@@ -366,6 +374,13 @@ function Finder:Chain(questID)
     return chain, unknown
 end
 
+--- The side a dungeon quest list gives a quest, or nil.
+local function ListedSide(list, questID)
+    local row = type(list) == "table" and list[questID]
+    if type(row) == "table" and (row[5] == "A" or row[5] == "H") then return row[5] end
+    return nil
+end
+
 --- The side a quest is kept to by the shipped data: "A", "H", or nil when
 --- either side can take it or nothing says. Classic's race bits first,
 --- then the dungeon quest lists, then Data/QuestSides.lua. A learned row's
@@ -380,27 +395,32 @@ function Finder.QuestSide(questID)
         if alliance and not horde then return "A" end
         if horde and not alliance then return "H" end
     end
-    for _, list in ipairs({ ns.DUNGEON_QUESTS, ns.FOREVER_DUNGEON_QUESTS }) do
-        local row = type(list) == "table" and list[questID]
-        if type(row) == "table" and (row[5] == "A" or row[5] == "H") then return row[5] end
-    end
+    local listed = ListedSide(ns.DUNGEON_QUESTS, questID) or ListedSide(ns.FOREVER_DUNGEON_QUESTS, questID)
+    if listed then return listed end
     local side = type(ns.QUEST_SIDES) == "table" and ns.QUEST_SIDES[questID]
     if side == "A" or side == "H" then return side end
     return nil
 end
 
 --- The quests before a quest, for the side walk: all it needs first, and
---- the one before it on a dungeon quest list.
+--- the one before it on a dungeon quest list. Nil for none, as for most.
+local function ListedBefore(list, questID)
+    local row = type(list) == "table" and list[questID]
+    local prev = type(row) == "table" and tonumber(row[12])
+    return prev and prev > 0 and prev or nil
+end
+
 local function QuestsBefore(questID)
     local quest = ns.Sources.QUESTS[questID]
+    local needs = type(ns.Sources.NEEDS) == "table" and ns.Sources.NEEDS[questID]
+    local one = ListedBefore(ns.DUNGEON_QUESTS, questID)
+    local two = ListedBefore(ns.FOREVER_DUNGEON_QUESTS, questID)
+    if not (needs or one or two or (quest and quest.p)) then return nil end
     local before = {}
-    for _, id in ipairs(Finder.QuestsFirst(questID, quest) or {}) do before[#before + 1] = id end
+    for _, id in ipairs(needs or {}) do before[#before + 1] = id end
     if quest and quest.p then before[#before + 1] = quest.p end
-    for _, list in ipairs({ ns.DUNGEON_QUESTS, ns.FOREVER_DUNGEON_QUESTS }) do
-        local row = type(list) == "table" and list[questID]
-        local prev = type(row) == "table" and tonumber(row[12])
-        if prev and prev > 0 then before[#before + 1] = prev end
-    end
+    before[#before + 1] = one
+    before[#before + 1] = two
     return before
 end
 
@@ -409,7 +429,11 @@ end
 --- Alliance's too. True when the side cannot be read.
 function Finder.SideOpenTo(questID, faction)
     if faction ~= "A" and faction ~= "H" then return true end
-    local seen, queue, depth = {}, { questID }, 0
+    local own = Finder.QuestSide(questID)
+    if own and own ~= faction then return false end
+    local queue = QuestsBefore(questID)
+    if not queue then return true end
+    local seen, depth = { [questID] = true }, 1
     while #queue > 0 and depth <= CHAIN_MOST do
         local nextQueue = {}
         for _, id in ipairs(queue) do
@@ -417,7 +441,7 @@ function Finder.SideOpenTo(questID, faction)
                 seen[id] = true
                 local side = Finder.QuestSide(id)
                 if side and side ~= faction then return false end
-                for _, before in ipairs(QuestsBefore(id)) do nextQueue[#nextQueue + 1] = before end
+                for _, before in ipairs(QuestsBefore(id) or {}) do nextQueue[#nextQueue + 1] = before end
             end
         end
         queue, depth = nextQueue, depth + 1
@@ -433,11 +457,10 @@ end
 function Finder:QuestOpenTo(questID, player)
     if not player then return false end
     if not Finder.SideOpenTo(questID, player.faction) then return false end
-    local seen = {}
     local quest = ns.Sources.QUESTS[questID]
+    -- The count ends a chain that runs in a circle.
     for _ = 1, CHAIN_MOST + 1 do
-        if not quest or seen[quest] then break end
-        seen[quest] = true
+        if not quest then break end
         if not Finder.Allows(quest[4] or 0, player.raceBit or 0)
             or not Finder.Allows(quest[5] or 0, player.classBit or 0) then
             return false
@@ -695,6 +718,45 @@ end
 -- move by themselves and are laid on fresh at each ask. An item with a
 -- done quest left out is never kept, as for the "nowhere" list.
 local BLOCKED = {}
+-- The list every item with nowhere to get it shares. Read only.
+local NOWHERE = {}
+
+-- One table for each boss, rate and "seen on Forever", shared by every item
+-- that drops there: a warlock's 2,750 dungeon places were 770 different
+-- ones (2026-12-25). [dungeon][boss][rate] = place. Read only: a place is
+-- never changed once made. The inner tables hold it weakly, so one no kept
+-- list or scan shows is let go.
+local drops = {}
+local WEAK = { __mode = "v" }
+
+--- The shared place for a drop. Every field is looked at before a kept
+--- one is handed back, so data laid in since makes a new one.
+local function DropPlace(name, dungeon, low, high, zone, raid, chance, forever)
+    local bosses = drops[dungeon]
+    if not bosses then
+        bosses = {}
+        drops[dungeon] = bosses
+    end
+    local rates = bosses[name]
+    if not rates then
+        rates = setmetatable({}, WEAK)
+        bosses[name] = rates
+    end
+    -- Below 0 for a drop seen on Forever, so the two never take turns.
+    local rate = forever and -1 - (chance or 0) or chance or 0
+    local kept = rates[rate]
+    if kept and kept.name == name and kept.dungeon == dungeon and kept.minLevel == low and kept.maxLevel == high
+        and kept.zone == zone and kept.raid == raid and kept.chance == chance and kept.forever == forever then
+        return kept
+    end
+    kept = {
+        kind = "dungeon", name = name, dungeon = dungeon, minLevel = low, maxLevel = high,
+        zone = zone, raid = raid, chance = chance,
+    }
+    if forever then kept.forever = true end
+    rates[rate] = kept
+    return kept
+end
 
 --- An item's vendor, quest and dungeon places for this character, worked
 --- out from the data: a list, whether a done quest was left out, and true
@@ -766,18 +828,14 @@ function Finder:PlacesFor(itemID, player)
         end
     end
 
-    local drops = item.d or NONE
-    for i = 1, #drops, 2 do
-        local boss = S.BOSSES[drops[i]]
+    local list = item.d or NONE
+    for i = 1, #list, 2 do
+        local boss = S.BOSSES[list[i]]
         local dungeon = boss and not Finder.RAIDS_NOT_OPEN[boss[2]] and S.DUNGEONS[boss[2]]
         if dungeon and dungeon[2] <= player.level
             and (dungeon[5] == "" or dungeon[5] == player.faction) then
-            found[#found + 1] = {
-                kind = "dungeon", name = boss[1], dungeon = dungeon[1],
-                minLevel = dungeon[2], maxLevel = dungeon[3], zone = dungeon[4],
-                raid = dungeon[6] or false,
-                chance = drops[i + 1],
-            }
+            found[#found + 1] = DropPlace(boss[1], dungeon[1], dungeon[2], dungeon[3], dungeon[4],
+                dungeon[6] or false, list[i + 1])
         end
     end
 
@@ -790,20 +848,20 @@ function Finder:PlacesFor(itemID, player)
             and (dungeon[5] == "" or dungeon[5] == player.faction) then
             local rate = drop[3] > 0 and drop[3] or nil
             local match
-            for _, source in ipairs(found) do
+            for index, source in ipairs(found) do
                 if source.kind == "dungeon" and source.name:lower() == drop[1]:lower() then
-                    match = source
+                    match = index
                 end
             end
             if match then
-                match.forever = true
-                match.chance = rate or match.chance
+                -- The place is shared with other items: another takes its
+                -- spot in this item's list.
+                local was = found[match]
+                found[match] = DropPlace(was.name, was.dungeon, was.minLevel, was.maxLevel, was.zone,
+                    was.raid, rate or was.chance, true)
             else
-                found[#found + 1] = {
-                    kind = "dungeon", name = drop[1], dungeon = dungeon[1],
-                    minLevel = dungeon[2], maxLevel = dungeon[3], zone = dungeon[4],
-                    raid = dungeon[6] or false, chance = rate, forever = true,
-                }
+                found[#found + 1] = DropPlace(drop[1], dungeon[1], dungeon[2], dungeon[3], dungeon[4],
+                    dungeon[6] or false, rate, true)
             end
         end
     end
@@ -812,7 +870,8 @@ function Finder:PlacesFor(itemID, player)
 end
 
 --- The places kept for this character as it is now, by item ID:
---- { list, doneQuest } or BLOCKED. Dropped with Finder:NoSources.
+--- a list, BLOCKED, or false for one the data has no row for. Dropped
+--- with Finder:NoSources.
 function Finder:KeptPlaces(player)
     self:NoSources(player)
     local kept = self.noSources
@@ -839,12 +898,14 @@ end
 function Finder:SourcesFor(itemID, player)
     local places = self:KeptPlaces(player)
     local entry = places[itemID]
+    local doneQuest = false
     if entry == nil then
-        local list, doneQuest, blocked = self:PlacesFor(itemID, player)
+        local list, done, blocked = self:PlacesFor(itemID, player)
+        doneQuest = done
         if blocked then
             entry = BLOCKED
         elseif list then
-            entry = { list, doneQuest }
+            entry = list[1] and list or NOWHERE
         else
             entry = false
         end
@@ -868,7 +929,7 @@ function Finder:SourcesFor(itemID, player)
         return only
     end
 
-    local found, doneQuest = entry[1], entry[2]
+    local found = entry
     for _, source in ipairs(found) do
         if source.kind == "vendor" then FreshVendor(source, itemID) end
     end
@@ -1018,8 +1079,9 @@ end
 
 --- One item as something to judge: { itemID, sources, needs, rep,
 --- wearable }, or nil when the class can never wear it or nothing is open
---- to the character that gives it.
-function Finder:Candidate(itemID, player, only)
+--- to the character that gives it. `into`, when given, is the table to
+--- answer in: a scan uses one for every item, since it copies what it keeps.
+function Finder:Candidate(itemID, player, only, into)
     -- Sorted once a session: never for this class or race, or a weapon
     -- the class has no skill for.
     local list = ns.GearList
@@ -1051,14 +1113,15 @@ function Finder:Candidate(itemID, player, only)
         sources = kept
     end
     if #sources == 0 then return nil end
-    return {
-        itemID = itemID, sources = sources, needs = self:Needs(itemID), rep = Finder.Rep(itemID),
-        wear = ns.Crafting and ns.Crafting.Wear and ns.Crafting:Wear(itemID) or nil,
-        -- Found a moment ago, so the scan need not ask again.
-        -- Only a yes is kept: an item still loading is asked
-        -- about again when the scan reaches it.
-        wearable = wearable == true or nil,
-    }
+    local wear = ns.Crafting and ns.Crafting.Wear and ns.Crafting:Wear(itemID) or nil
+    into = into or {}
+    into.itemID, into.sources, into.needs, into.rep, into.wear =
+        itemID, sources, self:Needs(itemID), Finder.Rep(itemID), wear
+    -- Found a moment ago, so the scan need not ask again.
+    -- Only a yes is kept: an item still loading is asked
+    -- about again when the scan reaches it.
+    into.wearable = wearable == true or nil
+    return into
 end
 
 --- The items worth judging for this character: in level range, with at least
@@ -1442,26 +1505,32 @@ local function Entry(self, link, best, result)
     local info = Items:Info(link)
     local slots = info and GroupOf(info.equipLoc)
     if not slots then return nil end
-    local entry = { best = best, result = result, slots = slots }
+    local hits, inSet
     local weights = Weights:ForPlayer()
     if weights and Weights.HitKind(weights) and result.verdict ~= "cantuse" then
         -- Gear with random rolls: any roll may carry hit.
-        entry.hit = best ~= nil or HitOf(link, weights) ~= 0
+        hits = best ~= nil or HitOf(link, weights) ~= 0
         for _, slot in ipairs(slots) do
-            if not entry.hit and HitOf(Items:Equipped(slot), weights) ~= 0 then entry.hit = true end
+            if not hits and HitOf(Items:Equipped(slot), weights) ~= 0 then hits = true end
         end
     end
     local sets = ns.ItemSets
     if sets and sets.SetOf then
         local ok, set = pcall(sets.SetOf, sets, link)
-        entry.set = not ok or set ~= nil
+        inSet = not ok or set ~= nil
         for _, slot in ipairs(slots) do
-            if not entry.set then
+            if not inSet then
                 local okWorn, wornSet = pcall(sets.SetOf, sets, Items:Equipped(slot))
-                entry.set = not okWorn or wornSet ~= nil
+                inSet = not okWorn or wornSet ~= nil
             end
         end
     end
+    -- Most verdicts lean on no hit and no set: only what is so is noted,
+    -- which keeps the table at its smallest.
+    local entry = { result = result, slots = slots, stamp = 0 }
+    if best then entry.best = best end
+    if hits then entry.hit = true end
+    if inSet then entry.set = true end
     entry.stamp = Stamp(self, entry)
     return entry
 end
@@ -1856,6 +1925,7 @@ function Finder:Build(only, ahead, pause, wide)
             end
         end
     end
+    local scratch = {}
     for _, itemID in ipairs(self:CandidateIDs(plan, wide and level or nil, pause)) do
         if pause then pause() end
         -- An item judged before keeps its verdict, even when the client has
@@ -1872,7 +1942,7 @@ function Finder:Build(only, ahead, pause, wide)
                 Finder.NotePair(pairNotes, itemID, entry.best, entry.result, pairNotes.dual)
             end
         else
-            candidate = self:Candidate(itemID, plan, only)
+            candidate = self:Candidate(itemID, plan, only, scratch)
             if candidate and pause then pause() end
         end
         local wearable = candidate and (kept or (not carried[itemID]
@@ -2287,15 +2357,24 @@ function Finder:CarriedSignature()
     local items = ns.Sources and ns.Sources.ITEMS or {}
     local forever = ns.Sources and ns.Sources.FOREVER or {}
     local crafts = ns.Crafts and ns.Crafts.ITEMS or {}
+    -- Three pages ask about the same bags on one bag event: once will do.
+    local held = Items.Held()
+    if held and held.carriedSignature then return held.carriedSignature end
     local seen, ids = {}, {}
-    for id in pairs(self:Carried()) do
-        if not seen[id] and (items[id] or forever[id] or crafts[id]) then
-            seen[id] = true
-            ids[#ids + 1] = id
+    for bag = 0, 4 do
+        for slot = 1, Items:BagSize(bag) do
+            local link = Items:InBag(bag, slot)
+            local id = link and tonumber(link:match("item:(%d+)"))
+            if id and not seen[id] and (items[id] or forever[id] or crafts[id]) then
+                seen[id] = true
+                ids[#ids + 1] = id
+            end
         end
     end
     table.sort(ids)
-    return table.concat(ids, ",")
+    local signature = table.concat(ids, ",")
+    if held then held.carriedSignature = signature end
+    return signature
 end
 
 --- Did the gear the finder could list in the bags change since `who` last

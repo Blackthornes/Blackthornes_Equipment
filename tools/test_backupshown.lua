@@ -73,10 +73,9 @@ ns.UI:Show()
 ns.GearWindow:ShowTab("gear")
 MyGear:Refresh()
 MyGear:PickSlot(3)
-local strip = MyGear.strip
 
 -- 1.
-suite.check("off at the start: no strip", strip and not strip:IsShown())
+suite.check("off at the start: no strip", MyGear.strip == nil)
 suite.check("off: no swords on the sword", not Marked(1))
 local advice = Butler:Advise("item:3", 0, 1)
 suite.check("off: Butler hears nothing new", advice and advice.backup == nil)
@@ -84,6 +83,7 @@ suite.check("off: Butler hears nothing new", advice and advice.backup == nil)
 -- 2.
 Backup:SetOn(true)
 MyGear:PickSlot(3)
+local strip = MyGear.strip
 suite.check("no room left under the figure: hidden, not over it", not strip:IsShown())
 -- The page's body is about 554 tall with cards over it (668 less cards and footer).
 MyGear.left:SetHeight(554)

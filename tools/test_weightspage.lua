@@ -41,6 +41,16 @@ local function Pick(dropdown, value)
     error("no option " .. tostring(value))
 end
 
+-- Every stat and weapon kind as a row: a row is made when first listed,
+-- so the ones no list has asked for yet are made here.
+local function EveryRow(page, order)
+    local rows = {}
+    for _, list in ipairs({ order, page.typeEntries }) do
+        for _, entry in ipairs(list) do rows[#rows + 1] = page:BuildRow(entry) end
+    end
+    return rows
+end
+
 local function Row(key)
     for _, row in ipairs(WeightsUI.rows) do
         if row.entry.key == key then return row end
@@ -49,9 +59,22 @@ end
 
 -- Which stats are listed.
 suite.check("a hunter sees agility", Row("agility"):IsShown())
-suite.check("but not spell power", not Row("spellPower"):IsShown())
+suite.check("but not spell power", Row("spellPower") == nil)
+local function Listed(list)
+    for _, row in ipairs(list) do if not row:IsShown() then return false end end
+    return #list > 0
+end
+suite.check("only the rows listed are made", Listed(WeightsUI.rows) and Listed(WeightsUI.typeRows)
+    and #WeightsUI.rows < #Weights.STAT_ORDER, #WeightsUI.rows)
 WeightsUI.allStats:GetScript("OnClick")(WeightsUI.allStats)
 suite.check("every stat shows them all", Row("spellPower"):IsShown())
+do
+    local inOrder = #WeightsUI.rows == #Weights.STAT_ORDER
+    for index, entry in ipairs(Weights.STAT_ORDER) do
+        inOrder = inOrder and WeightsUI.rows[index].entry == entry
+    end
+    suite.check("in the order of the list", inOrder, #WeightsUI.rows)
+end
 WeightsUI.allStats:GetScript("OnClick")(WeightsUI.allStats)
 suite.check("and unticking hides them again", not Row("spellPower"):IsShown())
 
@@ -156,7 +179,7 @@ for _, row in ipairs(WeightsUI.typeRows) do
 end
 suite.check("stats and weapon kinds both list", stats > 0 and kinds > 0, stats .. " " .. kinds)
 suite.check("the page is as tall as its longer list", WeightsUI.frame.fixedHeight >= math.max(stats, kinds) * 26)
-for _, row in ipairs(WeightsUI.rows) do
+for _, row in ipairs(EveryRow(WeightsUI, Weights.STAT_ORDER)) do
     local text = row.label:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     suite.check(row.entry.name .. " fits its label", row.label:GetWidth() >= #text * 6,
         row.label:GetWidth() .. " < " .. #text * 6)
@@ -249,12 +272,10 @@ for _, locale in ipairs({ "enUS", "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
     -- A name wraps to at most two lines in its row. The fake client counts
     -- bytes, so Russian and Chinese are left to the game.
     if locale ~= "ruRU" and locale ~= "zhCN" then
-        for _, list in ipairs({ page.rows, page.typeRows }) do
-            for _, row in ipairs(list) do
-                local text = row.label:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-                suite.check(locale .. ": " .. row.entry.key .. " fits two lines", #text * 6 <= row.label:GetWidth() * 2,
-                    #text * 6 .. " > " .. row.label:GetWidth() * 2)
-            end
+        for _, row in ipairs(EveryRow(page, here.Weights.STAT_ORDER)) do
+            local text = row.label:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+            suite.check(locale .. ": " .. row.entry.key .. " fits two lines", #text * 6 <= row.label:GetWidth() * 2,
+                #text * 6 .. " > " .. row.label:GetWidth() * 2)
         end
     end
     for _, row in ipairs(page.rows) do

@@ -71,10 +71,23 @@ local TIP_BY_ID = { "C_TooltipInfo.GetItemByID" }
 
 local scopes, held = 0, nil
 
+--- One of the shared tables (`bag`, `size`, `worn`, `stats`), or nil
+--- outside a piece of work. Made when first asked for: most pieces of work
+--- read no gear at all.
+local function Shared(what)
+    if not held then return nil end
+    local shared = held[what]
+    if not shared then
+        shared = {}
+        held[what] = shared
+    end
+    return shared
+end
+
 --- Start sharing reads. Every Open is matched by a Close.
 function Items.Open()
     scopes = scopes + 1
-    if scopes == 1 then held = { bag = {}, size = {}, worn = {}, stats = {} } end
+    if scopes == 1 then held = {} end
 end
 
 function Items.Close()
@@ -95,7 +108,7 @@ end
 --- Forget what was shared so far: the addon itself just moved gear (put a
 --- piece on), so the next read asks the game again.
 function Items.Forget()
-    if held then held = { bag = {}, size = {}, worn = {}, stats = {} } end
+    if held then held = {} end
 end
 
 --- The table shared for this piece of work, or nil outside one. Whoever
@@ -164,6 +177,42 @@ function Items.Hold(link)
     return Items.Talking() and Items.Cached(link) == false
 end
 
+-- One table for each kind of item, level and quality, shared by every link
+-- alike: [equipLoc][number made from the rest] = info. Read only.
+local alike = {}
+
+--- The table kept for these numbers, or nil with the key to keep one by.
+local function Alike(kinds, classID, subclassID, minLevel, quality)
+    local key = ((classID * 64 + subclassID) * 256 + minLevel) * 16 + quality
+    local kept = kinds[key]
+    if kept and kept.classID == classID and kept.subclassID == subclassID and kept.minLevel == minLevel
+        and kept.quality == quality then
+        return kept
+    end
+    return nil, key
+end
+
+local function InfoTable(equipLoc, classID, subclassID, minLevel, quality)
+    local kinds, key
+    if classID and subclassID and minLevel and quality then
+        kinds = alike[equipLoc]
+        if not kinds then
+            kinds = {}
+            alike[equipLoc] = kinds
+        end
+        -- In a pcall: a secret value raises when worked with, and then the
+        -- item gets a table of its own.
+        local ok, kept, new = pcall(Alike, kinds, classID, subclassID, minLevel, quality)
+        if ok and kept then return kept end
+        key = ok and new or nil
+    end
+    local info = {
+        equipLoc = equipLoc, classID = classID, subclassID = subclassID, minLevel = minLevel, quality = quality,
+    }
+    if key then kinds[key] = info end
+    return info
+end
+
 --- What kind of item a link is.
 -- @return a table { equipLoc, classID, subclassID, minLevel }, or nil when the
 --         client does not know the item yet. minLevel is nil until the item is
@@ -193,13 +242,8 @@ function Items:Info(link)
 
     if type(equipLoc) ~= "string" then return nil end
 
-    local info = {
-        equipLoc = equipLoc,
-        classID = tonumber(classID),
-        subclassID = tonumber(subclassID),
-        minLevel = name and tonumber(minLevel) or nil,
-        quality = name and tonumber(quality) or nil,
-    }
+    local info = InfoTable(equipLoc, tonumber(classID), tonumber(subclassID),
+        name and tonumber(minLevel) or nil, name and tonumber(quality) or nil)
     -- Kept only with its name in: until then the level it needs is missing.
     if name then infoOf[link] = info end
     return info
@@ -306,7 +350,7 @@ end
 --- it is asked once for a piece of work.
 function Items:HasStats(link)
     if type(link) ~= "string" then return false end
-    local shared = held and held.stats
+    local shared = Shared("stats")
     local known = shared and shared[link]
     if known ~= nil then return known end
     known = self:Stats(link) ~= nil
@@ -413,14 +457,18 @@ Items.SCHOOL_WORDS = {
 Items.SCHOOL_WORDS.esMX = Items.SCHOOL_WORDS.esES
 
 --- The client's language, or nil when it won't say.
+local function ReadLocale() return GetLocale() .. "" end
+
 local function Language()
-    local ok, locale = pcall(function() return GetLocale() .. "" end)
+    local ok, locale = pcall(ReadLocale)
     return ok and locale or nil
 end
 
 --- The client's own word for an Equip: line ("Anlegen:"), or nil.
+local function ReadEquipWord() return _G.ITEM_SPELL_TRIGGER_ONEQUIP .. "" end
+
 local function EquipWord()
-    local ok, word = pcall(function() return _G.ITEM_SPELL_TRIGGER_ONEQUIP .. "" end)
+    local ok, word = pcall(ReadEquipWord)
     return ok and word ~= "" and word or nil
 end
 
@@ -460,6 +508,10 @@ function Items.SchoolLine(text)
     return nil
 end
 
+-- The pattern made from the client's line, for as long as the line is the
+-- same: every line of every tooltip read asks for it.
+local healthFormat, healthPattern
+
 --- Health every 5 sec a line names ("Equip: Restores 3 health per 5 sec."),
 --- or nil. In the client's words when it has the line's format, so other
 --- languages match too; English otherwise.
@@ -467,9 +519,12 @@ function Items.HealthLine(text)
     if type(text) ~= "string" then return nil end
     local format = type(_G.ITEM_MOD_HEALTH_REGEN) == "string" and _G.ITEM_MOD_HEALTH_REGEN
         or "Restores %s health per 5 sec."
-    local pattern = format:gsub("%.$", ""):gsub("([%%%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
-        :gsub("%%%%s", "(%%d+)"):gsub("%%%%d", "(%%d+)")
-    local ok, amount = pcall(string.match, text, pattern)
+    if healthFormat ~= format then
+        healthPattern = format:gsub("%.$", ""):gsub("([%%%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
+            :gsub("%%%%s", "(%%d+)"):gsub("%%%%d", "(%%d+)")
+        healthFormat = format
+    end
+    local ok, amount = pcall(string.match, text, healthPattern)
     amount = ok and tonumber(amount)
     if amount then return "hp5", amount end
     return nil
@@ -477,13 +532,15 @@ end
 
 --- What one tooltip line says, inside a pcall: in an instance the text can
 --- be a secret value that raises when read.
+local function ReadLeft(line)
+    if type(line) ~= "table" then return nil end
+    local left = line.leftText
+    if type(left) ~= "string" then return nil end
+    return left .. ""
+end
+
 local function LineText(line)
-    local ok, text = pcall(function()
-        if type(line) ~= "table" then return nil end
-        local left = line.leftText
-        if type(left) ~= "string" then return nil end
-        return left .. ""
-    end)
+    local ok, text = pcall(ReadLeft, line)
     return ok and text or nil
 end
 
@@ -675,7 +732,7 @@ end
 
 --- What is really worn in an inventory slot right now, pole or not.
 function Items:WornNow(slot)
-    local shared = held and held.worn
+    local shared = Shared("worn")
     if shared then
         local known = shared[slot]
         if known ~= nil then return known or nil end
@@ -746,7 +803,7 @@ end
 --- The link of the item in a bag slot, or nil.
 function Items:InBag(bag, slot)
     if type(bag) ~= "number" or type(slot) ~= "number" then return nil end
-    local shared = held and held.bag
+    local shared = Shared("bag")
     if shared then
         local where = bag * 1000 + slot
         local known = shared[where]
@@ -758,10 +815,28 @@ function Items:InBag(bag, slot)
     return self.PlainLink(Call(BAG_LINK, bag, slot))
 end
 
+--- What the game says about a bag slot (how many, quality, bound), or nil.
+--- It makes a new table for each ask, so one piece of work asks once a slot.
+local function SlotInfo(bag, slot)
+    if not held or type(bag) ~= "number" or type(slot) ~= "number" then return (Call(SLOT_INFO, bag, slot)) end
+    local shared = held.info
+    if not shared then
+        shared = {}
+        held.info = shared
+    end
+    local where = bag * 1000 + slot
+    local known = shared[where]
+    if known == nil then
+        known = Call(SLOT_INFO, bag, slot) or false
+        shared[where] = known
+    end
+    return known or nil
+end
+
 --- The quality of the item in a bag slot (0 grey, 1 white, 2 green and up),
 --- or nil when the client cannot say.
 function Items:SlotQuality(bag, slot, link)
-    local info = Call(SLOT_INFO, bag, slot)
+    local info = SlotInfo(bag, slot)
     local ok, quality = pcall(function()
         if type(info) == "table" and type(info.quality) == "number" then return info.quality + 0 end
     end)
@@ -777,7 +852,7 @@ end
 
 --- Is the item in a bag slot soulbound? False when the client cannot say.
 function Items:SlotBound(bag, slot)
-    local info = Call(SLOT_INFO, bag, slot)
+    local info = SlotInfo(bag, slot)
     local ok, bound = pcall(function()
         if type(info) == "table" and info.isBound ~= nil then return info.isBound == true end
     end)
@@ -806,7 +881,7 @@ end
 
 --- How many slots a bag has (0 when there is no bag there).
 function Items:BagSize(bag)
-    local shared = held and bag ~= nil and held.size
+    local shared = bag ~= nil and Shared("size")
     if shared then
         local known = shared[bag]
         if known == nil then
@@ -843,7 +918,7 @@ end
 
 --- How many are in a bag slot (1 when the client cannot say).
 function Items:SlotCount(bag, slot)
-    local info = Call(SLOT_INFO, bag, slot)
+    local info = SlotInfo(bag, slot)
     if type(info) == "table" then return tonumber(info.stackCount) or 1 end
     local _, count = Call(OLD_SLOT_INFO, bag, slot)
     return tonumber(count) or 1
@@ -862,16 +937,42 @@ end
 --- both into every link (the ninth and tenth numbers after "item:"), so a
 --- link kept at level 45 is not the link the same piece has at 46 (bug
 --- pass, 2026-12-04). For anything kept by link across a level-up.
+-- "item", the ID, then the level ninth and the spec tenth after it. Cut out
+-- without a table for each link: every piece carried is asked about.
+local BEFORE_LEVEL = "^(" .. ("[^:]*:"):rep(9) .. ")[^:]*(.*)$"
+
 function Items.SteadyKey(link)
     local key = Items.LinkKey(link)
     if not key then return nil end
-    local fields = {}
-    for field in (key .. ":"):gmatch("([^:]*):") do fields[#fields + 1] = field end
-    -- "item", the ID, then the level ninth and the spec tenth after it.
-    if #fields < 10 then return key end
-    fields[10] = ""
-    if fields[11] then fields[11] = "" end
-    return table.concat(fields, ":")
+    local before, rest = key:match(BEFORE_LEVEL)
+    if not before then return key end
+    local after = rest:match("^:[^:]*(.*)$")
+    return after and (before .. ":" .. after) or before
+end
+
+-- The bags the game said changed (BAG_UPDATE names each one before
+-- BAG_UPDATE_DELAYED comes) since the last look, or nil when it said none.
+-- `movedBags.all` when it named one that could not be read.
+local movedBags
+-- [bag] = what it held at the last look, as a string, and its size then.
+local bagNotes, bagSizes = {}, {}
+-- When every bag was last read. All are read again after this many seconds
+-- whatever the game said, and on any look with no bag named.
+local allReadAt
+Items.ALL_BAGS_EVERY = 30
+
+--- BAG_UPDATE: only a carried bag counts. With none named, the next look
+--- reads them all.
+function Items:OnBagMoved(_, bag)
+    local ok, carried = pcall(function() return bag >= 0 and bag <= 4 and bag % 1 == 0 end)
+    if ok and not carried then return end
+    movedBags = movedBags or {}
+    if ok then movedBags[bag] = true else movedBags.all = true end
+end
+
+local function Clock()
+    local ok, now = pcall(rawget(_G, "GetTime") or error)
+    return ok and tonumber(now) or nil
 end
 
 --- Everything in the bags with how many, ammo without its count, as one
@@ -879,25 +980,45 @@ end
 --- While a fishing pole is in hand, it reads as still in the bags where its
 --- weapon now lies, and the off hand taken off for it as still worn: the
 --- swap is no change.
+--- Asking the game how many are in a slot makes a table each time, so only
+--- the bags that changed are read again.
 function Items:BagSignature()
-    local parts = {}
     local inHand, pole = self:PoleInHand()
     local under = inHand and self:WeaponsUnderPole()
-    local main = under and Items.LinkKey(under.main)
-    local off = under and type(under.off) == "string" and Items.LinkKey(under.off) or nil
+    local now = Clock()
+    -- The pole's stand-ins can lie in any bag, so then every bag is read.
+    local all = under or not movedBags or movedBags.all or not (now and allReadAt)
+        or now < allReadAt or now - allReadAt >= Items.ALL_BAGS_EVERY
+    local swap = under and { main = Items.LinkKey(under.main), pole = Items.LinkKey(pole),
+        off = type(under.off) == "string" and Items.LinkKey(under.off) or nil }
+    local parts = {}
     for bag = 0, 4 do
-        for slot = 1, self:BagSize(bag) do
-            local link = self:InBag(bag, slot)
-            if link then
-                local key = Items.LinkKey(link)
-                local count = self.IsAmmo(link) and "" or ("x" .. self:SlotCount(bag, slot))
-                if main and key == main then
-                    key, count, main = Items.LinkKey(pole), "x1", nil
-                elseif off and key == off then
-                    key, off = nil, nil
-                end
-                if key then parts[#parts + 1] = bag .. ":" .. slot .. "=" .. key .. count end
+        local size = self:BagSize(bag)
+        if all or movedBags[bag] or bagSizes[bag] ~= size then
+            bagNotes[bag], bagSizes[bag] = self:BagNote(bag, size, swap), size
+        end
+        if bagNotes[bag] ~= "" then parts[#parts + 1] = bagNotes[bag] end
+    end
+    movedBags = nil
+    if under then allReadAt = nil elseif all then allReadAt = now end
+    return table.concat(parts, ";")
+end
+
+--- One bag's part of BagSignature. `swap` is the fishing pole's stand-ins:
+--- each is used once and taken off it.
+function Items:BagNote(bag, size, swap)
+    local parts = {}
+    for slot = 1, size do
+        local link = self:InBag(bag, slot)
+        if link then
+            local key = Items.LinkKey(link)
+            local count = self.IsAmmo(link) and "" or ("x" .. self:SlotCount(bag, slot))
+            if swap and swap.main and key == swap.main then
+                key, count, swap.main = swap.pole, "x1", nil
+            elseif swap and swap.off and key == swap.off then
+                key, swap.off = nil, nil
             end
+            if key then parts[#parts + 1] = bag .. ":" .. slot .. "=" .. key .. count end
         end
     end
     return table.concat(parts, ";")
@@ -1110,5 +1231,6 @@ end
 
 function Items:OnEnable()
     ns.RegisterEvent(self, "GET_ITEM_INFO_RECEIVED", self.OnItemInfo)
+    ns.RegisterEvent(self, "BAG_UPDATE", self.OnBagMoved)
     ns.RegisterEvent(self, "PLAYER_LEVEL_UP", function() Items.ForgetScaling() end)
 end

@@ -239,12 +239,10 @@ function WeightsPage:Build(pages, key, width)
     self.statHeading = Heads(panel, 0, self.columnWidth, L["Stat"], self.pickers)
     self.typeHeading, self.typeWeight = Heads(panel, self.columnWidth + COLUMN_GAP, self.columnWidth,
         L["Weapon Types"], self.pickers)
-    for index, entry in ipairs(Weights.STAT_ORDER) do
-        self.rows[index] = self:BuildRow(entry)
-    end
-    self.typeRows = {}
+    -- Refresh makes a row the first time its stat or weapon kind is listed.
+    self.typeRows, self.typeEntries = {}, {}
     for index, entry in ipairs(Weights.WEAPON_TYPES) do
-        self.typeRows[index] = self:BuildRow({ key = entry.key, name = entry.name, weapon = true })
+        self.typeEntries[index] = { key = entry.key, name = entry.name, weapon = true }
     end
     self:BuildFooter()
 
@@ -636,11 +634,21 @@ function WeightsPage:Refresh()
     for _, entry in ipairs(Weights:WeaponTypesFor(self.class)) do holds[entry.key] = true end
 
     local top = (self.pickers or PICKERS) + HEADS
-    local function Place(list, wanted, x)
-        local place = 0
-        for _, row in ipairs(list) do
-            local on = wanted[row.entry.key] or false
-            row:SetShown(on)
+    -- `list` holds the rows made so far, in the order of `entries`.
+    local function Place(list, entries, wanted, x)
+        local place, at = 0, 1
+        for _, entry in ipairs(entries) do
+            local on = wanted[entry.key] or false
+            local row = list[at]
+            if row and row.entry ~= entry then row = nil end
+            if on and not row then
+                row = self:BuildRow(entry)
+                table.insert(list, at, row)
+            end
+            if row then
+                at = at + 1
+                row:SetShown(on)
+            end
             if on then
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -(top + place * ROW_HEIGHT))
@@ -662,8 +670,8 @@ function WeightsPage:Refresh()
         return place
     end
 
-    local stats = Place(self.rows, shown, 0)
-    local types = Place(self.typeRows, holds, self.columnWidth + COLUMN_GAP)
+    local stats = Place(self.rows, Weights.STAT_ORDER, shown, 0)
+    local types = Place(self.typeRows, self.typeEntries, holds, self.columnWidth + COLUMN_GAP)
     self.typeHeading:SetShown(types > 0)
     self.typeWeight:SetShown(types > 0)
 
