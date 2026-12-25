@@ -4,6 +4,19 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.18.1
+
+**This round of updates is all about making the Blackthornes addons faster and lighter on memory.** Here is what got better, along with a few fixes.
+
+For WoW: Forever (interface 16001). Restart the game fully after updating.
+
+- **Memory:** With every tab opened, Equipment uses about 20% less memory.
+- **Window:** Equipment's window and the Quest tab open for the first time in about 50% less time.
+- **Farming:** Equipment does about 33% less work while you kill and loot.
+- **Leveling up:** The gear check after a new level takes about 20% less time.
+- **Less stutter:** A short hitch that came back now and then is gone.
+- **Fix.** The upgrade banner shows when Upgrades in Chat is off.
+
 ## 2.18.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
