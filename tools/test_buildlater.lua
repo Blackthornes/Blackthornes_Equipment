@@ -3,6 +3,9 @@
 --   1. My Gear builds the view that is picked, a row of the slot's side for
 --      each line it has, and the backup set, the spec row and the dress-up
 --      model only once they show.
+--   2. Upgrade Quest builds its lists on the first click on one, and a row
+--      for each step.
+--   3. Training builds a row for each line in sight.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("buildlater")
@@ -33,5 +36,28 @@ suite.check("Road builds the road", ns.GearRoad.frame:IsShown() and not list:IsS
 MyGear:SetView("list")
 suite.check("each once", MyGear.list == list and list:IsShown() and not ns.GearRoad.frame:IsShown())
 MyGear:SetView("figure")
+
+-- 2.
+local Quest = ns.modules.QuestTab
+Gear:Open("quest")
+suite.check("no rows with no quest", Quest.stepRows and #Quest.stepRows == 0 and #Quest.alsoRows == 0)
+suite.check("the lists wait for a click", Quest.listView == nil)
+Quest:Open("ignored")
+suite.check("one click builds them", Quest.listView and Quest.listView:IsShown() and not Quest.questView:IsShown())
+suite.check("with a row for each line", #Quest.rows == #Quest.lines, #Quest.rows)
+local view = Quest.listView
+Quest:Open("quest")
+Quest:Open("tracking")
+suite.check("once", Quest.listView == view)
+Quest:Open("quest")
+
+-- 3.
+local Train = ns.modules.TrainingTab
+Gear:Open("training")
+local shown = 0
+for _, row in ipairs(Train.rows) do if row:IsShown() then shown = shown + 1 end end
+suite.check("a row for each spell line in sight", #Train.rows <= Train.linesShown + 1 and shown == Train.linesShown,
+    #Train.rows .. " made, " .. Train.linesShown .. " shown")
+suite.check("and for each weapon skill", #Train.skillRows == math.min(16, #Train.skills), #Train.skillRows)
 
 suite.done()
