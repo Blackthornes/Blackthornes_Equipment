@@ -357,7 +357,10 @@ end
 do
     MyGear:SetView("figure")
     ns.db.finderSourcesOff = nil
+    suite.check("no dress-up model while it is off", MyGear.model == nil and not MyGear:CharacterOn())
+    MyGear:BuildModel(MyGear.middle)
     local model = MyGear.model
+    model:Hide()
     suite.check("a dress-up model is made", model ~= nil)
     local calls = {}
     model.SetUnit = function(_, unit) calls[#calls + 1] = "unit " .. unit end
