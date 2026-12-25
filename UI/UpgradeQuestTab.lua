@@ -225,6 +225,17 @@ local function Glass(parent, index)
     return row
 end
 
+--- Row `index` of one of the page's lists: made the first time something
+--- goes in it, nil while nothing ever has.
+local function RowFor(self, name, index, wanted, build)
+    local row = self[name][index]
+    if not row and wanted then
+        row = build(self, index)
+        self[name][index] = row
+    end
+    return row
+end
+
 local function Paint(row)
     local picked = rawget(row, "picked") == true
     local over = rawget(row, "over") == true
@@ -601,10 +612,8 @@ function Tab:BuildQuestView(body)
 
     self.stepsHead = Section(detail, L["Steps"])
     self.alsoHead = Section(detail, L["Also Good"])
-    self.stepRows = {}
-    for index = 1, MOST_STEPS do self.stepRows[index] = self:BuildStepRow(index) end
-    self.alsoRows = {}
-    for index = 1, MOST_ALSO do self.alsoRows[index] = self:BuildAlsoRow(index) end
+    -- Rows here and in the lists are made as lines need them (RowFor).
+    self.stepRows, self.alsoRows = {}, {}
 
     -- With no quest on this source, or the upgrade quest off.
     local empty = Theme.CreateLabel(detail, "normal", "muted")
@@ -648,6 +657,14 @@ function Tab:BuildListRow(index)
         if run then run() end
     end)
     row.first:SetPoint("RIGHT", row.second, "LEFT", -6, 0)
+    local columns = self.columns
+    row.slot:SetPoint("TOPRIGHT", -columns.slotRight, -9)
+    row.slot:SetWidth(columns.slot)
+    row.where:SetPoint("TOPRIGHT", -columns.whereRight, -9)
+    row.where:SetWidth(columns.where)
+    row.gain:SetPoint("TOPRIGHT", -columns.gainRight, -8)
+    row.gain:SetWidth(columns.gain)
+    row.item:SetWidth(columns.item)
     Hover(row, ItemTip)
     row:SetScript("OnClick", function(self, mouse)
         local link = rawget(self, "link")
@@ -711,17 +728,6 @@ function Tab:BuildListView(body)
     list:SetScript("OnMouseWheel", function(_, delta) Tab:ScrollBy(-delta * WHEEL) end)
     self.list = list
     self.rows = {}
-    for index = 1, MOST_ROWS do
-        local row = self:BuildListRow(index)
-        row.slot:SetPoint("TOPRIGHT", -columns.slotRight, -9)
-        row.slot:SetWidth(columns.slot)
-        row.where:SetPoint("TOPRIGHT", -columns.whereRight, -9)
-        row.where:SetWidth(columns.where)
-        row.gain:SetPoint("TOPRIGHT", -columns.gainRight, -8)
-        row.gain:SetWidth(columns.gain)
-        row.item:SetWidth(columns.item)
-        self.rows[index] = row
-    end
 
     local none = Theme.CreateLabel(list, "normal", "muted")
     none:SetPoint("TOPLEFT", 16, -18)
@@ -752,7 +758,6 @@ function Tab:Build(area)
     self.body = body
     self.bodyTop = top
     self:BuildQuestView(body)
-    self:BuildListView(body)
     return page
 end
 
@@ -1018,8 +1023,9 @@ function Tab:PaintDetail()
     y = y + 18
     local steps, current = logic:Steps(quest)
     local shown = 0
-    for index, row in ipairs(self.stepRows) do
+    for index = 1, MOST_STEPS do
         local step = steps[index]
+        local row = RowFor(self, "stepRows", index, step, self.BuildStepRow)
         if step then
             shown = shown + 1
             local now = index == current and not step.done
@@ -1057,7 +1063,7 @@ function Tab:PaintDetail()
             Paint(row)
             row:Show()
             y = y + height
-        else
+        elseif row then
             row:Hide()
         end
     end
@@ -1074,8 +1080,9 @@ function Tab:PaintDetail()
     self.alsoHead:SetPoint("TOPLEFT", 12, -y)
     self.alsoHead:Show()
     y = y + 18
-    for index, row in ipairs(self.alsoRows) do
+    for index = 1, MOST_ALSO do
         local entry = also[index]
+        local row = RowFor(self, "alsoRows", index, entry, self.BuildAlsoRow)
         if entry then
             local pick = entry.pick
             row.pick, row.link, row.itemID = pick, pick.link, pick.itemID
@@ -1089,7 +1096,7 @@ function Tab:PaintDetail()
             Paint(row)
             row:Show()
             y = y + ROW
-        else
+        elseif row then
             row:Hide()
         end
     end
@@ -1149,9 +1156,10 @@ function Tab:PaintList(view)
     local offset = math.max(0, math.min(self.offset or 0, math.max(0, #lines - 1)))
     self.offset = offset
     local y, shown, last = 0, 0, offset
-    for index, row in ipairs(self.rows) do
+    for index = 1, MOST_ROWS do
         local line = lines[index + offset]
-        row:Hide()
+        local row = RowFor(self, "rows", index, line and shown == index - 1, self.BuildListRow)
+        if row then row:Hide() end
         if line and shown == index - 1 then
             row.link, row.itemID = line.link, line.itemID
             row.restKey = index % 2 == 0 and "glassAlt" or "glass"
@@ -1217,7 +1225,9 @@ function Tab:Refresh()
     local view = self:View()
     self.views:Select(view, true)
     self.questView:SetShown(view == "quest")
-    self.listView:SetShown(view ~= "quest")
+    -- The lists are built the first time one is asked for.
+    if view ~= "quest" and not self.listView then self:BuildListView(self.body) end
+    if self.listView then self.listView:SetShown(view ~= "quest") end
     local on = QuestOn()
     for _, part in ipairs(self.questBar) do part:SetShown(on or view ~= "quest") end
     self.panelLabel:SetShown(on or view ~= "quest")

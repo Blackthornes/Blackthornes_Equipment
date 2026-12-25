@@ -644,12 +644,13 @@ end
 --- Fill the row from where things stand. A row that comes or goes moves
 --- the cards and the slots under it.
 function MyGear:PaintSwitch()
-    if not self.switchBar then return end
+    if not self.page then return end
     local SwitchGear = ns.SwitchGear
     local state = SwitchGear and self:IsShown() and SwitchGear:State() or nil
     self.switchState = state
     local was = Shown(self.switchBar)
-    self.switchBar:SetShown(state ~= nil)
+    if state and not self.switchBar then self:BuildSwitch() end
+    if self.switchBar then self.switchBar:SetShown(state ~= nil) end
     if state then
         local mainName = Weights:SpecName(Weights:PlayerClass(), (Weights:MainSpec())) or ""
         local offName = ns.OffSpec:Name() or ""
@@ -727,10 +728,6 @@ function MyGear:BuildSlot(parent, slot, mirror)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(SLOT_WIDTH, SLOT_HEIGHT)
     button.slot = slot
-    button.background = Theme.Fill(button, "glassActive")
-    button.background:Hide()
-    Theme.Border(button, "accent")
-    for _, edge in ipairs(rawget(button, "borderTextures") or {}) do edge:Hide() end
 
     local near, far = mirror and "RIGHT" or "LEFT", mirror and "LEFT" or "RIGHT"
     local sign = mirror and -1 or 1
@@ -800,6 +797,12 @@ end
 function MyGear:PaintSlotLight(button)
     local picked = button.slot == self.slot
     local over = rawget(button, "over") == true
+    if not rawget(button, "background") then
+        -- Made the first time the slot is lit: most never are.
+        if not (picked or over) then return end
+        button.background = Theme.Fill(button, "glassActive")
+        Theme.Border(button, "accent")
+    end
     button.background:SetShown(picked or over)
     button.background:SetColorTexture(Theme.Unpack(picked and "glassActive" or "glassHover"))
     for _, edge in ipairs(rawget(button, "borderTextures") or {}) do edge:SetShown(picked) end
@@ -938,7 +941,7 @@ function MyGear:BuildFigure()
     end
     self.keyOrder = keys
 
-    self:BuildModel(middle)
+    self:PlaceMiddle()
 end
 
 --------------------------------------------------------------------------------
@@ -953,8 +956,12 @@ end
 --------------------------------------------------------------------------------
 
 function MyGear:BuildModel(middle)
+    if self.model ~= nil then return end
     local ok, model = pcall(CreateFrame, "DressUpModel", nil, middle)
-    if not ok or not model then return end
+    if not ok or not model then
+        self.model = false
+        return
+    end
     local width = LEFT - SLOT_WIDTH * 2 + MODEL_REACH * 2
     model:SetPoint("TOP", middle, "TOP", 0, -MODEL_TOP)
     model:SetSize(width, MODEL_HEIGHT)
@@ -1008,13 +1015,18 @@ function MyGear:BuildModel(middle)
         dots[index] = dot
     end
     self.smallDots = dots
-    self:PlaceMiddle()
+    -- Out of sight until PlaceMiddle lays the middle out for them.
+    for _, part in ipairs({ now, with, drag, rating, count }) do part:Hide() end
+    for _, dot in ipairs(dots) do dot:Hide() end
 end
 
 --- Is the character shown in the middle? Not when unticked, nor on a
---- client with no dress-up model.
+--- client with no dress-up model. The model is made the first time it is
+--- asked for: it is off unless ticked.
 function MyGear:CharacterOn()
-    return self.model ~= nil and ns.db ~= nil and ns.db.showMyCharacter == true
+    if not (ns.db ~= nil and ns.db.showMyCharacter == true) then return false end
+    if self.middle and self.model == nil then self:BuildModel(self.middle) end
+    return self.model and true or false
 end
 
 --- Lay out the middle for the character or for the ring, and the colour
@@ -1030,10 +1042,12 @@ function MyGear:PlaceMiddle()
     self.ringHead:SetShown(not on)
     self.ratingLabel:SetShown(not on)
     self.countLabel:SetShown(not on)
-    for _, part in ipairs({ self.model, self.nowButton, self.withButton, self.dragLabel, self.smallRating, self.smallCount }) do
-        part:SetShown(on)
+    if self.model then
+        for _, part in ipairs({ self.model, self.nowButton, self.withButton, self.dragLabel, self.smallRating, self.smallCount }) do
+            part:SetShown(on)
+        end
+        for _, dot in ipairs(self.smallDots) do dot:SetShown(on) end
     end
-    for _, dot in ipairs(self.smallDots) do dot:SetShown(on) end
 
     self.whoLabel:ClearAllPoints()
     self.judgeLabel:ClearAllPoints()
@@ -1190,8 +1204,8 @@ function MyGear:PaintFigure(state)
     self.whoLabel:SetText(name)
     self.levelLabel:SetText(line)
     self:SyncSpec()
-    if self.model then
-        self:PlaceMiddle()
+    self:PlaceMiddle()
+    if self:CharacterOn() then
         local label = rating and rating.rating and rating.rating.label or ""
         self.smallRating:SetText(label)
         self.smallCount:SetText(self.countLabel:GetText() or "")
@@ -1519,8 +1533,11 @@ end
 function MyGear:PaintView()
     local view = self:View()
     local road = view == "road"
-    self.figure:SetShown(view == "figure")
-    self.list:SetShown(view == "list")
+    -- A view is built the first time it is picked: most players keep one.
+    if view == "figure" and not self.figure then self:BuildFigure() end
+    if view == "list" and not self.list then self:BuildList() end
+    if self.figure then self.figure:SetShown(view == "figure") end
+    if self.list then self.list:SetShown(view == "list") end
     self.side:SetShown(not road)
     if road and self.strip then self.strip:Hide() end
     self.hint:SetShown(road)
@@ -1529,7 +1546,12 @@ function MyGear:PaintView()
         self:PlaceBody(0)
     end
     if ns.GearRoad then
-        if road then ns.GearRoad.frame:Show() else ns.GearRoad:Hide() end
+        if road then
+            ns.GearRoad:Build(self.body, VIEW_ROW)
+            ns.GearRoad.frame:Show()
+        else
+            ns.GearRoad:Hide()
+        end
     end
     -- In glass the picked view is light gold and the others grey.
     local on, off = "good", "gilt"
@@ -1542,6 +1564,30 @@ end
 --------------------------------------------------------------------------------
 -- The slot's side
 --------------------------------------------------------------------------------
+
+--- A row's one button: Queue It or Show the Way, or for a piece in the
+--- bags Put It On. Each is made when a row first has something to press.
+local function RowButton(row)
+    if rawget(row, "button") then return row.button end
+    local button = Widgets.CreateButton(row, "", function(self)
+        local run = rawget(row, "run")
+        if run then run(self) end
+    end, { width = 78, height = 20 })
+    button:SetPoint("BOTTOMRIGHT", -10, 6)
+    row.button = button
+    return button
+end
+
+local function PutOnButton(row)
+    if rawget(row, "putOn") then return row.putOn end
+    local gold = Widgets.CreateButton(row, L["Put It On"], function()
+        local owned = rawget(row, "owned")
+        if owned and ns.Wear then ns.Wear:PutOn(owned.link) end
+    end, { width = 78, height = 20, primary = not GlassOn() })
+    gold:SetPoint("BOTTOMRIGHT", -10, 6)
+    row.putOn = gold
+    return gold
+end
 
 function MyGear:BuildRow(index)
     local side = self.side
@@ -1583,22 +1629,6 @@ function MyGear:BuildRow(index)
     row.gain = gain
     local arrow = Widgets.CreateGainArrow(row, 10)
     row.arrow = arrow
-
-    -- The row's one button: Put It On, Queue It or Show the Way.
-    local button = Widgets.CreateButton(row, "", function(self)
-        local run = rawget(row, "run")
-        if run then run(self) end
-    end, { width = 78, height = 20 })
-    button:SetPoint("BOTTOMRIGHT", -10, 6)
-    button:Hide()
-    row.button = button
-    local gold = Widgets.CreateButton(row, L["Put It On"], function()
-        local owned = rawget(row, "owned")
-        if owned and ns.Wear then ns.Wear:PutOn(owned.link) end
-    end, { width = 78, height = 20, primary = not GlassOn() })
-    gold:SetPoint("BOTTOMRIGHT", -10, 6)
-    gold:Hide()
-    row.putOn = gold
 
     local heading = Theme.CreateLabel(row, "tiny", "gilt")
     heading:SetPoint("LEFT", 12, 0)
@@ -1658,8 +1688,8 @@ function MyGear:BuildSide()
     rule:SetPoint("TOPLEFT", 1, -HEAD)
     rule:SetPoint("TOPRIGHT", -1, -HEAD)
 
+    -- Rows are made as slots need them (PaintSide).
     self.rows = {}
-    for index = 1, ROWS do self.rows[index] = self:BuildRow(index) end
 
     local empty = Theme.CreateLabel(side, "small", "muted", "CENTER")
     empty:SetPoint("TOP", side, "TOP", 0, -(HEAD + 40))
@@ -1700,8 +1730,8 @@ end
 -- @return its height
 function MyGear:FillRow(row, line, width)
     row.pick, row.owned, row.enchant, row.heading, row.run = nil, false, nil, false, nil
-    row.button:Hide()
-    row.putOn:Hide()
+    if rawget(row, "button") then row.button:Hide() end
+    if rawget(row, "putOn") then row.putOn:Hide() end
     row.arrow:Hide()
     row.headingLabel:Hide()
     row.background:SetColorTexture(Theme.Unpack(row.restKey))
@@ -1742,7 +1772,7 @@ function MyGear:FillRow(row, line, width)
         end
         row.gain:SetText(gain)
         if FinderUI.CanPutOn(piece) then
-            row.putOn:Show()
+            PutOnButton(row):Show()
             buttonShown = true
         end
     elseif line.enchant then
@@ -1757,12 +1787,12 @@ function MyGear:FillRow(row, line, width)
         local state = source and source.state
         tone = MyGear.EnchantTone(enchant)
         if Enchants:CanQueue() then
-            row.button:SetText(L["Queue It"])
+            RowButton(row):SetText(L["Queue It"])
             row.run = function() Enchants:Queue(pick.recipeID) end
             row.button:Show()
             buttonShown = true
         elseif (state == "learn" or state == "skill") and Enchants:CanShowTheWay(pick.recipeID) then
-            row.button:SetText(L["Take Me There"])
+            RowButton(row):SetText(L["Take Me There"])
             row.run = function()
                 if not Enchants:ShowTheWay(pick.recipeID) then
                     ns.Print(L["Couldn't find where to learn it."])
@@ -1936,13 +1966,13 @@ end
 
 --- Fill the card; nil (and hidden) when there is nothing to show.
 function MyGear:PaintBackup()
-    local card = self.backupCard
-    if not card then return nil end
+    if not self.side then return nil end
     local set = self:BackupSet()
     if not set then
-        card:Hide()
+        if self.backupCard then self.backupCard:Hide() end
         return nil
     end
+    local card = self.backupCard or self:BuildBackup()
     local Backup = ns.BackupWeapons
     local names = {}
     for _, entry in ipairs(Slots()) do names[entry[1]] = entry[2] end
@@ -2099,13 +2129,13 @@ end
 --- Fill the strip; hidden with the switch off, on the road, or with no
 --- room left under the figure.
 function MyGear:PaintStrip()
-    local strip = self.strip
-    if not strip then return nil end
+    if not self.left then return nil end
     local Backup = ns.BackupWeapons
     if not (Backup and Backup.On()) or self:View() == "road" then
-        strip:Hide()
+        if self.strip then self.strip:Hide() end
         return nil
     end
+    local strip = self.strip or self:BuildStrip()
     local okSet, set = pcall(Backup.Set, Backup)
     if not okSet then set = nil end
     local missing
@@ -2200,10 +2230,15 @@ function MyGear:PaintSide(state)
             room = height - BACKUP_HEIGHT - 40
         end
     end
-    for index, row in ipairs(self.rows) do
+    for index = 1, ROWS do
         local line = lines[index]
         if line and used + ROW_MIN > room then line = nil end
-        local height = self:FillRow(row, line, width - 2)
+        local row = self.rows[index]
+        if not row and line then
+            row = self:BuildRow(index)
+            self.rows[index] = row
+        end
+        local height = row and self:FillRow(row, line, width - 2)
         if line then
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", side, "TOPLEFT", 1, -used)
@@ -2260,7 +2295,7 @@ function MyGear:PickSlot(slot)
             if Shown(row) then self:PaintListRow(row) end
         end
     else
-        for _, button in pairs(self.slotButtons) do self:PaintSlotLight(button) end
+        for _, button in pairs(self.slotButtons or {}) do self:PaintSlotLight(button) end
         self:DressModel()
     end
     self:PaintSide(state)
@@ -2281,7 +2316,6 @@ function MyGear:Build(area)
     self.page = page
 
     self:BuildCards()
-    self:BuildSwitch()
 
     -- Everything under the cards: it moves up when no card shows.
     local body = CreateFrame("Frame", nil, page)
@@ -2317,12 +2351,7 @@ function MyGear:Build(area)
     hint:Hide()
     self.hint = hint
 
-    self:BuildFigure()
-    self:BuildList()
     self:BuildSide()
-    self:BuildBackup()
-    self:BuildStrip()
-    if ns.GearRoad then ns.GearRoad:Build(body, VIEW_ROW) end
 
     -- The footer: how much waits on the left, the version on the right.
     local rule = Theme.CreateDivider(page, "border")

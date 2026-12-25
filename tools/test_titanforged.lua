@@ -388,7 +388,15 @@ end
 local function Titan(frame) return rawget(frame, "titan") end
 
 local Gear = addon.GearWindow
+-- A piece is made when it first shows, so each one with buttons is shown.
+addon.db.showMyCharacter = true
 Gear:Open("gear")
+for _, view in ipairs({ "list", "road", "figure" }) do addon.MyGear:SetView(view) end
+addon.MyGear:BuildBackup()
+addon.MyGear:BuildStrip()
+addon.MyGear:BuildSwitch()
+Gear:Open("quest")
+Gear:Open("training")
 Gear:Open("find")
 Gear:Open("settings")
 addon.SmallPanel:Build()

@@ -310,6 +310,41 @@ function Train:BuildBar(page)
     return 52
 end
 
+--- A line of the list, made the first time one is needed.
+function Train:BuildLine(index)
+    local columns = self.columns
+    local row = Glass(self.list, index)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(ICON, ICON)
+    row.icon:SetPoint("TOPLEFT", 8, -3)
+    pcall(row.icon.SetTexCoord, row.icon, 0.08, 0.92, 0.08, 0.92)
+    row.name = Theme.CreateLabel(row, "normal", "text")
+    row.name:SetWordWrap(true)
+    row.level = Theme.CreateLabel(row, "small", "muted")
+    row.level:SetPoint("TOPRIGHT", -columns.level, -7)
+    row.level:SetWidth(LEVEL_WIDTH)
+    row.cost = Theme.CreateLabel(row, "small", "text", "RIGHT")
+    row.cost:SetPoint("TOPRIGHT", -columns.cost, -7)
+    row.cost:SetWidth(COST_WIDTH)
+    row.cost:SetWordWrap(true)
+    row:SetScript("OnEnter", function(self)
+        self.over = true
+        Paint(self)
+        Train:SpellTip(self)
+    end)
+    row:SetScript("OnLeave", function(self)
+        self.over = false
+        Paint(self)
+        GameTooltip:Hide()
+    end)
+    row:SetScript("OnClick", function(self, mouse)
+        local line = rawget(self, "line")
+        if mouse == "RightButton" and line and line.kind == "spell" then Train:Skip(line) end
+    end)
+    row:Hide()
+    return row
+end
+
 function Train:BuildLeft(body, width)
     local left = Theme.CreatePanel(body, "well", "border")
     left:SetPoint("TOPLEFT", 0, 0)
@@ -338,39 +373,6 @@ function Train:BuildLeft(body, width)
     list:SetScript("OnMouseWheel", function(_, delta) Train:Scroll(-delta * WHEEL) end)
     self.list = list
     self.rows = {}
-    local columns = self.columns
-    for index = 1, MOST_LINES do
-        local row = Glass(list, index)
-        row.icon = row:CreateTexture(nil, "ARTWORK")
-        row.icon:SetSize(ICON, ICON)
-        row.icon:SetPoint("TOPLEFT", 8, -3)
-        pcall(row.icon.SetTexCoord, row.icon, 0.08, 0.92, 0.08, 0.92)
-        row.name = Theme.CreateLabel(row, "normal", "text")
-        row.name:SetWordWrap(true)
-        row.level = Theme.CreateLabel(row, "small", "muted")
-        row.level:SetPoint("TOPRIGHT", -columns.level, -7)
-        row.level:SetWidth(LEVEL_WIDTH)
-        row.cost = Theme.CreateLabel(row, "small", "text", "RIGHT")
-        row.cost:SetPoint("TOPRIGHT", -columns.cost, -7)
-        row.cost:SetWidth(COST_WIDTH)
-        row.cost:SetWordWrap(true)
-        row:SetScript("OnEnter", function(self)
-            self.over = true
-            Paint(self)
-            Train:SpellTip(self)
-        end)
-        row:SetScript("OnLeave", function(self)
-            self.over = false
-            Paint(self)
-            GameTooltip:Hide()
-        end)
-        row:SetScript("OnClick", function(self, mouse)
-            local line = rawget(self, "line")
-            if mouse == "RightButton" and line and line.kind == "spell" then Train:Skip(line) end
-        end)
-        row:Hide()
-        self.rows[index] = row
-    end
 
     -- Under the list: how to skip, how many are skipped, and the way back.
     local note = Theme.CreateLabel(left, "small", "muted")
@@ -385,6 +387,47 @@ function Train:BuildLeft(body, width)
     self.skippedWidth = math.max(Theme.TextWidth("small", L["Show Skipped"]),
         Theme.TextWidth("small", L["Hide Skipped"])) + 24
     show:SetWidth(self.skippedWidth)
+end
+
+--- A weapon skill's line, made the first time one is needed.
+function Train:BuildSkill(index)
+    local row = Glass(self.skillList, index)
+    row.plain = true
+    row.mark = row:CreateTexture(nil, "ARTWORK")
+    row.mark:SetSize(14, 14)
+    row.mark:SetPoint("TOPLEFT", 10, -6)
+    row.mark:SetTexture(DONE_ICON)
+    -- A skill still to learn: a small dim square where the tick will go.
+    row.ring = row:CreateTexture(nil, "ARTWORK")
+    row.ring:SetSize(6, 6)
+    row.ring:SetPoint("TOPLEFT", 14, -10)
+    row.ring:SetColorTexture(Theme.Unpack("dim"))
+    row.name = Theme.CreateLabel(row, "normal", "text")
+    row.name:SetPoint("TOPLEFT", 32, -6)
+    row.name:SetWordWrap(true)
+    row.sub = Theme.CreateLabel(row, "small", "muted")
+    row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
+    row.sub:SetWordWrap(true)
+    row.known = Theme.CreateLabel(row, "small", "muted", "RIGHT")
+    row.known:SetPoint("TOPRIGHT", -10, -7)
+    row.known:SetText(L["Known"])
+    row:SetScript("OnEnter", function(self)
+        local line = rawget(self, "line")
+        if not (line and line.tip) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(line.name or "", Theme.Unpack("accent"))
+        for _, words in ipairs(line.tip) do GameTooltip:AddLine(words, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row.way = Button(row, L["Take Me There"], function()
+        local line = rawget(row, "line")
+        if line and ns.WeaponSkills then ns.WeaponSkills:ShowMasterOf(line.subclassID) end
+    end, 20)
+    row.way:SetWidth(self.wayWidth)
+    row.way:SetPoint("TOPRIGHT", -8, -4)
+    row:Hide()
+    return row
 end
 
 function Train:BuildRight(body, left)
@@ -411,45 +454,6 @@ function Train:BuildRight(body, left)
     self.skillRows = {}
     local wayWidth = math.max(80, Theme.TextWidth("small", L["Take Me There"]) + 24)
     self.wayWidth = wayWidth
-    for index = 1, MOST_SKILLS do
-        local row = Glass(list, index)
-        row.plain = true
-        row.mark = row:CreateTexture(nil, "ARTWORK")
-        row.mark:SetSize(14, 14)
-        row.mark:SetPoint("TOPLEFT", 10, -6)
-        row.mark:SetTexture(DONE_ICON)
-        -- A skill still to learn: a small dim square where the tick will go.
-        row.ring = row:CreateTexture(nil, "ARTWORK")
-        row.ring:SetSize(6, 6)
-        row.ring:SetPoint("TOPLEFT", 14, -10)
-        row.ring:SetColorTexture(Theme.Unpack("dim"))
-        row.name = Theme.CreateLabel(row, "normal", "text")
-        row.name:SetPoint("TOPLEFT", 32, -6)
-        row.name:SetWordWrap(true)
-        row.sub = Theme.CreateLabel(row, "small", "muted")
-        row.sub:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
-        row.sub:SetWordWrap(true)
-        row.known = Theme.CreateLabel(row, "small", "muted", "RIGHT")
-        row.known:SetPoint("TOPRIGHT", -10, -7)
-        row.known:SetText(L["Known"])
-        row:SetScript("OnEnter", function(self)
-            local line = rawget(self, "line")
-            if not (line and line.tip) then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(line.name or "", Theme.Unpack("accent"))
-            for _, words in ipairs(line.tip) do GameTooltip:AddLine(words, 1, 1, 1, true) end
-            GameTooltip:Show()
-        end)
-        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        row.way = Button(row, L["Take Me There"], function()
-            local line = rawget(row, "line")
-            if line and ns.WeaponSkills then ns.WeaponSkills:ShowMasterOf(line.subclassID) end
-        end, 20)
-        row.way:SetWidth(wayWidth)
-        row.way:SetPoint("TOPRIGHT", -8, -4)
-        row:Hide()
-        self.skillRows[index] = row
-    end
     local none = Theme.CreateLabel(list, "normal", "muted")
     none:SetPoint("TOPLEFT", 12, -12)
     none:SetWidth(width - 26)
@@ -563,10 +567,16 @@ function Train:PaintLines(lines)
     local offset = math.max(0, math.min(self.offset or 0, math.max(0, #lines - 1)))
     self.offset = offset
     local y, shown = 0, 0
-    for index, row in ipairs(self.rows) do
+    for index = 1, MOST_LINES do
         local line = lines[index + offset]
-        row:Hide()
-        row.line = nil
+        local row = self.rows[index]
+        if row then
+            row:Hide()
+            row.line = nil
+        elseif line and shown == index - 1 then
+            row = self:BuildLine(index)
+            self.rows[index] = row
+        end
         if line and shown == index - 1 then
             local height = self:PaintLine(row, line, index)
             if index == 1 or y + height <= room then
@@ -592,10 +602,17 @@ function Train:PaintSkills()
     self.skills = lines
     local room = Room(self, HEAD + 2)
     local y = 0
-    for index, row in ipairs(self.skillRows) do
+    for index = 1, MOST_SKILLS do
         local line = lines[index]
-        row:Hide()
-        row.line = line
+        local row = self.skillRows[index]
+        if row then
+            row:Hide()
+            row.line = line
+        elseif line then
+            row = self:BuildSkill(index)
+            row.line = line
+            self.skillRows[index] = row
+        end
         if line then
             local way = not line.known and line.way == true
             -- On the right: Known, or "Level 20" or the city, amber

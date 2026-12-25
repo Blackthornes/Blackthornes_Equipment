@@ -55,11 +55,11 @@ local DUAL_GAIN = 62
 local CELL_GAP = 6
 -- Rows built: more than the tallest list holds at their shortest.
 local ROWS = 22
+-- A line with no place to get it from. Never written to.
+local NOTHING = {}
 -- Lines the mouse wheel moves.
 local WHEEL = 3
--- Who Makes It: the rows made at the start (more are made when a trip has
--- more steps), a step's least height, where its words start.
-local TRIP_STEPS = 8
+-- Who Makes It: a step's least height, where its words start.
 local TRIP_ROW = 24
 local TRIP_TEXT_X = 26
 local TRIP_DONE = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
@@ -196,6 +196,8 @@ function Find:Read(found, off)
     if not found then return state end
     local quest = ns.UpgradeQuest
     local skipped = quest and quest:Skipped() or {}
+    state.skipped = {}
+    for itemID, is in pairs(skipped) do state.skipped[itemID] = is end
     local all = type(found.all) == "table" and found.all or found.slots or {}
     -- The Off Spec's scan (Logic/OffSpec.lua): its picks join the Main
     -- Spec's line for the same item, or make a line of their own.
@@ -288,6 +290,29 @@ function Find:Read(found, off)
     return state
 end
 
+--- The lines read last, while they still stand: the same two scans (a scan
+--- never changes once it is made) and the same ignored upgrades. What a
+--- line keeps of the game's answers is asked again, as in a fresh read.
+function Find:KeptRead(found, off)
+    local state = self.state
+    if not (found and state and state.found == found and state.off == off and state.skipped) then return nil end
+    local quest = ns.UpgradeQuest
+    local skipped = quest and quest:Skipped() or {}
+    for itemID, is in pairs(skipped) do
+        if state.skipped[itemID] ~= is then return nil end
+    end
+    for itemID in pairs(state.skipped) do
+        if skipped[itemID] == nil then return nil end
+    end
+    -- Cleared only where set: even a nil put in a new field makes a line's
+    -- table grow, and there are hundreds.
+    for _, line in ipairs(state.lines) do
+        if line.hay ~= nil then line.hay = nil end
+        if line.level ~= nil then line.level = nil end
+    end
+    return state
+end
+
 --- Is an Off Spec picked and its list in? Then the list shows two gain
 --- columns, unless Show picks one.
 function Find:Dual()
@@ -364,9 +389,16 @@ function Find:Filtered(state)
             and on[FinderUI.SourceKind(source)] ~= false
             and (source.kind ~= "auction" or ns.AuctionGear:Affords(source))
     end
-    for _, line in ipairs(state.lines) do
+    local which = self:ShowWhich()
+    local AuctionGear, SourceKind = ns.AuctionGear, FinderUI.SourceKind
+    -- The last line that counted for each kind: one table for them all.
+    local countedFor = {}
+    for number, line in ipairs(state.lines) do
         local pick = line.pick
-        local sources, kinds = {}, {}
+        local all = pick.sources or NOTHING
+        -- A new list only when a source is held back: most lines keep all of
+        -- theirs, and nothing ever writes to `line.sources`.
+        local sources, kept, counted = nil, 0, false
         if line.pair then
             local partner = {}
             for _, source in ipairs(line.pair.sources or {}) do
@@ -374,26 +406,33 @@ function Find:Filtered(state)
             end
             line.pairSources = partner
         end
-        for _, source in ipairs(pick.sources or {}) do
+        for index, source in ipairs(all) do
+            local passes = false
             if (not getNow or FinderUI.GetsNow(source, pick))
                 and (not here or not inZone or inZone(source, here)) then
-                local kind = FinderUI.SourceKind(source)
-                if not kinds[kind] then
-                    kinds[kind] = true
+                local kind = SourceKind(source)
+                counted = true
+                if countedFor[kind] ~= number then
+                    countedFor[kind] = number
                     counts[kind] = (counts[kind] or 0) + 1
                 end
                 -- The auction house: only what you can pay for, within
                 -- Auction Price.
-                if on[kind] ~= false and (kind ~= "auction" or ns.AuctionGear:Affords(source)) then
-                    sources[#sources + 1] = source
-                end
+                passes = on[kind] ~= false and (kind ~= "auction" or AuctionGear:Affords(source))
+            end
+            if passes then
+                kept = kept + 1
+                if sources then sources[kept] = source end
+            elseif not sources then
+                sources = {}
+                for before = 1, index - 1 do sources[before] = all[before] end
             end
         end
-        if line.pair and not line.pair.owned and #line.pairSources == 0 then sources = {} end
+        sources = sources or all
+        if line.pair and not line.pair.owned and #line.pairSources == 0 then sources = NOTHING end
         line.sources = sources
-        if pick.rep and next(kinds) then counts[REP] = counts[REP] + 1 end
-        if pick.rep and not repOn then sources = {} end
-        local which = self:ShowWhich()
+        if pick.rep and counted then counts[REP] = counts[REP] + 1 end
+        if pick.rep and not repOn then sources = NOTHING end
         local wanted = which == "both" or (which == "main" and line.main ~= nil)
             or (which == "off" and line.off ~= nil)
         if wanted and (not slot or line.group == slot)
@@ -437,28 +476,36 @@ end
 --- last under Gain, as the mockup has it.
 function Find:Sorted(lines)
     local key, flip = self.sortKey or "gain", self.sortFlip == true
-    local keyed = {}
+    local gains = key == "gain" or key == "off"
+    local showOff = self:ShowWhich() == "off" or nil
+    -- What each line sorts by is kept beside it, by the line itself.
+    local keyed, values = {}, {}
     for index, line in ipairs(lines) do
-        line.showOff = self:ShowWhich() == "off" or nil
-        keyed[index] = { line = line, value = Find.SortValue(line, key),
-            waits = (key == "gain" or key == "off") and line.pick.needs ~= nil }
+        if line.showOff ~= showOff then line.showOff = showOff end
+        keyed[index] = line
+        values[line] = Find.SortValue(line, key)
     end
     table.sort(keyed, function(a, b)
-        if a.waits ~= b.waits then return not a.waits end
-        local va, vb = a.value, b.value
+        if gains then
+            local waits = a.pick.needs ~= nil
+            if waits ~= (b.pick.needs ~= nil) then return not waits end
+        end
+        local va, vb = values[a], values[b]
         if va ~= vb then
             if va == nil then return false end
             if vb == nil then return true end
-            if key == "gain" or key == "off" then return va > vb end
+            if gains then return va > vb end
             return va < vb
         end
-        return a.line.index < b.line.index
+        return a.index < b.index
     end)
-    local sorted = {}
-    for index, entry in ipairs(keyed) do
-        sorted[flip and (#keyed - index + 1) or index] = entry.line
+    if flip then
+        local count = #keyed
+        for index = 1, math.floor(count / 2) do
+            keyed[index], keyed[count - index + 1] = keyed[count - index + 1], keyed[index]
+        end
     end
-    return sorted
+    return keyed
 end
 
 --- A heading clicked: sort by it; a second click turns it round, and a
@@ -941,7 +988,7 @@ function Find:BuildRow(index)
     row.slot = Cell("small", "muted", columns.slotRight, SLOT_WIDTH)
     row.where = Cell("small", "text", columns.whereRight, WHERE_WIDTH)
     row.level = Cell("small", "text", columns.levelRight, LEVEL_WIDTH)
-    row.gain = Cell("normal", "good", columns.gainRight, GAIN_WIDTH, "RIGHT")
+    row.gain = Cell("normal", "good", columns.gainRight, columns.gainWidth or GAIN_WIDTH, "RIGHT")
     row.off = Cell("normal", "offSpec", 8, DUAL_GAIN, "RIGHT")
     row.off:Hide()
     -- A thin bar under the gain: how big it is next to the others shown.
@@ -1132,8 +1179,14 @@ function Find:Draw()
     self.offset = offset
     local area = self.listArea or 500
     local used, count, full = 0, 0, false
-    for index, row in ipairs(self.rows) do
+    for index = 1, ROWS do
         local line = not full and lines[offset + index] or nil
+        local row = self.rows[index]
+        if not row then
+            if not line then break end
+            row = self:BuildRow(index)
+            self.rows[index] = row
+        end
         if line then
             local height = self:FillRow(row, line)
             if index > 1 and used + height > area then
@@ -1205,8 +1258,8 @@ function Find:BuildList(left, width)
     rule:SetPoint("TOPLEFT", 1, -(HEAD - 1))
     rule:SetPoint("TOPRIGHT", -1, -(HEAD - 1))
 
+    -- Rows are made as lines need them (Draw).
     self.rows = {}
-    for index = 1, ROWS do self.rows[index] = self:BuildRow(index) end
 
     local track = list:CreateTexture(nil, "ARTWORK")
     track:SetPoint("TOPRIGHT", -3, -HEAD)
@@ -1551,8 +1604,6 @@ function Find:BuildSheet(left, width)
     why:Hide()
     self.sheetWhy = why
 
-    self:BuildTrip(hold, inner)
-
     self.sheetButtons = {}
     for index = 1, 5 do
         local button
@@ -1579,7 +1630,7 @@ end
 --- title line and one dark glass row per step: done steps muted with a
 --- gold tick, the one waiting now lit with a gold left edge, later ones
 --- dim. Read from Tradeskills (TradeskillsQueue:Trip).
-function Find:BuildTrip(hold, inner)
+function Find:BuildTrip(hold)
     local trip = Theme.CreatePanel(hold, "well", "border")
     trip:Hide()
     self.sheetTrip = trip
@@ -1592,12 +1643,12 @@ function Find:BuildTrip(hold, inner)
     under:SetColorTexture(Theme.Unpack("border"))
     trip.under = under
     trip.rows = {}
-    for index = 1, TRIP_STEPS do self:TripRow(index) end
+    return trip
 end
 
---- The block's row for one step, made when first needed: a trip can have
---- more steps than the rows made at the start (bug pass, 2026-12-04: a
---- craft short of five materials lost its last steps).
+--- The block's row for one step, made when first needed, so a trip can
+--- have any number of steps (bug pass, 2026-12-04: a craft short of five
+--- materials lost its last steps).
 function Find:TripRow(index)
     local trip = self.sheetTrip
     if trip.rows[index] then return trip.rows[index] end
@@ -1648,18 +1699,20 @@ end
 --- Lay the Who Makes It block from `bottom` up, for the line picked.
 -- @return its height, or 0 when it is hidden
 function Find:PaintTrip(line, bottom, inner)
+    if not self.sheetHold then return 0 end
     local trip = self.sheetTrip
-    if not trip then return 0 end
     local queue = ns.TradeskillsQueue
     local data, source
     if queue and queue.Trip then
         data, source = queue:Trip(queue.CraftSource(line.pick.sources))
     end
     if not data then
-        trip:Hide()
+        if trip then trip:Hide() end
         self.tripSteps = nil
         return 0
     end
+    -- Built for the first piece an alt makes.
+    trip = trip or self:BuildTrip(self.sheetHold)
     local steps = queue.TripSteps(data, source, queue.ButlerOn())
     self.tripSteps = steps
     local hold = self.sheetHold
@@ -1721,47 +1774,52 @@ function Find:BuildWhy(hold, inner)
     heading:Hide()
     self.whyHeading = heading
     self.whyRows = {}
-    for index = 1, WHY_ROWS do
-        local row = CreateFrame("Frame", nil, hold)
-        row:SetHeight(WHY_ROW)
-        local name = Theme.CreateLabel(row, "small", "muted")
-        name:SetPoint("LEFT", 0, 0)
-        name:SetWidth(WHY_NAME - 4)
-        name:SetWordWrap(false)
-        row.name = name
-        local amount = Theme.CreateLabel(row, "small", "good", "RIGHT")
-        amount:SetPoint("RIGHT", 0, 0)
-        amount:SetWidth(WHY_AMOUNT)
-        row.amount = amount
-        -- The track: a dark well with a line down its middle.
-        local track = CreateFrame("Frame", nil, row)
-        track:SetPoint("LEFT", WHY_NAME, 0)
-        track:SetPoint("RIGHT", -(WHY_AMOUNT + 6), 0)
-        track:SetHeight(8)
-        local well = track:CreateTexture(nil, "BACKGROUND")
-        well:SetAllPoints(track)
-        well:SetColorTexture(Theme.Unpack("well"))
-        local edge = track:CreateTexture(nil, "BORDER")
-        edge:SetPoint("TOPLEFT", -1, 1)
-        edge:SetPoint("BOTTOMRIGHT", 1, -1)
-        edge:SetColorTexture(Theme.Unpack("border"))
-        local middle = track:CreateTexture(nil, "OVERLAY")
-        middle:SetPoint("TOP", 0, 2)
-        middle:SetPoint("BOTTOM", 0, -2)
-        middle:SetWidth(1)
-        middle:SetColorTexture(Theme.Unpack("borderLit"))
-        local bar = track:CreateTexture(nil, "ARTWORK")
-        bar:SetPoint("TOP", 0, 0)
-        bar:SetPoint("BOTTOM", 0, 0)
-        row.track, row.bar = track, bar
-        row:Hide()
-        self.whyRows[index] = row
-    end
     local worth = Theme.CreateLabel(hold, "small", "muted")
     worth:SetWidth(inner)
     worth:SetWordWrap(true)
     worth:Hide()
     self.whyWorth = worth
+end
+
+--- One stat's line: its name, its bar and its amount. Made when a piece
+--- first changes that many stats.
+function Find:BuildWhyRow(index)
+    local hold = self.sheetHold
+    local row = CreateFrame("Frame", nil, hold)
+    row:SetHeight(WHY_ROW)
+    local name = Theme.CreateLabel(row, "small", "muted")
+    name:SetPoint("LEFT", 0, 0)
+    name:SetWidth(WHY_NAME - 4)
+    name:SetWordWrap(false)
+    row.name = name
+    local amount = Theme.CreateLabel(row, "small", "good", "RIGHT")
+    amount:SetPoint("RIGHT", 0, 0)
+    amount:SetWidth(WHY_AMOUNT)
+    row.amount = amount
+    -- The track: a dark well with a line down its middle.
+    local track = CreateFrame("Frame", nil, row)
+    track:SetPoint("LEFT", WHY_NAME, 0)
+    track:SetPoint("RIGHT", -(WHY_AMOUNT + 6), 0)
+    track:SetHeight(8)
+    local well = track:CreateTexture(nil, "BACKGROUND")
+    well:SetAllPoints(track)
+    well:SetColorTexture(Theme.Unpack("well"))
+    local edge = track:CreateTexture(nil, "BORDER")
+    edge:SetPoint("TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    edge:SetColorTexture(Theme.Unpack("border"))
+    local middle = track:CreateTexture(nil, "OVERLAY")
+    middle:SetPoint("TOP", 0, 2)
+    middle:SetPoint("BOTTOM", 0, -2)
+    middle:SetWidth(1)
+    middle:SetColorTexture(Theme.Unpack("borderLit"))
+    local bar = track:CreateTexture(nil, "ARTWORK")
+    bar:SetPoint("TOP", 0, 0)
+    bar:SetPoint("BOTTOM", 0, 0)
+    row.track, row.bar = track, bar
+    row:Hide()
+    self.whyRows[index] = row
+    return row
 end
 
 --- Lay Why It's Better out from `y` down, for the gain shown.
@@ -1797,9 +1855,10 @@ function Find:PaintWhy(link, result, y, inner)
         biggest = math.max(biggest, math.abs(changes[index].worth))
     end
     local half = math.max(10, (inner - WHY_NAME - WHY_AMOUNT - 6) / 2)
-    for index, row in ipairs(self.whyRows) do
+    for index = 1, WHY_ROWS do
         local change = changes[index]
         if change then
+            local row = self.whyRows[index] or self:BuildWhyRow(index)
             local tone = change.worth > 0 and "good" or "loss"
             row.name:SetText(change.name)
             row.amount:SetText(Compare.WhyAmount(change))
@@ -2298,7 +2357,7 @@ function Find:Present(found, why)
     if not self.page then return nil end
     self.lastFound, self.lastWhy = found, why
     local off = ns.OffSpec and ns.OffSpec:On() and self.offFound or nil
-    local state = self:Read(found, off)
+    local state = self:KeptRead(found, off) or self:Read(found, off)
     state.why = why
     self.state = state
     self:SyncSpec()
