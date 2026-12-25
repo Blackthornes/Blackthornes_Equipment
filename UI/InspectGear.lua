@@ -114,7 +114,8 @@ function InspectGear.Upgrades(gear)
                 if not sources and player then sources = Call(Finder.SourcesFor, Finder, itemID, player) end
                 if type(sources) == "table" and #sources > 0 then
                     list[#list + 1] = { slot = slot, link = link, itemID = itemID, result = result,
-                        sources = sources, needs = pick and pick.needs, at = pick and pick.at }
+                        sources = sources, needs = pick and pick.needs, at = pick and pick.at,
+                        wear = pick and pick.wear }
                 end
             end
         end

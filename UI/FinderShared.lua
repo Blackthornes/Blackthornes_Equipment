@@ -550,6 +550,18 @@ function FinderUI.Place(pick)
     return nil
 end
 
+--- A row's own copy of a pick, with every field its menu, its clicks and
+--- UpgradeQuest.CanFollow read. `sources` are the ones the row shows, the
+--- pick's own when not given. One maker for every list: each once copied
+--- the fields itself and left `wear` out, so gear that waits on a crafting
+--- skill could be followed.
+function FinderUI.RowPick(pick, sources)
+    return {
+        link = pick.link, sources = sources or pick.sources, itemID = pick.itemID, needs = pick.needs,
+        result = pick.result, roll = pick.roll, at = pick.at, gain = pick.gain, wear = pick.wear,
+    }
+end
+
 --- The window's filters as one test (the source boxes, "Only what I can
 --- get now" and "This zone only"): the function it gives takes a pick and
 --- answers the sources of it that pass, in order, a fresh list each time.

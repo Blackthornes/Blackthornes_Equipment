@@ -522,17 +522,41 @@ function Items.HealthLine(text)
 end
 
 --- What one tooltip line says, inside a pcall: in an instance the text can
---- be a secret value that raises when read.
+--- be a secret value that raises when read. The second answer is true for
+--- a line with no words at all.
 local function ReadLeft(line)
     if type(line) ~= "table" then return nil end
     local left = line.leftText
+    if left == nil then return nil, true end
     if type(left) ~= "string" then return nil end
     return left .. ""
 end
 
+--- A line's words, or nil; and true when they could not be read (not when
+--- the line has none).
 local function LineText(line)
-    local ok, text = pcall(ReadLeft, line)
-    return ok and text or nil
+    local ok, text, empty = pcall(ReadLeft, line)
+    if not ok then return nil, true end
+    return text, text == nil and not empty
+end
+
+-- What was read off a tooltip with lines that could not be read, by link or
+-- item ID: { answer, when }. Used for a while, so a scan in an instance
+-- does not read the same tooltips over and over, then read again.
+local partlyRead = {}
+Items.READ_AGAIN = 60
+
+local function Seconds()
+    local ok, now = pcall(_G.GetTime)
+    return ok and tonumber(now) or 0
+end
+
+local function PartlyRead(key)
+    local kept = partlyRead[key]
+    if not kept then return nil end
+    if Seconds() - kept[2] < Items.READ_AGAIN then return kept[1] end
+    partlyRead[key] = nil
+    return nil
 end
 
 --- School spell damage on an item, as { frostDamage = 10 }, or nil when the
@@ -542,6 +566,8 @@ function Items:SchoolDamage(link)
     link = self.PlainLink(link)
     if not link then return nil end
     local known = schoolCache[link]
+    if known then return known end
+    known = PartlyRead(link)
     if known then return known end
 
     -- A plain item's answer from an earlier session.
@@ -566,8 +592,8 @@ function Items:SchoolDamage(link)
     local found, lines, unread = {}, 0, 0
     for _, line in ipairs(data.lines) do
         lines = lines + 1
-        local text = LineText(line)
-        if text == nil then unread = unread + 1 end
+        local text, hidden = LineText(line)
+        if hidden then unread = unread + 1 end
         local stat, amount = Items.SchoolLine(text)
         if not stat then stat, amount = Items.HealthLine(text) end
         if stat then found[stat] = (found[stat] or 0) + amount end
@@ -577,9 +603,11 @@ function Items:SchoolDamage(link)
     if next(found) == nil then found = NO_SCHOOLS end
     -- A tooltip for an item the client has not loaded yet is one line
     -- ("Retrieving item information"); that is not "none", so not kept.
-    if lines > 1 then
+    if unread > 0 then
+        partlyRead[link] = { found, Seconds() }
+    elseif lines > 1 then
         schoolCache[link] = found
-        if facts and unread == 0 then facts.schools[plainID] = found ~= NO_SCHOOLS and found or false end
+        if facts then facts.schools[plainID] = found ~= NO_SCHOOLS and found or false end
     end
     return found
 end
@@ -596,6 +624,8 @@ function Items:ClassesOnTooltip(itemID)
     itemID = tonumber(itemID)
     if not itemID then return nil end
     local known = classLines[itemID]
+    if known ~= nil then return known end
+    known = PartlyRead(itemID)
     if known ~= nil then return known end
 
     -- The answer from an earlier session.
@@ -619,8 +649,8 @@ function Items:ClassesOnTooltip(itemID)
     local found, lines, unread = false, 0, 0
     for _, line in ipairs(data.lines) do
         lines = lines + 1
-        local list = LineText(line)
-        if list == nil then unread = unread + 1 end
+        local list, hidden = LineText(line)
+        if hidden then unread = unread + 1 end
         list = list and list:match(pattern)
         if list then
             found = {}
@@ -632,9 +662,11 @@ function Items:ClassesOnTooltip(itemID)
             end
         end
     end
-    if lines > 1 then
+    if unread > 0 then
+        partlyRead[itemID] = { found, Seconds() }
+    elseif lines > 1 then
         classLines[itemID] = found
-        if facts and unread == 0 then
+        if facts then
             local names = {}
             for name in pairs(found or {}) do names[#names + 1] = name end
             table.sort(names)

@@ -983,10 +983,7 @@ function Find:FillRow(row, line)
     local pick = line.pick
     row.line = line
     -- What the row's menu and its clicks read (FinderUI.PickMenu).
-    row.pick = {
-        link = pick.link, sources = line.sources, itemID = pick.itemID, needs = pick.needs,
-        result = pick.result, roll = pick.roll, at = pick.at, gain = pick.gain,
-    }
+    row.pick = FinderUI.RowPick(pick, line.sources)
     Theme.SetItemIcon(row.icon, pick.link)
 
     local name = ns.Items.ShowLink(pick.link)

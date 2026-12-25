@@ -462,27 +462,43 @@ end
 --- Put the backup set on. In a fight it waits for the fight's end. True
 --- when it started or was set to wait.
 function Backup:PutOn()
-    local set = self:Set()
-    if not (set and Backup.Carried(set)) then return false end
     if self.queue then return true end
+    -- Steps already wait for the fight's end. The set is not worked out
+    -- again: with the main hand on, it would be the old two-hander.
+    if not (self.waiting and InCombat()) then
+        local set = self:Set()
+        if not (set and Backup.Carried(set)) then return false end
+        self.waiting = Backup.Steps(set)
+    end
     if InCombat() then
-        self.waiting = true
         ns.Print(L["They go on after the fight."])
         return true
+    end
+    return self:Start()
+end
+
+--- Put on the steps that wait. True when it started. Not when a piece has
+--- left the bags since: half a set would leave a hand empty.
+function Backup:Start()
+    local steps = self.waiting
+    self.waiting = nil
+    for _, step in ipairs(steps) do
+        if Items:WornNow(step.slot) ~= step.link and not (ns.Wear and ns.Wear.Find(step.link)) then return false end
     end
     if not Equipper() then
         ns.Print(ns.Wear and ns.Wear.NO_EQUIP or L["the game didn't put that on."])
         return false
     end
-    self.queue = Backup.Steps(set)
+    self.queue = steps
     self:Next()
     return true
 end
 
 function Backup:Next()
     if not self.queue then return end
+    -- A fight: the steps left wait for its end, as they are.
     if InCombat() then
-        self.queue, self.waiting = nil, true
+        self.queue, self.waiting = nil, self.queue
         return
     end
     local step = table.remove(self.queue, 1)
@@ -509,8 +525,7 @@ end
 
 function Backup:FightOver()
     if not self.waiting then return end
-    self.waiting = nil
-    pcall(self.PutOn, self)
+    pcall(self.Start, self)
 end
 
 --------------------------------------------------------------------------------

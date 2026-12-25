@@ -467,10 +467,7 @@ function Tooltip.TrainerAnswer(link)
     local name, cities, from = WeaponSkills:TrainerFor(link)
     if not name or type(cities) ~= "table" or #cities == 0 then return nil end
     name = WeaponSkills.Shown(name)
-    local list = cities[1]
-    if #cities > 1 then
-        list = L.Format("%s or %s", table.concat(cities, ", ", 1, #cities - 1), cities[#cities])
-    end
+    local list = WeaponSkills.CityList(cities)
     if from then return L.Format("Learn %s at level %d in %s", name, from, list) end
     return L.Format("Learn %s in %s", name, list)
 end

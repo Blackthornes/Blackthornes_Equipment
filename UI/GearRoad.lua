@@ -730,10 +730,7 @@ function Road:FillRow(row, step, index, width, top)
         return
     end
     local pick = step.pick
-    row.pick = {
-        link = pick.link, sources = pick.sources, itemID = pick.itemID, needs = pick.needs,
-        result = pick.result, roll = pick.roll, at = pick.at, gain = pick.gain,
-    }
+    row.pick = ns.FinderUI.RowPick(pick)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", self.list, "TOPLEFT", 0, -(HEAD + (index - 1) * ROW))
     row:SetPoint("TOPRIGHT", self.list, "TOPRIGHT", 0, -(HEAD + (index - 1) * ROW))
