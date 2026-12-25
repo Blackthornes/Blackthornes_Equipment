@@ -589,11 +589,12 @@ function Items:SchoolDamage(link)
     end
     if type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
 
-    local found, lines, unread = {}, 0, 0
+    local found, lines, unread, secret = {}, 0, 0, false
     for _, line in ipairs(data.lines) do
         lines = lines + 1
         local text, hidden = LineText(line)
-        if hidden then unread = unread + 1 end
+        if text == nil then unread = unread + 1 end
+        if hidden then secret = true end
         local stat, amount = Items.SchoolLine(text)
         if not stat then stat, amount = Items.HealthLine(text) end
         if stat then found[stat] = (found[stat] or 0) + amount end
@@ -603,11 +604,11 @@ function Items:SchoolDamage(link)
     if next(found) == nil then found = NO_SCHOOLS end
     -- A tooltip for an item the client has not loaded yet is one line
     -- ("Retrieving item information"); that is not "none", so not kept.
-    if unread > 0 then
+    if secret then
         partlyRead[link] = { found, Seconds() }
     elseif lines > 1 then
         schoolCache[link] = found
-        if facts then facts.schools[plainID] = found ~= NO_SCHOOLS and found or false end
+        if facts and unread == 0 then facts.schools[plainID] = found ~= NO_SCHOOLS and found or false end
     end
     return found
 end
@@ -646,11 +647,12 @@ function Items:ClassesOnTooltip(itemID)
     local data = Call(TIP_BY_ID, itemID)
     if type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
 
-    local found, lines, unread = false, 0, 0
+    local found, lines, unread, secret = false, 0, 0, false
     for _, line in ipairs(data.lines) do
         lines = lines + 1
         local list, hidden = LineText(line)
-        if hidden then unread = unread + 1 end
+        if list == nil then unread = unread + 1 end
+        if hidden then secret = true end
         list = list and list:match(pattern)
         if list then
             found = {}
@@ -662,11 +664,11 @@ function Items:ClassesOnTooltip(itemID)
             end
         end
     end
-    if unread > 0 then
+    if secret then
         partlyRead[itemID] = { found, Seconds() }
     elseif lines > 1 then
         classLines[itemID] = found
-        if facts then
+        if facts and unread == 0 then
             local names = {}
             for name in pairs(found or {}) do names[#names + 1] = name end
             table.sort(names)

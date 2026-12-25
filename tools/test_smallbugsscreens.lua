@@ -234,6 +234,14 @@ _G.LootButton1 = env.Stub({ slot = 1 })
 _G.GetLootSlotLink = function(slot) return slot == 1 and "item:4" or nil end
 ns.MoreMarks:RefreshLoot()
 suite.check("and in the loot window", Marked(_G.LootButton1))
+-- The hover on the same button is judged the same way, so it says why.
+local function Hovered(name)
+    local owner = env.Stub({ GetName = function() return name end })
+    return ns.Tooltip:FromBag(env.Stub({ GetOwner = function() return owner end }))
+end
+suite.check("a vendor's button is hovered as a copy not worn", Hovered("MerchantItem1ItemButton"))
+suite.check("a loot button too", Hovered("LootButton1"))
+suite.check("a slot on the character sheet is not", not Hovered("CharacterFinger0Slot"))
 
 --------------------------------------------------------------------------------
 -- 10. A tracked upgrade's menu

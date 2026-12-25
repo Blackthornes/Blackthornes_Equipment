@@ -84,9 +84,14 @@ function Tooltip:LinkFor(tooltip, data)
     return nil
 end
 
---- Is the tooltip showing an item from one of the game's bag buttons? Only
---- a button that says its bag (retail) or is named as a bag slot (classic)
---- counts; the character sheet's buttons never do.
+-- Buttons that show an item you don't wear: a bag slot (classic), a vendor's
+-- wares and the loot window, by the name the game gives them.
+local NOT_WORN = { "^ContainerFrame%d+Item%d+$", "^MerchantItem%d+ItemButton$", "^LootButton%d+$" }
+
+--- Is the tooltip showing a copy that is not worn: an item on one of the
+--- game's bag, vendor or loot buttons? Its arrow is judged that way too. A
+--- button says its bag (retail) or goes by its name (NOT_WORN); the
+--- character sheet's buttons never count.
 function Tooltip:FromBag(tooltip)
     local getOwner = Field(tooltip, "GetOwner")
     if type(getOwner) ~= "function" then return false end
@@ -102,8 +107,10 @@ function Tooltip:FromBag(tooltip)
     if type(getName) == "function" then
         local okName, name = pcall(getName, owner)
         if okName and type(name) == "string" then
-            local okMatch, found = pcall(string.find, name, "^ContainerFrame%d+Item%d+$")
-            return okMatch and found ~= nil
+            for _, pattern in ipairs(NOT_WORN) do
+                local okMatch, found = pcall(string.find, name, pattern)
+                if okMatch and found ~= nil then return true end
+            end
         end
     end
     return false
@@ -186,7 +193,7 @@ end
 --- The lines for one item, worked out afresh.
 function Tooltip:WorkOutLines(link, carried, bag, slot)
     local lines = {}
-    -- An item shown from a bag slot is a carried copy, so a second copy of a
+    -- An item shown from a bag, a vendor or loot is a copy not worn, so a second copy of a
     -- worn ring is judged against the other ring, as its bag arrow is.
     local judge = carried and Compare.JudgeCarried or Compare.Judge
     local result = judge(Compare, link)

@@ -477,7 +477,7 @@ function Backup:PutOn()
     return self:Start()
 end
 
---- Put on the steps that wait. True when it started. Not when a piece has
+--- Put on the set that waits. True when it started. Not when a piece has
 --- left the bags since: half a set would leave a hand empty.
 function Backup:Start()
     local steps = self.waiting
@@ -489,16 +489,18 @@ function Backup:Start()
         ns.Print(ns.Wear and ns.Wear.NO_EQUIP or L["the game didn't put that on."])
         return false
     end
-    self.queue = steps
+    self.queue, self.steps = {}, steps
+    for index, step in ipairs(steps) do self.queue[index] = step end
     self:Next()
     return true
 end
 
 function Backup:Next()
     if not self.queue then return end
-    -- A fight: the steps left wait for its end, as they are.
-    if InCombat() then
-        self.queue, self.waiting = nil, self.queue
+    -- A fight: the whole set waits for its end. A piece already on is
+    -- passed over then, or goes on again if it was swapped in the fight.
+    if InCombat() and #self.queue > 0 then
+        self.queue, self.waiting = nil, self.steps
         return
     end
     local step = table.remove(self.queue, 1)

@@ -228,6 +228,32 @@ RunTimers()
 suite.check("a swap by hand while it waits: still the set asked for",
     env.worn[16] == "item:3" and env.worn[17] == "item:4", table.concat(equipped, " "))
 
+-- All on, a fight before the last look: the set is done, not waiting.
+Backup = Arms({ "item:3", "item:4" })
+Backup:PutOn()
+local last = timers
+timers = {}
+for _, fn in ipairs(last) do fn() end
+fighting = true
+RunTimers()
+_G.C_Item.EquipItemByName("item:1", 16)
+fighting = false
+Backup:FightOver()
+RunTimers()
+suite.check("a set already on is left alone after the fight", env.worn[16] == "item:1", table.concat(equipped, " "))
+
+-- Stopped halfway, and the two-hander put back on by hand in the fight.
+Backup = Arms({ "item:3", "item:4" })
+Backup:PutOn()
+fighting = true
+RunTimers()
+_G.C_Item.EquipItemByName("item:1", 16)
+fighting = false
+Backup:FightOver()
+RunTimers()
+suite.check("the old weapon put back mid-fight: the main hand goes on again before the off hand",
+    table.concat(equipped, " ") == "16=item:3 16=item:1 16=item:3 17=item:4", table.concat(equipped, " "))
+
 Backup = Arms({ "item:3", "item:4" })
 fighting = true
 Backup:PutOn()
