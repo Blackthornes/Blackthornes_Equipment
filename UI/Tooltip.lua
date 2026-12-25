@@ -84,14 +84,18 @@ function Tooltip:LinkFor(tooltip, data)
     return nil
 end
 
--- Buttons that show an item you don't wear: a bag slot (classic), a vendor's
--- wares and the loot window, by the name the game gives them.
-local NOT_WORN = { "^ContainerFrame%d+Item%d+$", "^MerchantItem%d+ItemButton$", "^LootButton%d+$" }
+--- The name of the button the tooltip belongs to, or nil.
+local function OwnerName(tooltip)
+    local ok, name = pcall(function()
+        local found = tooltip:GetOwner():GetName()
+        return type(found) == "string" and found .. "" or nil
+    end)
+    return ok and name or nil
+end
 
---- Is the tooltip showing a copy that is not worn: an item on one of the
---- game's bag, vendor or loot buttons? Its arrow is judged that way too. A
---- button says its bag (retail) or goes by its name (NOT_WORN); the
---- character sheet's buttons never count.
+--- Is the tooltip showing an item from one of the game's bag buttons? Only
+--- a button that says its bag (retail) or is named as a bag slot (classic)
+--- counts; the character sheet's buttons never do.
 function Tooltip:FromBag(tooltip)
     local getOwner = Field(tooltip, "GetOwner")
     if type(getOwner) ~= "function" then return false end
@@ -103,17 +107,16 @@ function Tooltip:FromBag(tooltip)
         local okBag, bag = pcall(getBag, owner)
         if okBag and type(bag) == "number" then return true end
     end
-    local getName = Field(owner, "GetName")
-    if type(getName) == "function" then
-        local okName, name = pcall(getName, owner)
-        if okName and type(name) == "string" then
-            for _, pattern in ipairs(NOT_WORN) do
-                local okMatch, found = pcall(string.find, name, pattern)
-                if okMatch and found ~= nil then return true end
-            end
-        end
-    end
-    return false
+    return (OwnerName(tooltip) or ""):find("^ContainerFrame%d+Item%d+$") ~= nil
+end
+
+--- How the tooltip's item is held: true in the bags, "offered" on a vendor
+--- or in the loot window, false for any other. Both of the first two are
+--- judged as a copy not worn, as their arrows are.
+function Tooltip:Carried(tooltip)
+    if self:FromBag(tooltip) then return true end
+    local name = OwnerName(tooltip) or ""
+    return (name:find("^MerchantItem%d+ItemButton$") or name:find("^LootButton%d+$")) and "offered" or false
 end
 
 --- The bag and slot of the bag button the tooltip belongs to, or nil.
@@ -363,10 +366,10 @@ function Tooltip.PartnerLine(result)
     return { label .. " " .. answer, tone, key = "upgrade", label = label, answer = answer }
 end
 
---- "Kept for your backup set.", for a carried piece of the backup set
+--- "Kept for your backup set.", for a piece in the bags of the backup set
 --- that is no upgrade on its own; nil for any other.
 function Tooltip.KeptLine(link, carried, result)
-    if not carried or (type(result) == "table" and result.verdict == "upgrade") then return nil end
+    if carried ~= true or (type(result) == "table" and result.verdict == "upgrade") then return nil end
     local Backup = ns.BackupWeapons
     if not (Backup and Backup:InSet(link)) then return nil end
     return { L["Kept for your backup set."], "accent", key = "kept" }
@@ -497,7 +500,7 @@ function Tooltip:BlockLines(tooltip, data, bottom)
     local link = self:LinkFor(tooltip, data)
     if not link then return nil end
     local bag, slot = self:BagSlot(tooltip)
-    local lines = self:LinesFor(link, self:FromBag(tooltip), bag, slot)
+    local lines = self:LinesFor(link, self:Carried(tooltip), bag, slot)
     local shift = ns.TooltipShift
     local out, extra, held = {}, {}, false
     for _, line in ipairs(lines) do

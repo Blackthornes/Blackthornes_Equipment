@@ -254,6 +254,26 @@ RunTimers()
 suite.check("the old weapon put back mid-fight: the main hand goes on again before the off hand",
     table.concat(equipped, " ") == "16=item:3 16=item:1 16=item:3 17=item:4", table.concat(equipped, " "))
 
+-- A level gained in that fight: every link carries the level, so the piece
+-- already on reads differently from the one kept.
+local function At(id, level) return "item:" .. id .. "::::::::" .. level .. ":::::" end
+for _, id in ipairs({ 3, 4 }) do
+    for _, level in ipairs({ 40, 41 }) do ARMS[At(id, level)] = ARMS["item:" .. id] end
+end
+Backup = Arms({ At(3, 40), At(4, 40) })
+Backup:PutOn()
+fighting = true
+RunTimers()
+env.worn[16] = At(3, 41)
+for index, held in pairs(env.bags[0]) do
+    if held == At(4, 40) then env.bags[0][index] = At(4, 41) end
+end
+fighting = false
+Backup:FightOver()
+RunTimers()
+suite.check("a level gained in the fight: the off hand still goes on, the main hand is left alone",
+    #equipped == 2 and (env.worn[17] or ""):find("item:4", 1, true) ~= nil, table.concat(equipped, " "))
+
 Backup = Arms({ "item:3", "item:4" })
 fighting = true
 Backup:PutOn()

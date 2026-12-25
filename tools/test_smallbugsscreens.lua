@@ -237,11 +237,21 @@ suite.check("and in the loot window", Marked(_G.LootButton1))
 -- The hover on the same button is judged the same way, so it says why.
 local function Hovered(name)
     local owner = env.Stub({ GetName = function() return name end })
-    return ns.Tooltip:FromBag(env.Stub({ GetOwner = function() return owner end }))
+    return ns.Tooltip:Carried(env.Stub({ GetOwner = function() return owner end }))
 end
 suite.check("a vendor's button is hovered as a copy not worn", Hovered("MerchantItem1ItemButton"))
 suite.check("a loot button too", Hovered("LootButton1"))
+suite.check("a bag slot as ever", Hovered("ContainerFrame1Item2") == true)
 suite.check("a slot on the character sheet is not", not Hovered("CharacterFinger0Slot"))
+do
+    local real = ns.BackupWeapons.InSet
+    ns.BackupWeapons.InSet = function() return true end
+    local function Kept(name) return ns.Tooltip.KeptLine("item:4", Hovered(name), { verdict = "worse" }) ~= nil end
+    suite.check("a piece in the bags can be kept for the backup set", Kept("ContainerFrame1Item2"))
+    suite.check("one on a vendor or in loot is not yours to keep",
+        not Kept("MerchantItem1ItemButton") and not Kept("LootButton1"))
+    ns.BackupWeapons.InSet = real
+end
 
 --------------------------------------------------------------------------------
 -- 10. A tracked upgrade's menu

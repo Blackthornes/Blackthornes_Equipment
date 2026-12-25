@@ -477,13 +477,18 @@ function Backup:PutOn()
     return self:Start()
 end
 
+--- Is a step's piece on already? Its link changes with the player's level.
+local function StepDone(step)
+    return Items.SteadyKey(Items:WornNow(step.slot)) == Items.SteadyKey(step.link)
+end
+
 --- Put on the set that waits. True when it started. Not when a piece has
 --- left the bags since: half a set would leave a hand empty.
 function Backup:Start()
     local steps = self.waiting
     self.waiting = nil
     for _, step in ipairs(steps) do
-        if Items:WornNow(step.slot) ~= step.link and not (ns.Wear and ns.Wear.Find(step.link)) then return false end
+        if not StepDone(step) and not (ns.Wear and ns.Wear.Find(step.link)) then return false end
     end
     if not Equipper() then
         ns.Print(ns.Wear and ns.Wear.NO_EQUIP or L["the game didn't put that on."])
@@ -511,7 +516,7 @@ function Backup:Next()
         return
     end
     local equip = Equipper()
-    if equip and Items:WornNow(step.slot) ~= step.link and ns.Wear and ns.Wear.Find(step.link) then
+    if equip and not StepDone(step) and ns.Wear and ns.Wear.Find(step.link) then
         local ok = ns.Wear.Equip(step.link, step.slot)
         -- Gear moved by our own hand: reads shared for this piece of work are old.
         if ns.Items and ns.Items.Forget then ns.Items.Forget() end
