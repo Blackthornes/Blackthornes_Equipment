@@ -254,13 +254,18 @@ def share_lists(text):
     new list on the row instead (QuestLearn.With)."""
     head, rest = text.split("Sources.ITEMS = {\n", 1)
     body, tail = rest.split("\n}\n", 1)
-    uses = collections.Counter(m.group(2) for m in LIST.finditer(body))
-    shared = [t for t in uses if uses[t] > 1]
-    index = {t: n for n, t in enumerate(shared, 1)}
+    # Quest lists are kept apart from vendor and drop lists: the finder takes
+    # quests out of them as it loads (Finder.DropGoneQuests).
+    def key(m):
+        return (m.group(1) in "qg", m.group(2))
+
+    uses = collections.Counter(key(m) for m in LIST.finditer(body))
+    shared = [k for k in uses if uses[k] > 1]
+    index = {k: n for n, k in enumerate(shared, 1)}
     if not shared:
         return text
-    body = LIST.sub(lambda m: f"{m.group(1)} = L[{index[m.group(2)]}]" if m.group(2) in index else m.group(0), body)
-    lists = "".join(f"    {t},\n" for t in shared)
+    body = LIST.sub(lambda m: f"{m.group(1)} = L[{index[key(m)]}]" if key(m) in index else m.group(0), body)
+    lists = "".join(f"    {k[1]},\n" for k in shared)
     return (f"{head}-- A list more than one item has is written once here and shared: read only.\n"
             f"local L = {{\n{lists}}}\nSources.ITEMS = {{\n{body}\n}}\n{tail}")
 
