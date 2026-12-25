@@ -695,6 +695,45 @@ end
 -- move by themselves and are laid on fresh at each ask. An item with a
 -- done quest left out is never kept, as for the "nowhere" list.
 local BLOCKED = {}
+-- The list every item with nowhere to get it shares. Read only.
+local NOWHERE = {}
+
+-- One table for each boss, rate and "seen on Forever", shared by every item
+-- that drops there: a warlock's 2,750 dungeon places were 770 different
+-- ones (2026-12-25). [dungeon][boss][rate] = place. Read only: a place is
+-- never changed once made. The inner tables hold it weakly, so one no kept
+-- list or scan shows is let go.
+local drops = {}
+local WEAK = { __mode = "v" }
+
+--- The shared place for a drop. Every field is looked at before a kept
+--- one is handed back, so data laid in since makes a new one.
+local function DropPlace(name, dungeon, low, high, zone, raid, chance, forever)
+    local bosses = drops[dungeon]
+    if not bosses then
+        bosses = {}
+        drops[dungeon] = bosses
+    end
+    local rates = bosses[name]
+    if not rates then
+        rates = setmetatable({}, WEAK)
+        bosses[name] = rates
+    end
+    -- Below 0 for a drop seen on Forever, so the two never take turns.
+    local rate = forever and -1 - (chance or 0) or chance or 0
+    local kept = rates[rate]
+    if kept and kept.name == name and kept.dungeon == dungeon and kept.minLevel == low and kept.maxLevel == high
+        and kept.zone == zone and kept.raid == raid and kept.chance == chance and kept.forever == forever then
+        return kept
+    end
+    kept = {
+        kind = "dungeon", name = name, dungeon = dungeon, minLevel = low, maxLevel = high,
+        zone = zone, raid = raid, chance = chance,
+    }
+    if forever then kept.forever = true end
+    rates[rate] = kept
+    return kept
+end
 
 --- An item's vendor, quest and dungeon places for this character, worked
 --- out from the data: a list, whether a done quest was left out, and true
@@ -766,18 +805,14 @@ function Finder:PlacesFor(itemID, player)
         end
     end
 
-    local drops = item.d or NONE
-    for i = 1, #drops, 2 do
-        local boss = S.BOSSES[drops[i]]
+    local list = item.d or NONE
+    for i = 1, #list, 2 do
+        local boss = S.BOSSES[list[i]]
         local dungeon = boss and not Finder.RAIDS_NOT_OPEN[boss[2]] and S.DUNGEONS[boss[2]]
         if dungeon and dungeon[2] <= player.level
             and (dungeon[5] == "" or dungeon[5] == player.faction) then
-            found[#found + 1] = {
-                kind = "dungeon", name = boss[1], dungeon = dungeon[1],
-                minLevel = dungeon[2], maxLevel = dungeon[3], zone = dungeon[4],
-                raid = dungeon[6] or false,
-                chance = drops[i + 1],
-            }
+            found[#found + 1] = DropPlace(boss[1], dungeon[1], dungeon[2], dungeon[3], dungeon[4],
+                dungeon[6] or false, list[i + 1])
         end
     end
 
@@ -790,20 +825,20 @@ function Finder:PlacesFor(itemID, player)
             and (dungeon[5] == "" or dungeon[5] == player.faction) then
             local rate = drop[3] > 0 and drop[3] or nil
             local match
-            for _, source in ipairs(found) do
+            for index, source in ipairs(found) do
                 if source.kind == "dungeon" and source.name:lower() == drop[1]:lower() then
-                    match = source
+                    match = index
                 end
             end
             if match then
-                match.forever = true
-                match.chance = rate or match.chance
+                -- The place is shared with other items: another takes its
+                -- spot in this item's list.
+                local was = found[match]
+                found[match] = DropPlace(was.name, was.dungeon, was.minLevel, was.maxLevel, was.zone,
+                    was.raid, rate or was.chance, true)
             else
-                found[#found + 1] = {
-                    kind = "dungeon", name = drop[1], dungeon = dungeon[1],
-                    minLevel = dungeon[2], maxLevel = dungeon[3], zone = dungeon[4],
-                    raid = dungeon[6] or false, chance = rate, forever = true,
-                }
+                found[#found + 1] = DropPlace(drop[1], dungeon[1], dungeon[2], dungeon[3], dungeon[4],
+                    dungeon[6] or false, rate, true)
             end
         end
     end
@@ -812,7 +847,8 @@ function Finder:PlacesFor(itemID, player)
 end
 
 --- The places kept for this character as it is now, by item ID:
---- { list, doneQuest } or BLOCKED. Dropped with Finder:NoSources.
+--- a list, BLOCKED, or false for one the data has no row for. Dropped
+--- with Finder:NoSources.
 function Finder:KeptPlaces(player)
     self:NoSources(player)
     local kept = self.noSources
@@ -839,12 +875,14 @@ end
 function Finder:SourcesFor(itemID, player)
     local places = self:KeptPlaces(player)
     local entry = places[itemID]
+    local doneQuest = false
     if entry == nil then
-        local list, doneQuest, blocked = self:PlacesFor(itemID, player)
+        local list, done, blocked = self:PlacesFor(itemID, player)
+        doneQuest = done
         if blocked then
             entry = BLOCKED
         elseif list then
-            entry = { list, doneQuest }
+            entry = list[1] and list or NOWHERE
         else
             entry = false
         end
@@ -868,7 +906,7 @@ function Finder:SourcesFor(itemID, player)
         return only
     end
 
-    local found, doneQuest = entry[1], entry[2]
+    local found = entry
     for _, source in ipairs(found) do
         if source.kind == "vendor" then FreshVendor(source, itemID) end
     end
