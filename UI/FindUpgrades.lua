@@ -57,9 +57,7 @@ local CELL_GAP = 6
 local ROWS = 22
 -- Lines the mouse wheel moves.
 local WHEEL = 3
--- Who Makes It: the rows made at the start (more are made when a trip has
--- more steps), a step's least height, where its words start.
-local TRIP_STEPS = 8
+-- Who Makes It: a step's least height, where its words start.
 local TRIP_ROW = 24
 local TRIP_TEXT_X = 26
 local TRIP_DONE = [[Interface\AddOns\Blackthornes_Equipment\Media\Arrow\Check]]
@@ -941,7 +939,7 @@ function Find:BuildRow(index)
     row.slot = Cell("small", "muted", columns.slotRight, SLOT_WIDTH)
     row.where = Cell("small", "text", columns.whereRight, WHERE_WIDTH)
     row.level = Cell("small", "text", columns.levelRight, LEVEL_WIDTH)
-    row.gain = Cell("normal", "good", columns.gainRight, GAIN_WIDTH, "RIGHT")
+    row.gain = Cell("normal", "good", columns.gainRight, columns.gainWidth or GAIN_WIDTH, "RIGHT")
     row.off = Cell("normal", "offSpec", 8, DUAL_GAIN, "RIGHT")
     row.off:Hide()
     -- A thin bar under the gain: how big it is next to the others shown.
@@ -1132,8 +1130,14 @@ function Find:Draw()
     self.offset = offset
     local area = self.listArea or 500
     local used, count, full = 0, 0, false
-    for index, row in ipairs(self.rows) do
+    for index = 1, ROWS do
         local line = not full and lines[offset + index] or nil
+        local row = self.rows[index]
+        if not row then
+            if not line then break end
+            row = self:BuildRow(index)
+            self.rows[index] = row
+        end
         if line then
             local height = self:FillRow(row, line)
             if index > 1 and used + height > area then
@@ -1205,8 +1209,8 @@ function Find:BuildList(left, width)
     rule:SetPoint("TOPLEFT", 1, -(HEAD - 1))
     rule:SetPoint("TOPRIGHT", -1, -(HEAD - 1))
 
+    -- Rows are made as lines need them (Draw).
     self.rows = {}
-    for index = 1, ROWS do self.rows[index] = self:BuildRow(index) end
 
     local track = list:CreateTexture(nil, "ARTWORK")
     track:SetPoint("TOPRIGHT", -3, -HEAD)
@@ -1551,8 +1555,6 @@ function Find:BuildSheet(left, width)
     why:Hide()
     self.sheetWhy = why
 
-    self:BuildTrip(hold, inner)
-
     self.sheetButtons = {}
     for index = 1, 5 do
         local button
@@ -1579,7 +1581,7 @@ end
 --- title line and one dark glass row per step: done steps muted with a
 --- gold tick, the one waiting now lit with a gold left edge, later ones
 --- dim. Read from Tradeskills (TradeskillsQueue:Trip).
-function Find:BuildTrip(hold, inner)
+function Find:BuildTrip(hold)
     local trip = Theme.CreatePanel(hold, "well", "border")
     trip:Hide()
     self.sheetTrip = trip
@@ -1592,12 +1594,12 @@ function Find:BuildTrip(hold, inner)
     under:SetColorTexture(Theme.Unpack("border"))
     trip.under = under
     trip.rows = {}
-    for index = 1, TRIP_STEPS do self:TripRow(index) end
+    return trip
 end
 
---- The block's row for one step, made when first needed: a trip can have
---- more steps than the rows made at the start (bug pass, 2026-12-04: a
---- craft short of five materials lost its last steps).
+--- The block's row for one step, made when first needed, so a trip can
+--- have any number of steps (bug pass, 2026-12-04: a craft short of five
+--- materials lost its last steps).
 function Find:TripRow(index)
     local trip = self.sheetTrip
     if trip.rows[index] then return trip.rows[index] end
@@ -1648,18 +1650,20 @@ end
 --- Lay the Who Makes It block from `bottom` up, for the line picked.
 -- @return its height, or 0 when it is hidden
 function Find:PaintTrip(line, bottom, inner)
+    if not self.sheetHold then return 0 end
     local trip = self.sheetTrip
-    if not trip then return 0 end
     local queue = ns.TradeskillsQueue
     local data, source
     if queue and queue.Trip then
         data, source = queue:Trip(queue.CraftSource(line.pick.sources))
     end
     if not data then
-        trip:Hide()
+        if trip then trip:Hide() end
         self.tripSteps = nil
         return 0
     end
+    -- Built for the first piece an alt makes.
+    trip = trip or self:BuildTrip(self.sheetHold)
     local steps = queue.TripSteps(data, source, queue.ButlerOn())
     self.tripSteps = steps
     local hold = self.sheetHold
@@ -1721,47 +1725,52 @@ function Find:BuildWhy(hold, inner)
     heading:Hide()
     self.whyHeading = heading
     self.whyRows = {}
-    for index = 1, WHY_ROWS do
-        local row = CreateFrame("Frame", nil, hold)
-        row:SetHeight(WHY_ROW)
-        local name = Theme.CreateLabel(row, "small", "muted")
-        name:SetPoint("LEFT", 0, 0)
-        name:SetWidth(WHY_NAME - 4)
-        name:SetWordWrap(false)
-        row.name = name
-        local amount = Theme.CreateLabel(row, "small", "good", "RIGHT")
-        amount:SetPoint("RIGHT", 0, 0)
-        amount:SetWidth(WHY_AMOUNT)
-        row.amount = amount
-        -- The track: a dark well with a line down its middle.
-        local track = CreateFrame("Frame", nil, row)
-        track:SetPoint("LEFT", WHY_NAME, 0)
-        track:SetPoint("RIGHT", -(WHY_AMOUNT + 6), 0)
-        track:SetHeight(8)
-        local well = track:CreateTexture(nil, "BACKGROUND")
-        well:SetAllPoints(track)
-        well:SetColorTexture(Theme.Unpack("well"))
-        local edge = track:CreateTexture(nil, "BORDER")
-        edge:SetPoint("TOPLEFT", -1, 1)
-        edge:SetPoint("BOTTOMRIGHT", 1, -1)
-        edge:SetColorTexture(Theme.Unpack("border"))
-        local middle = track:CreateTexture(nil, "OVERLAY")
-        middle:SetPoint("TOP", 0, 2)
-        middle:SetPoint("BOTTOM", 0, -2)
-        middle:SetWidth(1)
-        middle:SetColorTexture(Theme.Unpack("borderLit"))
-        local bar = track:CreateTexture(nil, "ARTWORK")
-        bar:SetPoint("TOP", 0, 0)
-        bar:SetPoint("BOTTOM", 0, 0)
-        row.track, row.bar = track, bar
-        row:Hide()
-        self.whyRows[index] = row
-    end
     local worth = Theme.CreateLabel(hold, "small", "muted")
     worth:SetWidth(inner)
     worth:SetWordWrap(true)
     worth:Hide()
     self.whyWorth = worth
+end
+
+--- One stat's line: its name, its bar and its amount. Made when a piece
+--- first changes that many stats.
+function Find:BuildWhyRow(index)
+    local hold = self.sheetHold
+    local row = CreateFrame("Frame", nil, hold)
+    row:SetHeight(WHY_ROW)
+    local name = Theme.CreateLabel(row, "small", "muted")
+    name:SetPoint("LEFT", 0, 0)
+    name:SetWidth(WHY_NAME - 4)
+    name:SetWordWrap(false)
+    row.name = name
+    local amount = Theme.CreateLabel(row, "small", "good", "RIGHT")
+    amount:SetPoint("RIGHT", 0, 0)
+    amount:SetWidth(WHY_AMOUNT)
+    row.amount = amount
+    -- The track: a dark well with a line down its middle.
+    local track = CreateFrame("Frame", nil, row)
+    track:SetPoint("LEFT", WHY_NAME, 0)
+    track:SetPoint("RIGHT", -(WHY_AMOUNT + 6), 0)
+    track:SetHeight(8)
+    local well = track:CreateTexture(nil, "BACKGROUND")
+    well:SetAllPoints(track)
+    well:SetColorTexture(Theme.Unpack("well"))
+    local edge = track:CreateTexture(nil, "BORDER")
+    edge:SetPoint("TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    edge:SetColorTexture(Theme.Unpack("border"))
+    local middle = track:CreateTexture(nil, "OVERLAY")
+    middle:SetPoint("TOP", 0, 2)
+    middle:SetPoint("BOTTOM", 0, -2)
+    middle:SetWidth(1)
+    middle:SetColorTexture(Theme.Unpack("borderLit"))
+    local bar = track:CreateTexture(nil, "ARTWORK")
+    bar:SetPoint("TOP", 0, 0)
+    bar:SetPoint("BOTTOM", 0, 0)
+    row.track, row.bar = track, bar
+    row:Hide()
+    self.whyRows[index] = row
+    return row
 end
 
 --- Lay Why It's Better out from `y` down, for the gain shown.
@@ -1797,9 +1806,10 @@ function Find:PaintWhy(link, result, y, inner)
         biggest = math.max(biggest, math.abs(changes[index].worth))
     end
     local half = math.max(10, (inner - WHY_NAME - WHY_AMOUNT - 6) / 2)
-    for index, row in ipairs(self.whyRows) do
+    for index = 1, WHY_ROWS do
         local change = changes[index]
         if change then
+            local row = self.whyRows[index] or self:BuildWhyRow(index)
             local tone = change.worth > 0 and "good" or "loss"
             row.name:SetText(change.name)
             row.amount:SetText(Compare.WhyAmount(change))

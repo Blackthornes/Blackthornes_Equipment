@@ -6,6 +6,7 @@
 --   2. Upgrade Quest builds its lists on the first click on one, and a row
 --      for each step.
 --   3. Training builds a row for each line in sight.
+--   4. So does Find Upgrades, and Who Makes It waits for a piece an alt makes.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("buildlater")
@@ -59,5 +60,23 @@ for _, row in ipairs(Train.rows) do if row:IsShown() then shown = shown + 1 end 
 suite.check("a row for each spell line in sight", #Train.rows <= Train.linesShown + 1 and shown == Train.linesShown,
     #Train.rows .. " made, " .. Train.linesShown .. " shown")
 suite.check("and for each weapon skill", #Train.skillRows == math.min(16, #Train.skills), #Train.skillRows)
+
+-- 4.
+local Find = ns.FindUpgrades
+Gear:Open("find")
+suite.check("with nothing found, no rows", #Find.rows == 0 and #Find.whyRows == 0, #Find.rows)
+suite.check("and no Who Makes It", Find.sheetTrip == nil)
+local lines = {}
+for i = 1, 40 do
+    lines[i] = { key = i, group = 1, sources = {}, slotName = "Head",
+        pick = { itemID = i, link = "item:" .. i, sources = {}, result = { verdict = "upgrade", percent = 5 } } }
+    lines[i].main = lines[i].pick
+end
+Find.shown, Find.offset, Find.listArea = lines, 0, 200
+Find:Draw()
+local made = #Find.rows
+suite.check("a row for each line in view, and the one that did not fit", made == Find.inView + 1 and made < 22, made)
+Find:ScrollBy(3)
+suite.check("scrolling uses the same rows", #Find.rows <= made + 1 and Find.rows[1].line == lines[4], #Find.rows)
 
 suite.done()

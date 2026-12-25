@@ -137,7 +137,7 @@ suite.check("the sheet shows the line", Find.whyLine:IsShown()
     and Find.whyLine:GetText() == "More Agility. A little less Stamina.", Find.whyLine:GetText())
 suite.check("under What Changes", Find.whyHeading:IsShown() and Find.whyHeading:GetText() == "What Changes")
 local rows = Find.whyRows
-suite.check("a bar for each stat", rows[1]:IsShown() and rows[2]:IsShown() and not rows[3]:IsShown())
+suite.check("a bar for each stat", rows[1]:IsShown() and rows[2]:IsShown() and #rows == 2, #rows)
 suite.check("named, with its number", rows[1].name:GetText() == "Agility" and rows[1].amount:GetText() == "+10"
     and rows[2].amount:GetText() == "-2", rows[1].amount:GetText())
 local gainPoint, lossPoint = rows[1].bar._point, rows[2].bar._point
