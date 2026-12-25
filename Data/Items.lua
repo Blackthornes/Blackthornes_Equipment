@@ -862,16 +862,42 @@ end
 --- both into every link (the ninth and tenth numbers after "item:"), so a
 --- link kept at level 45 is not the link the same piece has at 46 (bug
 --- pass, 2026-12-04). For anything kept by link across a level-up.
+-- "item", the ID, then the level ninth and the spec tenth after it. Cut out
+-- without a table for each link: every piece carried is asked about.
+local BEFORE_LEVEL = "^(" .. ("[^:]*:"):rep(9) .. ")[^:]*(.*)$"
+
 function Items.SteadyKey(link)
     local key = Items.LinkKey(link)
     if not key then return nil end
-    local fields = {}
-    for field in (key .. ":"):gmatch("([^:]*):") do fields[#fields + 1] = field end
-    -- "item", the ID, then the level ninth and the spec tenth after it.
-    if #fields < 10 then return key end
-    fields[10] = ""
-    if fields[11] then fields[11] = "" end
-    return table.concat(fields, ":")
+    local before, rest = key:match(BEFORE_LEVEL)
+    if not before then return key end
+    local after = rest:match("^:[^:]*(.*)$")
+    return after and (before .. ":" .. after) or before
+end
+
+-- The bags the game said changed (BAG_UPDATE names each one before
+-- BAG_UPDATE_DELAYED comes) since the last look, or nil when it said none.
+-- `movedBags.all` when it named one that could not be read.
+local movedBags
+-- [bag] = what it held at the last look, as a string, and its size then.
+local bagNotes, bagSizes = {}, {}
+-- When every bag was last read. All are read again after this many seconds
+-- whatever the game said, and on any look with no bag named.
+local allReadAt
+Items.ALL_BAGS_EVERY = 30
+
+--- BAG_UPDATE: only a carried bag counts. With none named, the next look
+--- reads them all.
+function Items:OnBagMoved(_, bag)
+    local ok, carried = pcall(function() return bag >= 0 and bag <= 4 and bag % 1 == 0 end)
+    if ok and not carried then return end
+    movedBags = movedBags or {}
+    if ok then movedBags[bag] = true else movedBags.all = true end
+end
+
+local function Clock()
+    local ok, now = pcall(rawget(_G, "GetTime") or error)
+    return ok and tonumber(now) or nil
 end
 
 --- Everything in the bags with how many, ammo without its count, as one
@@ -879,25 +905,45 @@ end
 --- While a fishing pole is in hand, it reads as still in the bags where its
 --- weapon now lies, and the off hand taken off for it as still worn: the
 --- swap is no change.
+--- Asking the game how many are in a slot makes a table each time, so only
+--- the bags that changed are read again.
 function Items:BagSignature()
-    local parts = {}
     local inHand, pole = self:PoleInHand()
     local under = inHand and self:WeaponsUnderPole()
-    local main = under and Items.LinkKey(under.main)
-    local off = under and type(under.off) == "string" and Items.LinkKey(under.off) or nil
+    local now = Clock()
+    -- The pole's stand-ins can lie in any bag, so then every bag is read.
+    local all = under or not movedBags or movedBags.all or not (now and allReadAt)
+        or now < allReadAt or now - allReadAt >= Items.ALL_BAGS_EVERY
+    local swap = under and { main = Items.LinkKey(under.main), pole = Items.LinkKey(pole),
+        off = type(under.off) == "string" and Items.LinkKey(under.off) or nil }
+    local parts = {}
     for bag = 0, 4 do
-        for slot = 1, self:BagSize(bag) do
-            local link = self:InBag(bag, slot)
-            if link then
-                local key = Items.LinkKey(link)
-                local count = self.IsAmmo(link) and "" or ("x" .. self:SlotCount(bag, slot))
-                if main and key == main then
-                    key, count, main = Items.LinkKey(pole), "x1", nil
-                elseif off and key == off then
-                    key, off = nil, nil
-                end
-                if key then parts[#parts + 1] = bag .. ":" .. slot .. "=" .. key .. count end
+        local size = self:BagSize(bag)
+        if all or movedBags[bag] or bagSizes[bag] ~= size then
+            bagNotes[bag], bagSizes[bag] = self:BagNote(bag, size, swap), size
+        end
+        if bagNotes[bag] ~= "" then parts[#parts + 1] = bagNotes[bag] end
+    end
+    movedBags = nil
+    if under then allReadAt = nil elseif all then allReadAt = now end
+    return table.concat(parts, ";")
+end
+
+--- One bag's part of BagSignature. `swap` is the fishing pole's stand-ins:
+--- each is used once and taken off it.
+function Items:BagNote(bag, size, swap)
+    local parts = {}
+    for slot = 1, size do
+        local link = self:InBag(bag, slot)
+        if link then
+            local key = Items.LinkKey(link)
+            local count = self.IsAmmo(link) and "" or ("x" .. self:SlotCount(bag, slot))
+            if swap and swap.main and key == swap.main then
+                key, count, swap.main = swap.pole, "x1", nil
+            elseif swap and swap.off and key == swap.off then
+                key, swap.off = nil, nil
             end
+            if key then parts[#parts + 1] = bag .. ":" .. slot .. "=" .. key .. count end
         end
     end
     return table.concat(parts, ";")
@@ -1110,5 +1156,6 @@ end
 
 function Items:OnEnable()
     ns.RegisterEvent(self, "GET_ITEM_INFO_RECEIVED", self.OnItemInfo)
+    ns.RegisterEvent(self, "BAG_UPDATE", self.OnBagMoved)
     ns.RegisterEvent(self, "PLAYER_LEVEL_UP", function() Items.ForgetScaling() end)
 end

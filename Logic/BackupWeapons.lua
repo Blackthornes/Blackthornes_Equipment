@@ -85,6 +85,13 @@ end
 -- What the character owns
 --------------------------------------------------------------------------------
 
+--- Is this known to be something no hand holds? Most of the bags is.
+local function NotHeld(link)
+    local info = Items:Info(link)
+    local loc = info and info.equipLoc
+    return loc ~= nil and not (MAIN_LOCS[loc] or OFF_LOCS[loc] or loc == "INVTYPE_2HWEAPON")
+end
+
 --- Every weapon and off-hand piece owned: { { link, where = "bags" or
 --- "bank" } }. The bank as last seen open (Alts:ReadBank); no GUID, the
 --- bags only.
@@ -93,7 +100,7 @@ function Backup:Owned()
     for bag = 0, 4 do
         for slot = 1, Items:BagSize(bag) do
             local link = Items:InBag(bag, slot)
-            if link then out[#out + 1] = { link = link, where = "bags" } end
+            if link and not NotHeld(link) then out[#out + 1] = { link = link, where = "bags" } end
         end
     end
     local Alts = ns.Alts

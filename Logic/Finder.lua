@@ -2287,15 +2287,24 @@ function Finder:CarriedSignature()
     local items = ns.Sources and ns.Sources.ITEMS or {}
     local forever = ns.Sources and ns.Sources.FOREVER or {}
     local crafts = ns.Crafts and ns.Crafts.ITEMS or {}
+    -- Three pages ask about the same bags on one bag event: once will do.
+    local held = Items.Held()
+    if held and held.carriedSignature then return held.carriedSignature end
     local seen, ids = {}, {}
-    for id in pairs(self:Carried()) do
-        if not seen[id] and (items[id] or forever[id] or crafts[id]) then
-            seen[id] = true
-            ids[#ids + 1] = id
+    for bag = 0, 4 do
+        for slot = 1, Items:BagSize(bag) do
+            local link = Items:InBag(bag, slot)
+            local id = link and tonumber(link:match("item:(%d+)"))
+            if id and not seen[id] and (items[id] or forever[id] or crafts[id]) then
+                seen[id] = true
+                ids[#ids + 1] = id
+            end
         end
     end
     table.sort(ids)
-    return table.concat(ids, ",")
+    local signature = table.concat(ids, ",")
+    if held then held.carriedSignature = signature end
+    return signature
 end
 
 --- Did the gear the finder could list in the bags change since `who` last
