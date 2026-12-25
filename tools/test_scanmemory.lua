@@ -61,4 +61,65 @@ suite.check("a gear change makes a new list", c.replaced[1] == "item:5040", c.re
 suite.check("and leaves the old verdict's alone", a.replaced[1] == "item:900", a.replaced[1])
 env.worn[5] = "item:900"
 
+--------------------------------------------------------------------------------
+-- What kind of item it is
+--------------------------------------------------------------------------------
+
+local tables, kinds = {}, 0
+for id = LOW, LOW + MANY - 1 do
+    local info = Items:Info("item:" .. id)
+    if not tables[info] then tables[info], kinds = true, kinds + 1 end
+end
+suite.check("items of one kind, level and quality share a table", kinds == 1, kinds)
+local head = Items:Info("item:800")
+suite.check("another slot has its own", head.equipLoc == "INVTYPE_HEAD" and not tables[head])
+
+--------------------------------------------------------------------------------
+-- A tooltip's lines
+--------------------------------------------------------------------------------
+
+local realGsub, gsubs = string.gsub, 0
+string.gsub = function(...) gsubs = gsubs + 1 return realGsub(...) end
+local stat, amount
+for _ = 1, 50 do stat, amount = Items.HealthLine("Equip: Restores 3 health per 5 sec.") end
+local first = gsubs
+local format = _G.ITEM_MOD_HEALTH_REGEN
+_G.ITEM_MOD_HEALTH_REGEN = "Stellt alle 5 Sek. %s Gesundheit wieder her."
+local german, more = Items.HealthLine("Anlegen: Stellt alle 5 Sek. 7 Gesundheit wieder her.")
+_G.ITEM_MOD_HEALTH_REGEN = format
+string.gsub = realGsub
+suite.check("the health line is read", stat == "hp5" and amount == 3, amount)
+suite.check("its pattern is made once, not for every line", first <= 4, first)
+suite.check("and again when the client's words change", german == "hp5" and more == 7, more)
+
+--------------------------------------------------------------------------------
+-- A quest that needs nothing first
+--------------------------------------------------------------------------------
+
+local Finder, S = ns.Finder, ns.Sources
+S.QUESTS = {
+    [90021] = { "Alone", 15, 18, 0, 0, "Marshal Dughan", 12, 42, 65, "" },
+    [90022] = { "Second", 15, 18, 0, 0, "Marshal Dughan", 12, 42, 65, "First", p = 90023 },
+    [90023] = { "First", 15, 18, 0, 0, "Marshal Dughan", 12, 42, 65, "" },
+    [90024] = { "Named Only", 15, 18, 0, 0, "Marshal Dughan", 12, 42, 65, "Far Away" },
+    [90025] = { "Round", 15, 18, 0, 0, "Marshal Dughan", 12, 42, 65, "", p = 90026 },
+    [90026] = { "And Round", 15, 18, 0, 0, "Marshal Dughan", 12, 42, 65, "", p = 90025 },
+    [90027] = { "After Theirs", 15, 18, 0, 0, "Marshal Dughan", 12, 42, 65, "", p = 90028 },
+    [90028] = { "Theirs", 15, 18, 2, 0, "Grimtak", 12, 42, 65, "" },
+}
+S.NEEDS, S.NEEDED, S.HOLD = {}, {}, {}
+local player = { faction = "A", raceBit = 1, classBit = 4, level = 20 }
+local open
+local kb = Made(function() for _ = 1, 200 do open = Finder:QuestOpenTo(90021, player) end end)
+suite.check("a quest open to all is", open == true)
+suite.check("asking makes nothing to clean up", kb < 1, kb)
+suite.check("a quest after the other side's is not open", Finder:QuestOpenTo(90027, player) == false)
+suite.check("quests that need each other end the walk", Finder:QuestOpenTo(90025, player) == true)
+local chain, unknown = Finder:Chain(90021)
+suite.check("nothing before it: an empty chain", #chain == 0 and unknown == nil)
+chain, unknown = Finder:Chain(90022)
+suite.check("the quest before it is on the chain", #chain == 1 and chain[1].questID == 90023 and unknown == nil)
+chain, unknown = Finder:Chain(90024)
+suite.check("one only named is told by name", #chain == 0 and unknown == "Far Away", unknown)
+
 suite.done()

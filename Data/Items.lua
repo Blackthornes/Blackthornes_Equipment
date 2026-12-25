@@ -71,10 +71,23 @@ local TIP_BY_ID = { "C_TooltipInfo.GetItemByID" }
 
 local scopes, held = 0, nil
 
+--- One of the shared tables (`bag`, `size`, `worn`, `stats`), or nil
+--- outside a piece of work. Made when first asked for: most pieces of work
+--- read no gear at all.
+local function Shared(what)
+    if not held then return nil end
+    local shared = held[what]
+    if not shared then
+        shared = {}
+        held[what] = shared
+    end
+    return shared
+end
+
 --- Start sharing reads. Every Open is matched by a Close.
 function Items.Open()
     scopes = scopes + 1
-    if scopes == 1 then held = { bag = {}, size = {}, worn = {}, stats = {} } end
+    if scopes == 1 then held = {} end
 end
 
 function Items.Close()
@@ -95,7 +108,7 @@ end
 --- Forget what was shared so far: the addon itself just moved gear (put a
 --- piece on), so the next read asks the game again.
 function Items.Forget()
-    if held then held = { bag = {}, size = {}, worn = {}, stats = {} } end
+    if held then held = {} end
 end
 
 --- The table shared for this piece of work, or nil outside one. Whoever
@@ -164,6 +177,42 @@ function Items.Hold(link)
     return Items.Talking() and Items.Cached(link) == false
 end
 
+-- One table for each kind of item, level and quality, shared by every link
+-- alike: [equipLoc][number made from the rest] = info. Read only.
+local alike = {}
+
+--- The table kept for these numbers, or nil with the key to keep one by.
+local function Alike(kinds, classID, subclassID, minLevel, quality)
+    local key = ((classID * 64 + subclassID) * 256 + minLevel) * 16 + quality
+    local kept = kinds[key]
+    if kept and kept.classID == classID and kept.subclassID == subclassID and kept.minLevel == minLevel
+        and kept.quality == quality then
+        return kept
+    end
+    return nil, key
+end
+
+local function InfoTable(equipLoc, classID, subclassID, minLevel, quality)
+    local kinds, key
+    if classID and subclassID and minLevel and quality then
+        kinds = alike[equipLoc]
+        if not kinds then
+            kinds = {}
+            alike[equipLoc] = kinds
+        end
+        -- In a pcall: a secret value raises when worked with, and then the
+        -- item gets a table of its own.
+        local ok, kept, new = pcall(Alike, kinds, classID, subclassID, minLevel, quality)
+        if ok and kept then return kept end
+        key = ok and new or nil
+    end
+    local info = {
+        equipLoc = equipLoc, classID = classID, subclassID = subclassID, minLevel = minLevel, quality = quality,
+    }
+    if key then kinds[key] = info end
+    return info
+end
+
 --- What kind of item a link is.
 -- @return a table { equipLoc, classID, subclassID, minLevel }, or nil when the
 --         client does not know the item yet. minLevel is nil until the item is
@@ -193,13 +242,8 @@ function Items:Info(link)
 
     if type(equipLoc) ~= "string" then return nil end
 
-    local info = {
-        equipLoc = equipLoc,
-        classID = tonumber(classID),
-        subclassID = tonumber(subclassID),
-        minLevel = name and tonumber(minLevel) or nil,
-        quality = name and tonumber(quality) or nil,
-    }
+    local info = InfoTable(equipLoc, tonumber(classID), tonumber(subclassID),
+        name and tonumber(minLevel) or nil, name and tonumber(quality) or nil)
     -- Kept only with its name in: until then the level it needs is missing.
     if name then infoOf[link] = info end
     return info
@@ -306,7 +350,7 @@ end
 --- it is asked once for a piece of work.
 function Items:HasStats(link)
     if type(link) ~= "string" then return false end
-    local shared = held and held.stats
+    local shared = Shared("stats")
     local known = shared and shared[link]
     if known ~= nil then return known end
     known = self:Stats(link) ~= nil
@@ -413,14 +457,18 @@ Items.SCHOOL_WORDS = {
 Items.SCHOOL_WORDS.esMX = Items.SCHOOL_WORDS.esES
 
 --- The client's language, or nil when it won't say.
+local function ReadLocale() return GetLocale() .. "" end
+
 local function Language()
-    local ok, locale = pcall(function() return GetLocale() .. "" end)
+    local ok, locale = pcall(ReadLocale)
     return ok and locale or nil
 end
 
 --- The client's own word for an Equip: line ("Anlegen:"), or nil.
+local function ReadEquipWord() return _G.ITEM_SPELL_TRIGGER_ONEQUIP .. "" end
+
 local function EquipWord()
-    local ok, word = pcall(function() return _G.ITEM_SPELL_TRIGGER_ONEQUIP .. "" end)
+    local ok, word = pcall(ReadEquipWord)
     return ok and word ~= "" and word or nil
 end
 
@@ -460,6 +508,10 @@ function Items.SchoolLine(text)
     return nil
 end
 
+-- The pattern made from the client's line, for as long as the line is the
+-- same: every line of every tooltip read asks for it.
+local healthFormat, healthPattern
+
 --- Health every 5 sec a line names ("Equip: Restores 3 health per 5 sec."),
 --- or nil. In the client's words when it has the line's format, so other
 --- languages match too; English otherwise.
@@ -467,9 +519,12 @@ function Items.HealthLine(text)
     if type(text) ~= "string" then return nil end
     local format = type(_G.ITEM_MOD_HEALTH_REGEN) == "string" and _G.ITEM_MOD_HEALTH_REGEN
         or "Restores %s health per 5 sec."
-    local pattern = format:gsub("%.$", ""):gsub("([%%%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
-        :gsub("%%%%s", "(%%d+)"):gsub("%%%%d", "(%%d+)")
-    local ok, amount = pcall(string.match, text, pattern)
+    if healthFormat ~= format then
+        healthPattern = format:gsub("%.$", ""):gsub("([%%%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
+            :gsub("%%%%s", "(%%d+)"):gsub("%%%%d", "(%%d+)")
+        healthFormat = format
+    end
+    local ok, amount = pcall(string.match, text, healthPattern)
     amount = ok and tonumber(amount)
     if amount then return "hp5", amount end
     return nil
@@ -477,13 +532,15 @@ end
 
 --- What one tooltip line says, inside a pcall: in an instance the text can
 --- be a secret value that raises when read.
+local function ReadLeft(line)
+    if type(line) ~= "table" then return nil end
+    local left = line.leftText
+    if type(left) ~= "string" then return nil end
+    return left .. ""
+end
+
 local function LineText(line)
-    local ok, text = pcall(function()
-        if type(line) ~= "table" then return nil end
-        local left = line.leftText
-        if type(left) ~= "string" then return nil end
-        return left .. ""
-    end)
+    local ok, text = pcall(ReadLeft, line)
     return ok and text or nil
 end
 
@@ -675,7 +732,7 @@ end
 
 --- What is really worn in an inventory slot right now, pole or not.
 function Items:WornNow(slot)
-    local shared = held and held.worn
+    local shared = Shared("worn")
     if shared then
         local known = shared[slot]
         if known ~= nil then return known or nil end
@@ -746,7 +803,7 @@ end
 --- The link of the item in a bag slot, or nil.
 function Items:InBag(bag, slot)
     if type(bag) ~= "number" or type(slot) ~= "number" then return nil end
-    local shared = held and held.bag
+    local shared = Shared("bag")
     if shared then
         local where = bag * 1000 + slot
         local known = shared[where]
@@ -806,7 +863,7 @@ end
 
 --- How many slots a bag has (0 when there is no bag there).
 function Items:BagSize(bag)
-    local shared = held and bag ~= nil and held.size
+    local shared = bag ~= nil and Shared("size")
     if shared then
         local known = shared[bag]
         if known == nil then
