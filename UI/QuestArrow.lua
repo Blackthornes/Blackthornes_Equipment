@@ -596,6 +596,8 @@ function ArrowUI:Refresh()
         ArrowUI.Wins(false)
         ns.Polestar:Clear()
         if self.frame then self.frame:Hide() end
+        -- The step box hangs from the arrow, or from the quest panel.
+        if ns.TravelCard then ns.TravelCard:Hide() end
         return
     end
     if self.driver then self.driver:Show() end

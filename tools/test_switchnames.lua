@@ -2,8 +2,7 @@
 --
 -- 1. One switch has one name: Settings' Quest Filters chips read as the
 --    quest tab's switches do, and the hover says "on", not "ticked".
--- 2. "Upgrade Hunts:" on Settings' Panels page is not in capitals in any
---    language.
+-- 2. A French hover and the French backup labels are not left in English.
 -- 3. The backup card's labels are Title Case.
 -- 4. The Dungeons tab keeps "Upgrades Only" between sessions.
 
@@ -40,21 +39,8 @@ chips[1]:GetScript("OnClick")(chips[1])
 suite.check("off at the chip reads Anything", ns.UpgradeQuest:Style().key == "anything")
 
 -- 2. and 3.
-local function Capitals(text)
-    local letters = text:gsub("[%s%p%d]", "")
-    return #letters > 3 and letters == letters:upper() and letters ~= letters:lower()
-end
-for _, locale in ipairs({ "deDE", "frFR", "esES" }) do
-    local here = env.Load(locale)
-    local label = here.L["Upgrade Hunts:"]
-    suite.check(locale .. ": Upgrade Hunts is not in capitals", not Capitals(label), label)
-    suite.check(locale .. ": and still ends in a colon", label:find("[:：]%s*$") ~= nil, label)
-end
 do
-    local here = env.Load("ruRU")
-    local label = here.L["Upgrade Hunts:"]
-    suite.check("ruRU: Upgrade Hunts is not in capitals", label ~= "ОХОТА ЗА УЛУЧШЕНИЯМИ:" and label ~= "Upgrade Hunts:", label)
-    here = env.Load("frFR")
+    local here = env.Load("frFR")
     suite.check("frFR: the hover reads on", here.L["Picks new quests in each new zone while This Zone Only is on."]
         ~= "Picks new quests in each new zone while This Zone Only is on.")
     suite.check("frFR: the backup labels are still French",

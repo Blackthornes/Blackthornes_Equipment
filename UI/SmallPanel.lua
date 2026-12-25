@@ -721,7 +721,7 @@ function Panel:HuntMenu(hunt)
     local lines = {}
     if hunt.place and hunt.place.x and ns.Waypoints then
         lines[#lines + 1] = { text = L["Show on Map"], run = function()
-            ns.Waypoints:Show(hunt.place, hunt.place.name)
+            ns.Waypoints:Show(hunt.place, hunt.place.name, Theme.ItemIcon(hunt.link))
         end }
     end
     lines[#lines + 1] = { text = L["Stop Tracking"], run = function()

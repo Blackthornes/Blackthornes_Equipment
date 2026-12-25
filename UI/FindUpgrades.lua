@@ -429,11 +429,19 @@ function Find.SortValue(line, key)
     return lead.result and Finder.Shown(lead.result) or nil
 end
 
+--- What the list is sorted by and whether it is turned round. OFF counts
+--- only while it has a column of its own; without one it is by gain.
+function Find:SortedBy()
+    local key = self.sortKey or "gain"
+    if key == "off" and not (self:Dual() and self:ShowWhich() == "both") then return "gain", false end
+    return key, self.sortFlip == true
+end
+
 --- `lines` in the order the list shows them: by the heading clicked, the
 --- biggest gain first until one is. Gear that waits on a standing comes
 --- last under Gain, as the mockup has it.
 function Find:Sorted(lines)
-    local key, flip = self.sortKey or "gain", self.sortFlip == true
+    local key, flip = self:SortedBy()
     local gains = key == "gain" or key == "off"
     local showOff = self:ShowWhich() == "off" or nil
     -- What each line sorts by is kept beside it, by the line itself.
@@ -469,10 +477,11 @@ end
 --- A heading clicked: sort by it; a second click turns it round, and a
 --- third goes back to the biggest gain first.
 function Find:SortBy(key)
-    if (self.sortKey or "gain") ~= key then
+    local now, flip = self:SortedBy()
+    if now ~= key then
         self.sortKey, self.sortFlip = key, false
-    elseif not self.sortFlip then
-        self.sortFlip = true
+    elseif not flip then
+        self.sortKey, self.sortFlip = key, true
     else
         self.sortKey, self.sortFlip = nil, false
     end
@@ -861,7 +870,7 @@ function Find:LayColumns(dual)
 end
 
 function Find:PaintHeads()
-    local key, flip = self.sortKey or "gain", self.sortFlip == true
+    local key, flip = self:SortedBy()
     -- MAIN and OFF with two columns; with Show on one spec the one column
     -- is named for it; GAIN with no Off Spec.
     local which, dual = self:ShowWhich(), self:Dual()
@@ -1515,8 +1524,9 @@ function Find:BuildSheet(left, width)
     why:Hide()
     self.sheetWhy = why
 
+    -- One for each thing Actions can list.
     self.sheetButtons = {}
-    for index = 1, 5 do
+    for index = 1, 6 do
         local button
         button = Widgets.CreateButton(hold, " ", function()
             local action = rawget(button, "action")

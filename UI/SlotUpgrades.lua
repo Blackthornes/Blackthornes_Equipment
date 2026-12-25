@@ -45,8 +45,7 @@ function SlotUpgrades:ListShown()
     return self:IsEnabled() and not (ns.db and ns.db.tooltipLine == false)
 end
 
---- How much better, short: "+12%", "empty slot", "better", with the level
---- it waits on when planning ahead.
+--- How much better, short: "+12%", "empty slot" or "better".
 function SlotUpgrades.Gain(pick)
     local text = ns.MyGear.GainText(pick.result)
     if SlotUpgrades.Train(pick) then text = L.Format("Train: %s", text) end
@@ -58,25 +57,27 @@ function SlotUpgrades.Train(pick)
     return ns.WeaponSkills ~= nil and ns.WeaponSkills:NeedsTraining(pick.link)
 end
 
---- The colour key for a pick's gain.
+--- The colour key for a pick's gain: amber while it waits on something, as
+--- in My Gear.
 function SlotUpgrades.GainKey(pick)
     if SlotUpgrades.Train(pick) then return "loss" end
-    return (pick.needs or pick.remote) and "warn" or "good"
+    return ns.MyGear.Later(pick) and "warn" or "good"
 end
 
 --- The best picks for an inventory slot (both of a pair), best first, as
 --- the Equipment window's filters leave them (FinderUI:SourceFilter): each
 --- pick shown is a copy carrying only the sources that pass. The second
---- answer is how many upgrades the filters hide.
+--- answer is how many upgrades the filters hide. Ignored gear is in neither.
 function SlotUpgrades:PicksFor(slot)
     local found = ns.Finder and ns.Finder:Latest()
     if not found then return {}, 0 end
     local all = type(found.all) == "table" and found.all or found.slots or {}
     local Passing = ns.FinderUI and ns.FinderUI.SourceFilter and ns.FinderUI:SourceFilter(found)
+    local ignored = ns.UpgradeQuest and ns.UpgradeQuest:Skipped() or {}
     local picks, seen, hidden = {}, {}, 0
     for _, each in ipairs(PAIRS[slot] or { slot }) do
         for _, pick in ipairs(all[each] or {}) do
-            if not seen[pick.itemID] then
+            if not seen[pick.itemID] and not ignored[pick.itemID] then
                 seen[pick.itemID] = true
                 local sources = Passing and Passing(pick) or pick.sources
                 if sources and #sources > 0 then
@@ -129,6 +130,9 @@ function SlotUpgrades:AddLines(tooltip, slot, picks, hidden)
         for _, pick in ipairs(picks) do
             local r, g, b = Theme.Unpack(SlotUpgrades.GainKey(pick))
             tooltip:AddDoubleLine(pick.link, SlotUpgrades.Gain(pick), 1, 1, 1, r, g, b)
+            if pick.at then
+                tooltip:AddLine("    " .. L.Format("You can wear it from level %d", pick.at), Theme.Unpack("warn"))
+            end
             local source = pick.sources and pick.sources[1]
             if source and ns.FinderUI then
                 tooltip:AddLine("    " .. ns.FinderUI.SourceLine(source), Theme.Unpack("muted"))

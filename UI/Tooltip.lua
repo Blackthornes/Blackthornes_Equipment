@@ -580,7 +580,8 @@ function Tooltip:WriteBottom(tooltip, data)
 end
 
 local function OnBottom(tooltip, data)
-    local ok = pcall(Tooltip.WriteBottom, Tooltip, tooltip, data)
+    -- One hover reads the bags and worn gear once (Items.Scoped).
+    local ok = pcall(ns.Items.Scoped, Tooltip.WriteBottom, Tooltip, tooltip, data)
     if not ok then Tooltip.writingBottom = false end
 end
 Tooltip.OnBottom = OnBottom
@@ -614,7 +615,7 @@ function Tooltip:OnEnable()
     -- Better or worse goes on last, by its own hook (Tooltip:WriteBottom).
     local block = ns.TooltipBlock
     block:Provide("Equipment:advice", "advice", 1, function(tooltip, data)
-        return Tooltip:BlockLines(tooltip, data, false)
+        return ns.Items.Scoped(Tooltip.BlockLines, Tooltip, tooltip, data, false)
     end)
     self.installed = { ["tooltip block"] = block:Install() }
     C_Timer.After(0, function() Tooltip:InstallBottom() end)

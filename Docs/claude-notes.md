@@ -364,7 +364,7 @@ Blackthornes", which only talk to Equipment.
 A player asked (2026-10-15, the owner said build it) for the best enchant
 for each worn piece, by spec and level, and a way into Tradeskills for an
 enchanter. `Data/Enchants.lua` is written by `tools/make_enchants.py
-<tables folder> --build <build> [--learnspots <Tradeskills'
+<tables folder> --build <build> [--skills <Tradeskills'
 Data/LearnSpots.lua>]` from the Forever client's game tables
 (SpellItemEnchantment, SpellEquippedItems, SpellEffect, SpellReagents,
 SkillLineAbility, ItemEffect, ItemXItemEffect, Item, ItemSparse); never
@@ -2457,7 +2457,8 @@ Equipment's part (2026-10-29): Upgrade Hunts has Hunts and Done as view
 tabs, a count chip and the panel gems, and a row menu; the Upgrade quest
 panel folds with the house gem and its tick boxes and Quest level sit
 behind one Options button (a row menu). Both panels have Transparent
-("Upgrade Hunts:" and "Upgrade Quest:" on Settings' General page,
+("Upgrade Quest:" on Settings' Panels page; the hunts panel and its row
+are gone, its saved key stays;
 `UI/SeeThrough.lua`, Off unless picked: `huntsSeeThrough`,
 `questPanelSeeThrough`, never rename them). The finder's rows are one
 line, its filters one row, and "Judge Gear As:" is a drop-down in its
