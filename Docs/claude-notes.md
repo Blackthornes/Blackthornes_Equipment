@@ -4186,9 +4186,7 @@ Wins" branch of `ArrowUI:Draw`, where before it waited hidden and came back
 when the newer one went. One that never showed yet (another arrow already
 up at login) still waits, hidden.
 
-Put away on arrival (the owner, 2026-12-05: "Arrows in our addon should
-stay for a moment and put themselves away once the location is reached by
-default"). `ArrowUI:PutAwayOnArrival` (UI/QuestArrow.lua) times how long
+Put away on arrival (the owner, 2026-12-05). `ArrowUI:PutAwayOnArrival` (UI/QuestArrow.lua) times how long
 the pill has said "You're there" at the same place (`ArrowUI.ARRIVED_HOLD`,
 3 seconds; a gap of over `ArrowUI.ARRIVED_GAP`, 2.5 seconds, between draws starts the
 count again: hidden behind TomTom or Polestar the pill is drawn once a
