@@ -274,6 +274,18 @@ RunTimers()
 suite.check("a level gained in the fight: the off hand still goes on, the main hand is left alone",
     #equipped == 2 and (env.worn[17] or ""):find("item:4", 1, true) ~= nil, table.concat(equipped, " "))
 
+-- Two copies of a shield, one enchanted: a link kept from a level ago still
+-- finds the right one, though the plain one comes first.
+do
+    local function Shield(enchant, level) return "item:4:" .. enchant .. ":::::::" .. level .. ":::::" end
+    for _, enchant in ipairs({ "", "77" }) do ARMS[Shield(enchant, 41)] = ARMS["item:4"] end
+    Arms({ Shield("", 41), Shield("77", 41) })
+    local _, slot = ns.Wear.Find(Shield("77", 40))
+    suite.check("a link from a level ago finds its own copy", slot == 2, slot)
+    _, slot = ns.Wear.Find(Shield("88", 40))
+    suite.check("and with none left, one of the same item", slot == 1, slot)
+end
+
 Backup = Arms({ "item:3", "item:4" })
 fighting = true
 Backup:PutOn()
