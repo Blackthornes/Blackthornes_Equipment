@@ -34,12 +34,20 @@ function MyGear.SlotsText(count)
     return L.Format("%d slots", count or 0)
 end
 
+-- The bags whose name the game has yet to send, by item ID: true while
+-- waited for, false once it answered. Each is waited for once, so an item
+-- the game has no name for is not drawn again and again.
+local waiting = {}
+
 --- A bag's name as a link, the game's own once it has the item, else the
 --- shipped name, so a row never waits blank.
 local function NameOf(link)
     local shown = ns.Items.ShowLink(link)
-    if type(shown) == "string" and shown:find("|h", 1, true) then return shown end
     local itemID = type(link) == "string" and tonumber(link:match("item:(%d+)"))
+    if type(shown) == "string" and shown:find("|h", 1, true) then
+        return shown
+    end
+    if itemID and waiting[itemID] == nil then waiting[itemID] = true end
     local row = itemID and ns.BagData.ITEMS[itemID]
     if not row then return shown or "" end
     return ns.Items.ColorName(itemID, "[" .. row[3] .. "]")
@@ -293,9 +301,11 @@ function MyGear:BagsChanged()
     self:PaintSide(state)
 end
 
---- A bag's name came in (GET_ITEM_INFO_RECEIVED).
+--- A bag's name came in (GET_ITEM_INFO_RECEIVED). The game says so on every
+--- draw of a hovered item's tooltip too, so only a name waited for counts,
+--- and only once.
 function MyGear:OnBagName(itemID)
-    if type(itemID) == "number" and ns.BagData.ITEMS[itemID] and self.state and self.state.bags then
-        self:BagsSoon()
-    end
+    if type(itemID) ~= "number" or not waiting[itemID] then return end
+    waiting[itemID] = false
+    if self.state and self.state.bags then self:BagsSoon() end
 end

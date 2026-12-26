@@ -317,10 +317,10 @@ function Bags:LaterQuest(itemID, player, pick, pass)
     then_.level = lowest.opens
     local source = Finder:QuestSource(itemID, lowest.questID, then_)
     if not source then return nil end
-    pick.sources = { source }
+    -- The level goes on first: Only What I Can Get Now asks for it.
+    pick.source, pick.sources, pick.needs = source, { source }, lowest.opens
     if pass then pick.sources = pass(pick) end
     if not pick.sources[1] then return nil end
-    pick.source, pick.needs = source, lowest.opens
     return pick
 end
 
@@ -404,9 +404,19 @@ function Bags:PutOn(link)
     local state = self:Carried()
     local to = state and state.smallest and state.bags[state.smallest]
     if not to then return false, "unread" end
-    if not ns.Wear.Find(link) then
+    local from = ns.Wear.Find(link)
+    if not from then
         ns.Print(L.Format("can't put that on: %s.", L["it's not in your bags"]))
         return false, "gone"
+    end
+    -- Never in the place of the bag it lies in while another is as small.
+    if to.bag == from then
+        for _, entry in ipairs(state.bags) do
+            if not entry.special and entry.bag ~= from and entry.size == to.size then
+                to = entry
+                break
+            end
+        end
     end
     local ok = ns.Wear.Equip(link, to.invSlot)
     Items.Forget()

@@ -208,6 +208,15 @@ state = Bags:Read(function(pick)
 end)
 suite.check("with none of those the nearest quest to come says its level", Picks(state) == "14 quest 9587 at 44", Picks(state))
 suite.check("and the arrow is the one for later", state.tone == "warn")
+-- My Gear's own filter: Only What I Can Get Now leaves a quest to come out.
+local crafted = ns.BagData.CRAFTS
+ns.BagData.CRAFTS = {}
+suite.check("My Gear's filter lets a quest to come through", Picks(Bags:Read(MyGear.Filter({}))) == "14 quest 9587 at 44")
+ns.db.finderGetNow = true
+state = Bags:Read(MyGear.Filter({}))
+suite.check("Only What I Can Get Now does not", #state.picks == 0 and not state.tone, Picks(state))
+ns.db.finderGetNow = nil
+ns.BagData.CRAFTS = crafted
 level = 44
 
 -- A bag of which only one can be carried.
@@ -297,6 +306,20 @@ suite.check("a slot picked puts the head back", MyGear.slot == 1 and MyGear.head
     and Rows() == "")
 suite.check("and the row's light goes", not row.background:IsShown())
 
+-- The game says a hovered bag's name came in on every draw of its tooltip.
+local soon = 0
+local realSoon = MyGear.BagsSoon
+MyGear.BagsSoon = function() soon = soon + 1 end
+for _ = 1, 10 do MyGear:OnBagName(3914) end
+suite.check("a name waited for draws once", soon == 1, soon)
+MyGear:PickSlot("bags")
+for _ = 1, 10 do MyGear:OnBagName(3914) end
+suite.check("and never again", soon == 1, soon)
+for _ = 1, 10 do MyGear:OnBagName(4500) end
+suite.check("one nobody waits for draws nothing", soon == 1, soon)
+MyGear.BagsSoon = realSoon
+MyGear:PickSlot(1)
+
 -- A bag comes: looked at again, with no gear judged.
 MyGear:PickSlot("bags")
 local judged, realJudge = 0, ns.Compare.Judge
@@ -368,10 +391,14 @@ ns.db.backupWeapons = false
 MyGear:BagsChanged()
 MyGear:SetView("figure")
 
--- Closer slots only with the character and a backup set.
+-- Closer slots only with a backup set and the character or Switch Gear's row.
 suite.check("the slots keep their height", MyGear:SlotHeight() == 50)
 ns.db.backupWeapons = true
 suite.check("a backup set alone moves nothing", MyGear:SlotHeight() == 50)
+local SwitchRoom = MyGear.SwitchRoom
+MyGear.SwitchRoom = function() return 34 end
+suite.check("nor Switch Gear's row its room", MyGear:SlotHeight() == 46)
+MyGear.SwitchRoom = SwitchRoom
 ns.db.showMyCharacter = true
 MyGear:CharacterChanged()
 suite.check("with the character too they close up", MyGear:SlotHeight() == 46 and MyGear.slotButtons[1]:GetHeight() == 46)
@@ -427,6 +454,12 @@ _G.StaticPopup_Visible, refuse, cursor = nil, false, nil
 Wear(4238)
 Bags:PutOn("item:10050")
 suite.check("an empty bag slot is filled first", equipped == 32, equipped)
+Wear(4496, 4238, 5764, 5764)
+Carry()
+env.bags[1] = { "item:10050" }
+Bags:PutOn("item:10050")
+suite.check("a bag never goes in the place of the one it lies in", equipped == 32, equipped)
+env.bags[1] = nil
 
 --------------------------------------------------------------------------------
 -- 5. The switch and the words

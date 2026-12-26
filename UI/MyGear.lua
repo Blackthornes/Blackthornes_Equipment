@@ -52,8 +52,8 @@ local VIEW_ROW = 28
 -- One slot on the figure.
 local SLOT_WIDTH = 190
 local SLOT_HEIGHT = 50
--- Closer together when the character, the bags and the backup set all want
--- room under one another (MyGear:SlotHeight).
+-- Closer together when the bags, the backup set and the character or Switch
+-- Gear's row all want room under one another (MyGear:SlotHeight).
 local SLOT_CLOSE = 46
 local ICON = 38
 -- The ring of dots in the middle.
@@ -647,6 +647,8 @@ function MyGear:PaintSwitch()
     end
     if was ~= (state ~= nil) and self.state and not self.painting then
         self:PlaceBody(self:PaintCards(self.state))
+        -- The room under the figure changed with it.
+        self:PaintStrip()
     end
 end
 
@@ -895,11 +897,13 @@ function MyGear:BuildFigure()
     self:PlaceMiddle()
 end
 
---- How tall a slot stands: less while the character shows with the bags and
---- a backup set under it.
+--- How tall a slot stands: less while the bags and a backup set stand under
+--- them and the character or Switch Gear's row takes room too.
 function MyGear:SlotHeight()
     local Backup, Bags = ns.BackupWeapons, ns.Bags
-    if Backup and Backup.On() and Bags and Bags:On() and self:CharacterOn() then return SLOT_CLOSE end
+    if Backup and Backup.On() and Bags and Bags:On() and (self:CharacterOn() or self:SwitchRoom() > 0) then
+        return SLOT_CLOSE
+    end
     return SLOT_HEIGHT
 end
 

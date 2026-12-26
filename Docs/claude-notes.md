@@ -5811,8 +5811,9 @@ on to start; never rename it).
   (`Wear.Equip(link, invSlot)`) and looks again a second later. Not proven
   in the real game: whether a bag that still holds things comes off this
   way. If it does not, chat says so and nothing is lost.
-- **Room:** with the character and a backup set both on, the slots stand 46
-  apart, not 50, and the character is as much shorter (`MyGear:SlotHeight`).
+- **Room:** with a backup set on and the character or Switch Gear's row
+  showing, the slots stand 46 apart, not 50, and the character is as much
+  shorter (`MyGear:SlotHeight`).
   In the List view the lines close up by at most 2 each when the bags' line
   would cost the backup set its room (`MyGear:StripOver`).
 
