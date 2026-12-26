@@ -682,7 +682,7 @@ end
 
 --- Is an item made from a material found only in a raid not open yet?
 function Finder.CraftInClosedRaid(itemID)
-    local craft = ns.Crafts and ns.Crafts.ITEMS and ns.Crafts.ITEMS[itemID]
+    local craft = ns.Crafting and ns.Crafting.Row(itemID)
     local materials = type(craft) == "table" and craft.m
     if type(materials) ~= "table" then return false end
     for index = 1, #materials, 2 do
@@ -739,6 +739,40 @@ local function DropPlace(name, dungeon, low, high, zone, raid, chance, forever)
     return kept
 end
 
+--- A quest that gives an item, as a place to get it for this character, or
+--- nil when it is not open to them. The second return is true when it was
+--- left out only for being done.
+function Finder:QuestSource(itemID, questID, player)
+    local quest = ns.Sources.QUESTS[questID]
+    if not quest or quest[2] > player.level or not self:QuestOpenTo(questID, player)
+        or Finder.QuestInClosedRaid(questID) then
+        return nil, false
+    end
+    if self:QuestDone(questID) then return nil, true end
+    local chain, unknown = self:Chain(questID)
+    -- The first quest still to do in the chain that needs others.
+    local chainGroup
+    for _, before in ipairs(chain) do
+        chainGroup = chainGroup or Finder.Need(before.group)
+    end
+    local source = {
+        chain = #chain + (unknown and 1 or 0), first = unknown or (chain[1] and chain[1].title),
+        kind = "quest", questID = questID, title = quest[1], questLevel = quest[3],
+        name = quest[6], zone = ZoneName(quest[7]),
+        x = quest[8] ~= 0 and quest[8] or nil, y = quest[9] ~= 0 and quest[9] or nil,
+        after = quest[10] ~= "" and quest[10] or nil, group = Finder.QuestNeed(questID, quest),
+        chainGroup = chainGroup,
+        -- Handed over with the quest, not picked from its choices.
+        given = Finder.Given(itemID, questID) or nil,
+    }
+    -- The giver was asked and did not offer the first quest to do.
+    local first = not unknown and (chain[1] and chain[1].questID or questID)
+    if self:QuestAllowed(source, player.level) and not (first and self:NotOffered(first)) then
+        return source, false
+    end
+    return nil, false
+end
+
 --- An item's vendor, quest and dungeon places for this character, worked
 --- out from the data: a list, whether a done quest was left out, and true
 --- when the item is not for this level, class or race at all. Nil for an
@@ -772,35 +806,9 @@ function Finder:PlacesFor(itemID, player)
     end
 
     for _, questID in ipairs(item.q or NONE) do
-        local quest = S.QUESTS[questID]
-        local open = quest and quest[2] <= player.level and self:QuestOpenTo(questID, player)
-            and not Finder.QuestInClosedRaid(questID)
-        if open and self:QuestDone(questID) then
-            open, doneQuest = false, true
-        end
-        if open then
-            local chain, unknown = self:Chain(questID)
-            -- The first quest still to do in the chain that needs others.
-            local chainGroup
-            for _, before in ipairs(chain) do
-                chainGroup = chainGroup or Finder.Need(before.group)
-            end
-            local source = {
-                chain = #chain + (unknown and 1 or 0), first = unknown or (chain[1] and chain[1].title),
-                kind = "quest", questID = questID, title = quest[1], questLevel = quest[3],
-                name = quest[6], zone = ZoneName(quest[7]),
-                x = quest[8] ~= 0 and quest[8] or nil, y = quest[9] ~= 0 and quest[9] or nil,
-                after = quest[10] ~= "" and quest[10] or nil, group = Finder.QuestNeed(questID, quest),
-                chainGroup = chainGroup,
-                -- Handed over with the quest, not picked from its choices.
-                given = Finder.Given(itemID, questID) or nil,
-            }
-            -- The giver was asked and did not offer the first quest to do.
-            local first = not unknown and (chain[1] and chain[1].questID or questID)
-            if self:QuestAllowed(source, player.level) and not (first and self:NotOffered(first)) then
-                found[#found + 1] = source
-            end
-        end
+        local source, done = self:QuestSource(itemID, questID, player)
+        found[#found + 1] = source
+        if done then doneQuest = true end
     end
 
     local list = item.d or NONE
@@ -2618,8 +2626,9 @@ end
 
 --- One source in words, without its kind: what the window shows after the
 --- coloured "Vendor", "Quest" or "Dungeon" tag. `plain` leaves item names
---- uncoloured, for text that is saved.
-function Finder:Describe(source, plain)
+--- uncoloured, for text that is saved. `noLevel` leaves out a quest's level
+--- (My Gear's bags).
+function Finder:Describe(source, plain, noLevel)
     if source.kind == "auction" then return self.Money(source.price) or "" end
     if source.kind == "vendor" then
         local text = source.name
@@ -2635,7 +2644,7 @@ function Finder:Describe(source, plain)
         return text
     elseif source.kind == "quest" then
         local title = plain and source.title or Finder.ShownTitle(source.questID, source.title)
-        local text = L.Format("%s (level %d)", title, source.questLevel or 0)
+        local text = noLevel and title or L.Format("%s (level %d)", title, source.questLevel or 0)
         local need = Finder.Need(source.group)
         if need then text = text .. ", " .. (NEED_WORDS[need] or need) end
         if (source.chain or 0) > 1 then

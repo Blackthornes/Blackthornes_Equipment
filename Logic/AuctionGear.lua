@@ -128,6 +128,9 @@ end
 --- did not, only the words for how long ago the scan was are drawn again.
 function AuctionGear:Changed(moved)
     local find = ns.FindUpgrades
+    -- Bags are no gear, so no price of theirs moves the gear on sale.
+    local gear = ns.MyGear
+    if gear and gear.BagsSoon then pcall(gear.BagsSoon, gear) end
     if moved then
         if ns.Finder then ns.Finder:MarkStale() end
         if find and find.RefreshSoon then pcall(find.RefreshSoon, find) end

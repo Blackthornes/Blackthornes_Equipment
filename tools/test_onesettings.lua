@@ -193,7 +193,7 @@ suite.check("the Equipment window's Settings tab key opens it too", ns.SettingsU
 
 local grid = { "Upgrade Arrows:", "Sell Coin on Bag Gear:", "Take Reward Button:", "Upgrades in Chat:", "Level-Up Card:",
     "Character Sheet:", "Upgrade Banner:", "Upgrade Tracker:", "Map Pins:", "Upgrade Quest:", "Quest Arrow:",
-    "Class Training:", "Show My Character:", "Upgrades on Others:", "Put On Upgrades:", "Ask at Dungeon Doors:",
+    "Class Training:", "Show My Character:", "Show My Bags:", "Upgrades on Others:", "Put On Upgrades:", "Ask at Dungeon Doors:",
     "Backup Weapon Set:" }
 for _, label in ipairs(grid) do suite.check("Gear has the old grid's " .. label, onPage["gear:" .. label] == true) end
 

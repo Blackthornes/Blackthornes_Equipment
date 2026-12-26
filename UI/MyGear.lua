@@ -52,6 +52,9 @@ local VIEW_ROW = 28
 -- One slot on the figure.
 local SLOT_WIDTH = 190
 local SLOT_HEIGHT = 50
+-- Closer together when the bags, the backup set and the character or Switch
+-- Gear's row all want room under one another (MyGear:SlotHeight).
+local SLOT_CLOSE = 46
 local ICON = 38
 -- The ring of dots in the middle.
 local RING = 54
@@ -74,6 +77,8 @@ local LIST_HEAD = 22
 local LIST_ROW = 24
 -- A line whose piece needs two lines of words.
 local LIST_TALL = 31
+-- The most taken off each line when the backup set needs the room.
+local LIST_LESS = 2
 local LIST_GAIN = 44
 local LIST_GAP = 4
 
@@ -345,6 +350,12 @@ function MyGear:Read(found, off)
 
     if not offWorn then state.swap = MyGear.SwapGain() end
 
+    -- The bags add nothing to the upgrades counted, nor to what to get next.
+    if ns.Bags then
+        local ok, bags = pcall(ns.Bags.Read, ns.Bags, pass)
+        state.bags = ok and bags or nil
+    end
+
     local training = ns.ClassTraining
     if training and training:IsOn() then
         local ok, plan = pcall(training.Plan, training)
@@ -368,7 +379,7 @@ function MyGear:ChooseSlot(state)
     local asked = self.asked
     self.asked = nil
     if asked and state.slots[asked] then return asked end
-    if self.slot and state.slots[self.slot] then return self.slot end
+    if self.slot and (state.slots[self.slot] or (self.slot == MyGear.BAGS and state.bags)) then return self.slot end
     for _, entry in ipairs(Slots()) do
         if state.slots[entry[1]] and state.slots[entry[1]].tone == "good" then return entry[1] end
     end
@@ -636,6 +647,8 @@ function MyGear:PaintSwitch()
     end
     if was ~= (state ~= nil) and self.state and not self.painting then
         self:PlaceBody(self:PaintCards(self.state))
+        -- The room under the figure changed with it.
+        self:PaintStrip()
     end
 end
 
@@ -804,30 +817,18 @@ function MyGear:BuildFigure()
     self.figure = figure
 
     self.slotButtons = {}
-    for index, slot in ipairs(LEFT_SLOTS) do
-        local button = self:BuildSlot(figure, slot, false)
-        button:SetPoint("TOPLEFT", 0, -(index - 1) * SLOT_HEIGHT)
-        self.slotButtons[slot] = button
-    end
-    for index, slot in ipairs(RIGHT_SLOTS) do
-        local button = self:BuildSlot(figure, slot, true)
-        button:SetPoint("TOPRIGHT", 0, -(index - 1) * SLOT_HEIGHT)
-        self.slotButtons[slot] = button
-    end
-    local footTop = -(#LEFT_SLOTS * SLOT_HEIGHT + 8)
-    local footLeft = math.floor((LEFT - #FOOT_SLOTS * SLOT_WIDTH) / 2)
-    for index, slot in ipairs(FOOT_SLOTS) do
-        local button = self:BuildSlot(figure, slot, false)
-        button:SetPoint("TOPLEFT", footLeft + (index - 1) * SLOT_WIDTH, footTop)
-        self.slotButtons[slot] = button
-    end
+    for _, slot in ipairs(LEFT_SLOTS) do self.slotButtons[slot] = self:BuildSlot(figure, slot, false) end
+    for _, slot in ipairs(RIGHT_SLOTS) do self.slotButtons[slot] = self:BuildSlot(figure, slot, true) end
+    for _, slot in ipairs(FOOT_SLOTS) do self.slotButtons[slot] = self:BuildSlot(figure, slot, false) end
 
     -- The middle: the rating in its ring, who this is, the spec gear is
     -- judged as, and what the arrows' colours mean.
     local middle = CreateFrame("Frame", nil, figure)
     middle:SetPoint("TOP", figure, "TOP", 0, 0)
-    middle:SetSize(LEFT - SLOT_WIDTH * 2, #LEFT_SLOTS * SLOT_HEIGHT)
+    middle:SetWidth(LEFT - SLOT_WIDTH * 2)
     self.middle = middle
+    self.slotTall = nil
+    self:PlaceSlots()
 
     local centerY = -(RING + 14)
     local dots = {}
@@ -896,6 +897,50 @@ function MyGear:BuildFigure()
     self:PlaceMiddle()
 end
 
+--- How tall a slot stands: less while the bags and a backup set stand under
+--- them and the character or Switch Gear's row takes room too.
+function MyGear:SlotHeight()
+    local Backup, Bags = ns.BackupWeapons, ns.Bags
+    if Backup and Backup.On() and Bags and Bags:On() and (self:CharacterOn() or self:SwitchRoom() > 0) then
+        return SLOT_CLOSE
+    end
+    return SLOT_HEIGHT
+end
+
+--- Put the slots, the middle and the character where the slots' height has
+--- them. Nothing moves while it is the same.
+function MyGear:PlaceSlots()
+    if not (self.slotButtons and self.middle) then return end
+    local tall = self:SlotHeight()
+    if self.slotTall == tall then return end
+    self.slotTall = tall
+    local function Put(slot, ...)
+        local button = self.slotButtons[slot]
+        button:SetHeight(tall)
+        button:ClearAllPoints()
+        button:SetPoint(...)
+    end
+    for index, slot in ipairs(LEFT_SLOTS) do Put(slot, "TOPLEFT", 0, -(index - 1) * tall) end
+    for index, slot in ipairs(RIGHT_SLOTS) do Put(slot, "TOPRIGHT", 0, -(index - 1) * tall) end
+    local footLeft = math.floor((LEFT - #FOOT_SLOTS * SLOT_WIDTH) / 2)
+    for index, slot in ipairs(FOOT_SLOTS) do
+        Put(slot, "TOPLEFT", footLeft + (index - 1) * SLOT_WIDTH, -(#LEFT_SLOTS * tall + 8))
+    end
+    self.middle:SetHeight(#LEFT_SLOTS * tall)
+    if self.model then self:PlaceModel() end
+    -- The spec choices stand under the foot slots with the character.
+    self.placedFor = nil
+end
+
+--- The character is as much shorter as the slots beside it.
+function MyGear:PlaceModel()
+    local tall = MODEL_HEIGHT - (SLOT_HEIGHT - (self.slotTall or SLOT_HEIGHT)) * #LEFT_SLOTS
+    self.model:SetHeight(tall)
+    self.nowButton:ClearAllPoints()
+    self.nowButton:SetPoint("TOPLEFT", self.middle, "TOP",
+        -math.floor((self.nowButton:GetWidth() + self.withButton:GetWidth() + 4) / 2), -(MODEL_TOP + tall + 4))
+end
+
 --------------------------------------------------------------------------------
 -- Try It On (the owner said build it, 2026-11-26, from the mockup): the
 -- character stands in the middle in the gear worn, and puts on the slot's
@@ -939,11 +984,11 @@ function MyGear:BuildModel(middle)
     local withWidth = math.max(90, Theme.TextWidth("normal", L["With Upgrade"]) + 20)
     local now = Widgets.CreateButton(middle, L["Now"], function() MyGear:SetFigureMode("now") end,
         { width = nowWidth, height = 20 })
-    now:SetPoint("TOPLEFT", middle, "TOP", -math.floor((nowWidth + withWidth + 4) / 2), -(MODEL_TOP + MODEL_HEIGHT + 4))
     local with = Widgets.CreateButton(middle, L["With Upgrade"], function() MyGear:SetFigureMode("upgrade") end,
         { width = withWidth, height = 20 })
     with:SetPoint("LEFT", now, "RIGHT", 4, 0)
     self.nowButton, self.withButton = now, with
+    self:PlaceModel()
     -- On the figure's feet, as the room under it holds the buttons.
     local drag = Theme.CreateLabel(middle, "tiny", "muted", "CENTER")
     drag:SetPoint("BOTTOM", model, "BOTTOM", 0, 2)
@@ -986,6 +1031,7 @@ end
 --- character.
 function MyGear:PlaceMiddle()
     if not self.middle then return end
+    self:PlaceSlots()
     local on = self:CharacterOn()
     if self.placedFor == on then return end
     self.placedFor = on
@@ -1009,7 +1055,7 @@ function MyGear:PlaceMiddle()
     if on then
         self.whoLabel:SetPoint("TOP", middle, "TOP", 0, SMALL_CENTER - SMALL_RING - 6)
         -- Main Spec and Off Spec side by side, under the foot slots.
-        local footBottom = -(#LEFT_SLOTS * SLOT_HEIGHT + 8 + SLOT_HEIGHT + 12)
+        local footBottom = -((#LEFT_SLOTS + 1) * self.slotTall + 8 + 12)
         self.judgeLabel:SetPoint("TOPLEFT", self.figure, "TOPLEFT", 4, footBottom - 4)
         self.specChoice:SetPoint("LEFT", self.judgeLabel, "RIGHT", 6, 0)
         self.offLabel:SetPoint("LEFT", self.specChoice, "RIGHT", 18, 0)
@@ -1102,6 +1148,8 @@ end
 function MyGear:CharacterChanged()
     self:PlaceMiddle()
     if self.state and self:View() ~= "list" and self.slotButtons then self:PaintFigure(self.state) end
+    -- The bags and the backup set stand under the spec choices.
+    if self.state then self:PaintStrip() end
 end
 
 --- The spec drop-down as the character's choice stands.
@@ -1163,6 +1211,7 @@ function MyGear:PaintFigure(state)
         PaintRing(self.smallDots, label ~= "" and (rating.score or 0) / 100 or 0)
         self:DressModel()
     end
+    self:PaintBagRow()
 end
 
 --------------------------------------------------------------------------------
@@ -1276,7 +1325,7 @@ function MyGear:BuildList()
 
     -- The slot names take what the longest asks; the two name columns share
     -- the rest.
-    local widest = 0
+    local widest = Theme.TextWidth("small", L["Bags"])
     for _, entry in ipairs(Slots()) do widest = math.max(widest, Theme.TextWidth("small", entry[2])) end
     local slotWidth = math.ceil(widest) + 14
     -- A gain's column holds its heading with the sort mark beside it, in
@@ -1286,6 +1335,10 @@ function MyGear:BuildList()
         local head = HEADS[index]
         if head.gain then
             local width = math.max(LIST_GAIN, math.ceil(Theme.TextWidth("tiny", head.text)) + 12)
+            -- The bags' line has whole sizes there, "14 slots".
+            if head.key ~= "enchant" then
+                width = math.max(width, math.ceil(Theme.TextWidth("small", MyGear.SlotsText(30))) + 4)
+            end
             gains[head.key] = { right = right, width = width }
             right = right + width + LIST_GAP
         end
@@ -1325,7 +1378,8 @@ function MyGear:BuildList()
     end
 
     self.listRows = {}
-    for index = 1, #Slots() do
+    -- One more for the bags, always the last line.
+    for index = 1, #Slots() + 1 do
         local row = CreateFrame("Button", nil, list)
         row:SetHeight(LIST_ROW)
         row:SetPoint("TOPLEFT", 2, -(LIST_HEAD + (index - 1) * LIST_ROW))
@@ -1374,7 +1428,12 @@ function MyGear:BuildList()
             if type(link) == "string" and Widgets.ItemClick(nil, link) then return end
             if rawget(self, "slot") then MyGear:PickSlot(self.slot) end
         end)
-        self.listRows[index] = row
+        if index > #Slots() then
+            row:Hide()
+            self.bagLine = row
+        else
+            self.listRows[index] = row
+        end
     end
 end
 
@@ -1385,6 +1444,22 @@ function MyGear:PaintListRow(row)
     row.background:SetColorTexture(Theme.Unpack(picked and "glassActive" or over and "glassHover" or row.restKey))
     row.edge:SetShown(picked or over)
     row.edge:SetColorTexture(Theme.Unpack(picked and "accentHi" or "accent"))
+end
+
+--- Put a filled line at `y`, as tall as its words ask: a long name takes
+--- two lines, never cut. `less` is what is taken off each line's height.
+-- @return its height
+function MyGear:PlaceListRow(row, y, less)
+    local words = math.max(TextHeight(row.worn, "small", self.listNames),
+        TextHeight(row.best, "small", self.listNames))
+    local height = (words > 18 and LIST_TALL or LIST_ROW) - (less or 0)
+    row:SetHeight(height)
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", 2, -y)
+    row:SetPoint("TOPRIGHT", -2, -y)
+    row:Show()
+    self:PaintListRow(row)
+    return height
 end
 
 function MyGear:PaintList(state)
@@ -1399,7 +1474,7 @@ function MyGear:PaintList(state)
         end
     end
     local lines = self:Sorted(state)
-    local y = LIST_HEAD
+    local shown = {}
     for index, row in ipairs(self.listRows) do
         local line = lines[index]
         local info = line and line.info
@@ -1420,23 +1495,24 @@ function MyGear:PaintList(state)
             row.gains.enchant:SetText(info.enchant and (enchant and ("+%d%%"):format(math.floor(enchant + 0.5))
                 or L["better"]) or "")
             row.gains.enchant:SetTextColor(Theme.Unpack(enchantTone))
-            -- A long name takes two lines, never cut.
-            local words = math.max(TextHeight(row.worn, "small", self.listNames),
-                TextHeight(row.best, "small", self.listNames))
-            local height = words > 18 and LIST_TALL or LIST_ROW
-            row:SetHeight(height)
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", 2, -y)
-            row:SetPoint("TOPRIGHT", -2, -y)
-            y = y + height
-            row:Show()
-            self:PaintListRow(row)
+            shown[#shown + 1] = row
         else
             row.slot = false
             row:Hide()
         end
     end
-    self.listTall = y + 4
+    local withBags = self:FillBagLine(self.bagLine, state.bags)
+    if withBags then shown[#shown + 1] = self.bagLine end
+    local function Place(less)
+        local y = LIST_HEAD
+        for _, row in ipairs(shown) do y = y + self:PlaceListRow(row, y, less) end
+        self.listTall = y + 4
+    end
+    Place(0)
+    -- The bags' line never costs the backup set its room under the list:
+    -- the lines close up a little instead.
+    local over = withBags and self:StripOver() or 0
+    if over > 0 and over <= #shown * LIST_LESS then Place(math.ceil(over / #shown)) end
     self.listWell:SetHeight(self.listTall)
 end
 
@@ -1458,6 +1534,8 @@ function MyGear:SetView(view)
         return
     end
     if self.state then
+        -- The road shows no bags, so none were read while it was up.
+        self:ReadBags(self.state)
         self:PlaceBody(self:PaintCards(self.state))
         if self:View() == "list" then self:PaintList(self.state) else self:PaintFigure(self.state) end
         self:PaintSide(self.state)
@@ -1517,7 +1595,8 @@ end
 local function PutOnButton(row)
     if rawget(row, "putOn") then return row.putOn end
     local gold = Widgets.CreateButton(row, L["Put It On"], function()
-        local owned = rawget(row, "owned")
+        local owned, bag = rawget(row, "owned"), rawget(row, "bag")
+        if bag then ns.Bags:PutOn(bag.link) return end
         if owned and ns.Wear then ns.Wear:PutOn(owned.link) end
     end, { width = 78, height = 20, primary = not GlassOn() })
     gold:SetPoint("BOTTOMRIGHT", -10, 6)
@@ -1567,6 +1646,7 @@ function MyGear:BuildRow(index)
         self.over = true
         if rawget(self, "heading") then return end
         Motion:Blend(self, "hover", 1, 0.12, Light)
+        if rawget(self, "bag") then MyGear.BagTooltip(self) return end
         if ns.FinderUI then ns.FinderUI.ShowRowTooltip(self) end
     end)
     row:SetScript("OnLeave", function(self)
@@ -1577,6 +1657,13 @@ function MyGear:BuildRow(index)
     -- The clicks the old list's rows take: follow, put on, link, try on,
     -- and the right-click menu.
     row:SetScript("OnClick", function(self, mouse)
+        -- A bag has no upgrade quest and nothing to try on: only the game's
+        -- own clicks (link it, pin its place).
+        local bag = rawget(self, "bag")
+        if bag then
+            if mouse ~= "RightButton" and ns.FinderUI then ns.FinderUI.GameClick(bag) end
+            return
+        end
         -- A click on a piece puts it on the figure too (Try It On).
         local piece = mouse ~= "RightButton" and (rawget(self, "pick") or rawget(self, "owned")) or nil
         if piece and type(piece.link) == "string" then
@@ -1653,7 +1740,7 @@ end
 --- Fill one row of the slot's side.
 -- @return its height
 function MyGear:FillRow(row, line, width)
-    row.pick, row.owned, row.enchant, row.heading, row.run = nil, false, nil, false, nil
+    row.pick, row.owned, row.enchant, row.heading, row.run, row.bag = nil, false, nil, false, nil, nil
     if rawget(row, "button") then row.button:Hide() end
     if rawget(row, "putOn") then row.putOn:Hide() end
     row.arrow:Hide()
@@ -1682,7 +1769,13 @@ function MyGear:FillRow(row, line, width)
     row.under:SetWidth(textWidth)
     local tone, buttonShown = "good", false
 
-    if line.owned then
+    if line.bag then
+        tone = self:FillBag(row, line.bag)
+        if line.owns then
+            PutOnButton(row):Show()
+            buttonShown = true
+        end
+    elseif line.owned then
         local piece = line.owned
         local result = piece.result or {}
         row.owned = piece
@@ -2023,17 +2116,37 @@ function MyGear:StripTop()
     if self:View() == "list" then
         return VIEW_ROW + (self.listTall or LIST_HEAD + #Slots() * LIST_ROW + 4) + 8
     end
-    if self:CharacterOn() then
-        -- Main Spec and Off Spec sit under the foot slots.
-        return VIEW_ROW + #LEFT_SLOTS * SLOT_HEIGHT + 8 + SLOT_HEIGHT + 12 + 4 + 24 + 8
-    end
-    return VIEW_ROW + #LEFT_SLOTS * SLOT_HEIGHT + 8 + SLOT_HEIGHT + 10
+    if self.state and self.state.bags then return self:FootBottom() + self.BAG_ROW + 10 end
+    return self:FootBottom() + (self:CharacterOn() and 4 or 0)
+end
+
+--- How far down the slots reach, with the spec choices under them while the
+--- character shows. The bags' row starts there.
+function MyGear:FootBottom()
+    local top = VIEW_ROW + (#LEFT_SLOTS + 1) * (self.slotTall or SLOT_HEIGHT) + 8 + 10
+    if self:CharacterOn() then top = top + 34 end
+    return top
+end
+
+--- How much too low the strip would reach under the figure or the list, 0
+--- when it fits or none is wanted.
+function MyGear:StripOver()
+    local Backup = ns.BackupWeapons
+    if not (Backup and Backup.On()) then return 0 end
+    local ok, height = pcall(self.left.GetHeight, self.left)
+    if not ok or type(height) ~= "number" or height <= 0 then return 0 end
+    return math.max(0, self:StripTop() + STRIP_HEIGHT - height)
 end
 
 --- Fill the strip; hidden with the switch off, on the road, or with no
 --- room left under the figure.
 function MyGear:PaintStrip()
     if not self.left then return nil end
+    -- The backup set switched on or off moves what is above it.
+    if self:View() == "figure" then
+        self:PlaceMiddle()
+        self:PaintBagRow()
+    end
     local Backup = ns.BackupWeapons
     if not (Backup and Backup.On()) or self:View() == "road" then
         if self.strip then self.strip:Hide() end
@@ -2052,8 +2165,7 @@ function MyGear:PaintStrip()
         end
     end
     local top = self:StripTop()
-    local okHeight, height = pcall(self.left.GetHeight, self.left)
-    if okHeight and type(height) == "number" and height > 0 and top + STRIP_HEIGHT > height then
+    if self:StripOver() > 0 then
         strip:Hide()
         return nil
     end
@@ -2106,12 +2218,14 @@ end
 
 --- The slot picked, on the right: what is worn, then its lines.
 function MyGear:PaintSide(state)
-    local info = state.slots[self.slot]
+    local bags = self.slot == MyGear.BAGS and state.bags or nil
+    local info = bags and { owned = {}, picks = {}, link = bags.link } or state.slots[self.slot]
     if not info then return end
     local side = self.side
     local okWidth, width = pcall(side.GetWidth, side)
     if not (okWidth and type(width) == "number" and width > 100) then width = WIDTH - PAD * 2 - LEFT - GAP end
 
+    self:PlaceHead(bags)
     self.headLabel:SetText(L["You Wear"] .. "  " .. Colored("muted", info.name or ""))
     Theme.SetItemIcon(self.headIcon, info.link)
     if info.link then
@@ -2120,7 +2234,9 @@ function MyGear:PaintSide(state)
         self.headName:SetText(Colored("dim", info.held and L["Held by your two-hander"] or L["Empty"]))
     end
 
-    local lines = MyGear.Lines(info)
+    if bags then self:PaintBagHead(bags) end
+
+    local lines = bags and MyGear.BagLines(bags) or MyGear.Lines(info)
     self.lines = lines
     local used = HEAD + 1
     -- The backup weapon set's card takes the foot of the side; the rows
@@ -2153,7 +2269,9 @@ function MyGear:PaintSide(state)
 
     if #lines == 0 then
         local words
-        if not state.found then
+        if bags then
+            words = L["Nothing you can get now beats your bags."]
+        elseif not state.found then
             words = L["Looking for your next upgrade..."]
         elseif ns.Alts and ns.Alts:PlayerSkipped() then
             words = L["Upgrades are skipped for this character. Untick it in Settings, or type /beq skip off."]
@@ -2191,15 +2309,17 @@ end
 --- again.
 function MyGear:PickSlot(slot)
     local state = self.state
-    if not (state and state.slots[slot]) then return end
+    if not (state and (state.slots[slot] or (slot == MyGear.BAGS and state.bags))) then return end
     self.slot = slot
     self.tryLink = nil
     if self:View() == "list" then
         for _, row in ipairs(self.listRows) do
             if Shown(row) then self:PaintListRow(row) end
         end
+        if Shown(self.bagLine) then self:PaintListRow(self.bagLine) end
     else
         for _, button in pairs(self.slotButtons or {}) do self:PaintSlotLight(button) end
+        if self.bagRow then self:PaintSlotLight(self.bagRow) end
         self:DressModel()
     end
     self:PaintSide(state)
@@ -2443,10 +2563,12 @@ function MyGear:OnEnable()
     -- A stack growing or shrinking changes no upgrade; gear coming or
     -- going does.
     ns.RegisterEvent(self, "BAG_UPDATE_DELAYED", function()
+        MyGear:LookAtBags()
         if type(Finder.CarriedMoved) ~= "function" or Finder:CarriedMoved("myGear") then
             MyGear:RefreshSoon()
         end
     end)
+    ns.RegisterEvent(self, "GET_ITEM_INFO_RECEIVED", function(_, _, itemID) MyGear:OnBagName(itemID) end)
     -- While the page is up the finder keeps asking the server about gear
     -- it has not seen, as it does for the old list, and the page looks
     -- again once the answers are in.

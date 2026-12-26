@@ -83,6 +83,8 @@ end
 
 QuestLearn.ZoneID = ZoneID
 
+local NONE = {}
+
 local function Has(list, value)
     if not list then return false end
     for _, v in ipairs(list) do
@@ -244,6 +246,19 @@ function QuestLearn:Lay(questID, rec)
     if prev and prev > 0 and prev ~= questID and not row.p then
         row.p = prev
         added = true
+    end
+
+    -- A bag is no gear, so it has a list of its own (Logic/Bags.lua).
+    for _, list in ipairs({ rec.items or NONE, rec.rewards or NONE }) do
+        for _, reward in ipairs(type(list) == "table" and list or NONE) do
+            local itemID = type(reward) == "table" and tonumber(reward[1])
+            if itemID and ns.BagData and ns.BagData.ITEMS[itemID] then
+                S.BAGS = S.BAGS or {}
+                if not Has(S.BAGS[itemID], questID) then
+                    S.BAGS[itemID] = QuestLearn.With(S.BAGS[itemID] or {}, questID)
+                end
+            end
+        end
     end
 
     -- One list for every reward only this quest gives.

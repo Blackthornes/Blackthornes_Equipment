@@ -1521,3 +1521,13 @@ L["about %d minutes"] = "大约 %d 分钟"
 
 -- An off switch for every window that opens by itself (2026-12-23)
 L["Upgrade Quest Done Banner:"] = "升级任务完成横幅："
+
+-- Your bags on My Gear, and where to get bigger ones (2026-12-26)
+L["Bags"] = "背包"
+L["%d slots"] = "%d格"
+L["Your Smallest Bag"] = "你最小的背包"
+L["Empty Bag Slot"] = "空的背包栏位"
+L["Nothing you can get now beats your bags."] = "目前没有比你的背包更大的了。"
+L["Show My Bags:"] = "显示我的背包："
+L["My Gear shows your bags and where to get bigger ones."] = "“我的装备”会显示你的背包，以及去哪里拿更大的。"
+L["Your backpack is counted too."] = "你的行囊也算在内。"
