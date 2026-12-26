@@ -205,12 +205,11 @@ function Page.gear(kit)
     kit:OnSync(function()
         local on = db().upgradeToast ~= false
         -- Greyed as Butler greys Mail Upgrades Within: glass fades the whole
-        -- row, its gold pick with it. On the solid gold of the other looks
-        -- faded words can't be read, so there the choices draw their own.
+        -- row, its gold pick with it. The other looks' choices draw their
+        -- own greyed look.
         local fade = ns.GlassLook and ns.GlassLook.On() or false
         staysRow:SetAlpha((on or not fade) and 1 or 0.4)
         staysRow.label:SetAlpha((on or fade) and 1 or 0.5)
-        staysPick:SetAlpha((on or fade) and 1 or 0.8)
         staysPick:SetEnabled(on or fade)
         for _, choice in ipairs(rawget(staysPick, "segments") or {}) do choice:EnableMouse(on) end
     end)
