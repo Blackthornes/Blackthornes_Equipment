@@ -156,7 +156,7 @@ function Tooltip:MoreLines(link)
     local itemID = tonumber(link:match("item:(%d+)"))
     if itemID and ns.Crafting then
         local text, color = ns.Crafting:TooltipLine(itemID)
-        if text then lines[#lines + 1] = { text, color, label = L["Crafting:"], answer = text } end
+        if text then lines[#lines + 1] = { text, color, craft = true, label = L["Crafting:"], answer = text } end
     end
     return lines
 end
@@ -504,7 +504,10 @@ function Tooltip:BlockLines(tooltip, data, bottom)
     local shift = ns.TooltipShift
     local out, extra, held = {}, {}, false
     for _, line in ipairs(lines) do
-        if (line.bottom and true or false) == (bottom and true or false) then
+        -- `craftBelow`: a list's hover names the craft itself
+        -- (UI/FinderShared.lua).
+        local wanted = not (line.craft and self.craftBelow)
+        if wanted and (line.bottom and true or false) == (bottom and true or false) then
             if line.key and shift and not shift:Shows(line.key) then
                 held = true
             else
