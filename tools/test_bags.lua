@@ -195,8 +195,19 @@ Wear(5764, 5764, 1652, 1652)
 Sale(nil)
 level = 30
 state = Bags:Read()
-suite.check("a quest for a later level says which", Picks(state):find("14 quest 9587 at 44", 1, true), Picks(state))
+suite.check("bags that can be had leave out a quest to come", #state.picks > 0 and not Picks(state):find(" at ", 1, true),
+    Picks(state))
 suite.check("three of those at most", #state.picks <= Bags.LATER_ROWS)
+suite.check("they can go on now", state.tone == "good")
+state = Bags:Read(function(pick)
+    local quests = {}
+    for _, source in ipairs(pick.sources) do
+        if source.kind == "quest" then quests[#quests + 1] = source end
+    end
+    return quests
+end)
+suite.check("with none of those the nearest quest to come says its level", Picks(state) == "14 quest 9587 at 44", Picks(state))
+suite.check("and the arrow is the one for later", state.tone == "warn")
 level = 44
 
 -- A bag of which only one can be carried.

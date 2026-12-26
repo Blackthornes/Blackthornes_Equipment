@@ -275,18 +275,28 @@ function Bags:Picks(size, player, have, pass)
         table.sort(now, Before)
         return Trim(now, size)
     end
-    -- Nothing for this level: the nearest few.
+    -- Nothing for this level: the nearest few that can be had and used
+    -- already, and only with none of those the quests to come.
+    local open = {}
+    for _, pick in ipairs(later) do
+        if not pick.needs then open[#open + 1] = pick end
+    end
+    if open[1] then later = open end
     table.sort(later, function(a, b)
         local one, two = a.needs or a.level, b.needs or b.level
         if one ~= two then return one < two end
         return Before(a, b)
     end)
-    local near = {}
-    for index = 1, math.min(#later, Bags.LATER_ROWS) do near[index] = later[index] end
-    table.sort(near, function(a, b)
-        if (a.needs == nil) ~= (b.needs == nil) then return a.needs == nil end
-        return Before(a, b)
-    end)
+    local near, seen = {}, {}
+    for _, pick in ipairs(later) do
+        -- One of a size from each kind of place is enough.
+        local key = Rank(pick.source) .. "/" .. pick.size
+        if #near < Bags.LATER_ROWS and not seen[key] then
+            seen[key] = true
+            near[#near + 1] = pick
+        end
+    end
+    table.sort(near, Before)
     return near
 end
 

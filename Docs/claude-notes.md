@@ -2673,6 +2673,10 @@ After Farmer's fold-in (its `Data/Data_Harvested.lua` feeds the boss drops):
   <questcache.wdb> <save>`
 - then `tools/forever_drops.py <Blackthornes_Farmer folder>`.
 
+When the client tables or Tradeskills' recipes were refreshed:
+`tools/make_bags.py <tables folder> --build <build>`, and look again at its
+`DROPS` when Farmer's drops changed (see "Your bags on My Gear").
+
 ### Window spots
 
 A player asked, the owner said build it (2026-11-12), in all five
@@ -5749,3 +5753,44 @@ it, so it sets `Tooltip.craftBelow` while the game draws the item and the
 Crafting line stays off. The Find Upgrades list keeps its Where column
 short: the skill is in the item's details beside it and on the hover.
 Tested in `tools/test_professionneeded.lua`.
+
+## Your bags on My Gear (2026-12-26)
+
+A row at the foot of My Gear's figure shows the four bags with their sizes,
+an arrow on the smallest and the slots in all; a click lists the bigger bags
+to put on or go and get. "Bags" is the last line of the List view too.
+"Show My Bags:" on the Gear page turns it off (`showMyBags`, account wide,
+on to start; never rename it).
+
+- **Files:** `Logic/Bags.lua` (what is carried, what is bigger, Put It On),
+  `UI/MyGearBags.lua` (drawing), `Data/Bags.lua`, written by
+  `tools/make_bags.py` from the client's Item and ItemSparse, Tradeskills'
+  `RecipeBook.lua`, `ForeverRecipes.lua` and `LearnSpots.lua`, and
+  `Data/Crafts.lua`. Its `DROPS` are typed in by hand from Farmer's drops.
+- **Nothing new is called in a sister.** Prices come through
+  `Logic/AuctionGear.lua` and `Crafting:SourceFor`, as for gear.
+- **A bag is no gear.** Crafted bags stay out of `Crafts.ITEMS`, because the
+  gear scans walk it: `Crafting.Row(itemID)` finds a recipe's row in either
+  table. Quests that give a bag are noted in `Sources.BAGS` by
+  `QuestLearn:Lay`. Bags add nothing to the upgrades counted or to Next to
+  Go Get.
+- **What is compared:** the smallest ordinary bag; an empty slot is 0.
+  Quivers, ammo pouches, soul bags and bags for one trade have no row in
+  `BagData.ITEMS`; they are dimmed and left out of the total.
+- **What is listed:** bags with an item level up to 2 over the player's, by
+  size, then the easiest. `Trim` leaves out one that gives no reason to pick
+  it. With none for this level, the nearest few with a higher item level:
+  the game asks no level to wear them. Only with none of those does a quest
+  to come show, in amber with the level it needs. A bag dropped all over the
+  world shows only when the last auction scan saw one. A bag a vendor sells
+  is not listed: the shipped vendor data has gear only.
+- **Put It On** puts the bag in the smallest one's place
+  (`Wear.Equip(link, invSlot)`) and looks again a second later. Not proven
+  in the real game: whether a bag that still holds things comes off this
+  way. If it does not, chat says so and nothing is lost.
+- **Room:** with the character and a backup set both on, the slots stand 46
+  apart, not 50, and the character is as much shorter (`MyGear:SlotHeight`).
+  In the List view the lines close up by at most 2 each when the bags' line
+  would cost the backup set its room (`MyGear:StripOver`).
+
+Tested in `tools/test_bags.lua` and `tools/test_make_bags.py`.
