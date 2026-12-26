@@ -90,6 +90,16 @@ function FinderUI.MarkZone(text, zone)
     return MarkName(text, zone)
 end
 
+--- What a pick still waits on, the level and then the crafting skill to
+--- wear it, in amber ahead of its source line. "" when it waits on neither.
+function FinderUI.WaitsFor(pick)
+    local level = pick.at and Colored("warn", L.Format("You can wear it from level %d", pick.at))
+    if ns.Crafting.WearWaits(pick) then
+        return (level and level .. "\n" or "") .. Colored("warn", ns.Crafting.WearText(pick)) .. "\n"
+    end
+    return level and level .. "  " or ""
+end
+
 --- A source as one line: the coloured kind, then where, the zone the
 --- character is in shown in green.
 function FinderUI.SourceLine(source, zone)
@@ -169,7 +179,15 @@ local function ShowTooltip(row)
     if not pick then return end
 
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    -- A craft listed under Where to get it says who makes it and at what
+    -- skill, so the item's own Crafting line is left off this hover.
+    local crafted = false
+    for index, source in ipairs(pick.sources) do
+        if index <= TOOLTIP_SOURCES and source.kind == "craft" then crafted = true end
+    end
+    if ns.Tooltip then ns.Tooltip.craftBelow = crafted end
     pcall(GameTooltip.SetHyperlink, GameTooltip, pick.link)
+    if ns.Tooltip then ns.Tooltip.craftBelow = nil end
     GameTooltip:AddLine(" ")
     if pick.needs then
         GameTooltip:AddLine(Finder.NeedsText(pick.needs), Theme.Unpack("warn"))

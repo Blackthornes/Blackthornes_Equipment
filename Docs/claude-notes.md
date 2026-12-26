@@ -5744,3 +5744,31 @@ two versions word for word.
 - Tested in `tools/test_scanmemory.lua`, `test_bagwork.lua`,
   `test_loginwork.lua`, `test_buildlater.lua`, `test_findlines.lua` and
   `test_lightdata.lua`, which count work and tables, not time.
+
+## The profession and skill an item needs (2026-12-26)
+
+An item's tooltip and its Where to get it lines name the profession and its
+skill (the upgrade quest's steps still name the profession alone):
+`Crafting.ProfessionSkill(source)` gives "Tailoring 245", or the profession
+alone when the skill is not known (a recipe laid in by `LayLearned` carries
+0, and three late recipes carry 1 without the `s = 1` mark). `Crafting:Describe`, `Crafting:TooltipLine` and
+`Enchants:Describe` use it. The tooltip's Crafting line shows for every
+crafted item, bind on pickup ones from another profession and ones for
+another class too; the finder still never offers those.
+
+`source.profession` and `wear.profession` are in the player's language
+(`Crafting.ProfessionName`), so never compare them with an English name;
+compare the skill line (`Crafts.ITEMS[id][1]`).
+
+Gear only a crafter can wear says "Needs Engineering 245 to wear" on My
+Gear and Gear Road too, on a line of its own while the skill is short, under
+the level when it waits on both (`FinderUI.WaitsFor`), and on a slot's hover. For
+such gear the skill to make it reads "Made with", not "Needs", so the two
+are not mixed up. A Gear Road row grows with its words (`Road:PaintRows`);
+`Road.more` says a piece is left below, and scrolling stops there.
+
+The hover on a My Gear or Gear Road row lists the craft under Where to get
+it, so it sets `Tooltip.craftBelow` while the game draws the item and the
+Crafting line stays off. The Find Upgrades list keeps its Where column
+short: the skill is in the item's details beside it and on the hover.
+Tested in `tools/test_professionneeded.lua`.

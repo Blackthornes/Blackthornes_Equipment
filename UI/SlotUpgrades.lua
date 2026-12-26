@@ -133,6 +133,9 @@ function SlotUpgrades:AddLines(tooltip, slot, picks, hidden)
             if pick.at then
                 tooltip:AddLine("    " .. L.Format("You can wear it from level %d", pick.at), Theme.Unpack("warn"))
             end
+            if ns.Crafting.WearWaits(pick) then
+                tooltip:AddLine("    " .. ns.Crafting.WearText(pick), Theme.Unpack("warn"))
+            end
             local source = pick.sources and pick.sources[1]
             if source and ns.FinderUI then
                 tooltip:AddLine("    " .. ns.FinderUI.SourceLine(source), Theme.Unpack("muted"))
