@@ -28,7 +28,6 @@ Bags.ROWS = 6
 Bags.OWNED_ROWS = 3
 -- How many bags for a higher level show when nothing else is bigger.
 Bags.LATER_ROWS = 3
--- What the backpack holds, for a client that can't say.
 
 local CLASS_BAG, ANY_BAG = 1, 0
 local INVENTORY_ID = { "C_Container.ContainerIDToInventoryID", "ContainerIDToInventoryID" }
@@ -191,14 +190,17 @@ end
 --- one as big for less, or a bigger one asks less than twice as much.
 --- `list` is in order, biggest first. A bag you or an alt can make is always
 --- worth its row, and so is a quest or a drop until one gives a bigger bag.
-local function Trim(list)
+--- `size` is what a bag must beat: one that adds less than half of what the
+--- biggest on sale adds is left out too.
+local function Trim(list, size)
     -- What each costs to buy now, its row an auction one or not: a craft's
     -- words name that price too.
-    local onSale = {}
+    local onSale, biggest = {}, size
     for _, pick in ipairs(list) do
         for _, source in ipairs(pick.sources) do
             if source.kind == "auction" and source.price then
                 onSale[#onSale + 1] = { price = source.price, size = pick.size }
+                biggest = math.max(biggest, pick.size)
             end
         end
     end
@@ -221,7 +223,8 @@ local function Trim(list)
         elseif not kinds[key] then
             if rank == RANK.made then
                 keep = true
-            elseif rank == RANK.auction and price and Dear(pick, price) then
+            elseif rank == RANK.auction and price and Dear(pick, price)
+                or (pick.size - size) * 2 < biggest - size then
                 keep = false
             elseif price then
                 keep = not least or least.size == pick.size or price * 2 <= least.price
@@ -270,7 +273,7 @@ function Bags:Picks(size, player, have, pass)
     end
     if now[1] then
         table.sort(now, Before)
-        return Trim(now)
+        return Trim(now, size)
     end
     -- Nothing for this level: the nearest few.
     table.sort(later, function(a, b)
@@ -348,8 +351,15 @@ function Bags:Read(pass)
 end
 
 --- Where a bag comes from, in words, after its colored tag: a quest's level
---- is left out, and the two numbers of a map spot stay on one line.
+--- is left out, and the two numbers of a map spot stay on one line. A cost
+--- that knows only some of the materials is no price to pick a bag by.
 function Bags.Where(source)
+    if source.partial then
+        local bare = {}
+        for key, value in pairs(source) do bare[key] = value end
+        bare.cost, bare.partial = nil, nil
+        source = bare
+    end
     local text = Finder:Describe(source, nil, true)
     return (text:gsub("%((%-?[%d%.]+), (%-?[%d%.]+)%)", "(%1,\194\160%2)"))
 end

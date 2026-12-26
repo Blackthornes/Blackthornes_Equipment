@@ -77,6 +77,8 @@ local LIST_HEAD = 22
 local LIST_ROW = 24
 -- A line whose piece needs two lines of words.
 local LIST_TALL = 31
+-- The most taken off each line when the backup set needs the room.
+local LIST_LESS = 2
 local LIST_GAIN = 44
 local LIST_GAP = 4
 
@@ -1441,12 +1443,12 @@ function MyGear:PaintListRow(row)
 end
 
 --- Put a filled line at `y`, as tall as its words ask: a long name takes
---- two lines, never cut.
+--- two lines, never cut. `less` is what is taken off each line's height.
 -- @return its height
-function MyGear:PlaceListRow(row, y)
+function MyGear:PlaceListRow(row, y, less)
     local words = math.max(TextHeight(row.worn, "small", self.listNames),
         TextHeight(row.best, "small", self.listNames))
-    local height = words > 18 and LIST_TALL or LIST_ROW
+    local height = (words > 18 and LIST_TALL or LIST_ROW) - (less or 0)
     row:SetHeight(height)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", 2, -y)
@@ -1468,7 +1470,7 @@ function MyGear:PaintList(state)
         end
     end
     local lines = self:Sorted(state)
-    local y = LIST_HEAD
+    local shown = {}
     for index, row in ipairs(self.listRows) do
         local line = lines[index]
         local info = line and line.info
@@ -1489,14 +1491,24 @@ function MyGear:PaintList(state)
             row.gains.enchant:SetText(info.enchant and (enchant and ("+%d%%"):format(math.floor(enchant + 0.5))
                 or L["better"]) or "")
             row.gains.enchant:SetTextColor(Theme.Unpack(enchantTone))
-            y = y + self:PlaceListRow(row, y)
+            shown[#shown + 1] = row
         else
             row.slot = false
             row:Hide()
         end
     end
-    if self:FillBagLine(self.bagLine, state.bags) then y = y + self:PlaceListRow(self.bagLine, y) end
-    self.listTall = y + 4
+    local withBags = self:FillBagLine(self.bagLine, state.bags)
+    if withBags then shown[#shown + 1] = self.bagLine end
+    local function Place(less)
+        local y = LIST_HEAD
+        for _, row in ipairs(shown) do y = y + self:PlaceListRow(row, y, less) end
+        self.listTall = y + 4
+    end
+    Place(0)
+    -- The bags' line never costs the backup set its room under the list:
+    -- the lines close up a little instead.
+    local over = withBags and self:StripOver() or 0
+    if over > 0 and over <= #shown * LIST_LESS then Place(math.ceil(over / #shown)) end
     self.listWell:SetHeight(self.listTall)
 end
 
@@ -2110,6 +2122,16 @@ function MyGear:FootBottom()
     return top
 end
 
+--- How much too low the strip would reach under the figure or the list, 0
+--- when it fits or none is wanted.
+function MyGear:StripOver()
+    local Backup = ns.BackupWeapons
+    if not (Backup and Backup.On()) then return 0 end
+    local ok, height = pcall(self.left.GetHeight, self.left)
+    if not ok or type(height) ~= "number" or height <= 0 then return 0 end
+    return math.max(0, self:StripTop() + STRIP_HEIGHT - height)
+end
+
 --- Fill the strip; hidden with the switch off, on the road, or with no
 --- room left under the figure.
 function MyGear:PaintStrip()
@@ -2137,8 +2159,7 @@ function MyGear:PaintStrip()
         end
     end
     local top = self:StripTop()
-    local okHeight, height = pcall(self.left.GetHeight, self.left)
-    if okHeight and type(height) == "number" and height > 0 and top + STRIP_HEIGHT > height then
+    if self:StripOver() > 0 then
         strip:Hide()
         return nil
     end

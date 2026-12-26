@@ -338,6 +338,23 @@ suite.check("sorting leaves it last", (function()
 end)())
 line:GetScript("OnClick")(line)
 suite.check("a click on it picks the bags", MyGear.slot == "bags")
+
+-- The bags' line never costs the backup set its room under the list.
+local GetHeight = MyGear.left.GetHeight
+ns.db.backupWeapons = true
+local function LineTall(room)
+    MyGear.left.GetHeight = function() return room end
+    MyGear:BagsChanged()
+    return line:GetHeight(), MyGear:StripOver()
+end
+local whole = MyGear:StripTop() + 54
+suite.check("lines keep their height with room to spare", LineTall(whole) == 24)
+local tall, over = LineTall(whole - 10)
+suite.check("they close up a little when it is short", tall == 23 and over == 0, tall .. " " .. over)
+suite.check("but not past reading", LineTall(whole - 100) == 24)
+MyGear.left.GetHeight = GetHeight
+ns.db.backupWeapons = false
+MyGear:BagsChanged()
 MyGear:SetView("figure")
 
 -- Closer slots only with the character and a backup set.
