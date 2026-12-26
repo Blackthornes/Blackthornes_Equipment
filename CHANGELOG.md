@@ -4,6 +4,31 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.18.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Other Players' Gear scrolls to every upgrade it counts.
+- **Fix.** Gear that needs a crafting skill you don't have can't be followed from a list.
+- **Fix.** Also Good changes at once when you use the Reputation box or a filter, or ignore a piece. The gear rating changes at once when you ignore a piece.
+- **Fix.** The Done list shows each finished upgrade once.
+- **Fix.** Put Them On finishes your backup weapon set after a fight stops it.
+- **Fix.** The reasons shown for a second copy of a ring leave out hit past the cap.
+- **Fix.** Weapon trainers' cities and ignored weapon types show in your game's language.
+- **Fix.** Find Upgrades goes back to the biggest gain first when the OFF column goes away.
+- **Fix.** The character sheet's lists leave out gear you ignored and auctions you can't pay for. The level a piece waits on shows in amber.
+- **Fix.** A second copy of a ring you wear gets its arrow at a vendor and in loot.
+- **Fix.** The step box goes away with the quest arrow.
+- **Fix.** Show on Map keeps the item's icon.
+- **Fix.** A weight you are still typing stays with the spec you typed it for.
+- **Fix.** The "Upgrade Hunts:" See-Through row is gone from Settings, along with the old panel it was for.
+- **Fix.** Class training no longer marks spells as not taught after a visit to a starter trainer.
+- **Fix.** Class training reads every spell at a trainer, even with the Available filter off.
+- **Fix.** Class training names the nearest level with a new spell.
+- **Fix.** Find a Setting leaves out Colors: when your Window Style hides it.
+- **Fix.** Floating panels close the gap when the step box moves off their shelf.
+- **Fix.** What's New uses the font you picked.
+
 ## 2.18.1
 
 **This round of updates is all about making the Blackthornes addons faster and lighter on memory.** Here is what got better, along with a few fixes.
