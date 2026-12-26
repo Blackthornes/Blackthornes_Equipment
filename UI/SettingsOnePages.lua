@@ -199,10 +199,21 @@ function Page.gear(kit)
         stays[#stays + 1] = { value = seconds,
             text = seconds > 0 and L.Format("%d Seconds", seconds) or L["Until You Act"] }
     end
-    local _, staysPick = kit:Pick(L["Banner Stays:"], L["Until You Act keeps it up until you put the piece on or close it."],
+    local staysRow, staysPick = kit:Pick(L["Banner Stays:"], L["Until You Act keeps the banner up until you close it or put the piece on."],
         stays, function() return ns.Toast and ns.Toast.Stays() end,
         function(seconds) db().upgradeToastStays = seconds end)
-    kit:OnSync(function() staysPick:SetEnabled(db().upgradeToast ~= false) end)
+    kit:OnSync(function()
+        local on = db().upgradeToast ~= false
+        -- Greyed as Butler greys Mail Upgrades Within: glass fades the whole
+        -- row, its gold pick with it. On the solid gold of the other looks
+        -- faded words can't be read, so there the choices draw their own.
+        local fade = ns.GlassLook and ns.GlassLook.On() or false
+        staysRow:SetAlpha((on or not fade) and 1 or 0.4)
+        staysRow.label:SetAlpha((on or fade) and 1 or 0.5)
+        staysPick:SetAlpha((on or fade) and 1 or 0.8)
+        staysPick:SetEnabled(on or fade)
+        for _, choice in ipairs(rawget(staysPick, "segments") or {}) do choice:EnableMouse(on) end
+    end)
     for _, hunt in ipairs({
         { "showTracker", L["Upgrade Tracker:"], L["The panel of upgrades you're tracking."], "SmallPanel" },
         { "mapPins", L["Map Pins:"], L["Shows where each tracked upgrade comes from."], "MapPins" },

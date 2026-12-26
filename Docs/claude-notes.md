@@ -263,10 +263,13 @@ default, as before), 30 Seconds or Until You Act (`Toast.STAYS`).
   On when the fight ends. News with no button keeps 6 seconds.
 - Cards with a switch of their own (`always`: Ask at Dungeon Doors, Backup
   Weapon Set) keep 6 seconds whatever is picked.
-- After its first 6 seconds a banner kept up makes way for a new one
-  (`Toast:MakeWay`) and comes back after it, with no sound (`banner.seen`).
+- After its first 6 seconds a banner that stays longer (30 Seconds too)
+  makes way for a new one (`Toast:MakeWay`) and comes back after it for the
+  time it has left, with no sound (`banner.seen`, `banner.had`). Never while
+  the mouse is on it or on a button of it.
   News of the same piece takes its place for good.
-- Past 6 seconds `Toast:KeepTrue` closes it when its piece left the bags. It
+- Past 6 seconds `Toast:KeepTrue` closes it when its piece left the bags
+  (`Toast.Gone`: never when a slot can't be read). It
   judges the piece again only after a gear, level or weight change or a
   fight's end (`Toast:LookAgain`), not on a timer. It also follows the
   action bars when a row comes or goes.

@@ -75,6 +75,8 @@ local QUEUE_MOST = 4
 local ACTIONS_MOST = 2
 -- How often the bag slot light looks again while the strip shows.
 local LIGHT_EVERY = 0.25
+-- And while the bags can't be read (in some dungeons).
+local UNSURE_EVERY = 5
 
 function Toast:IsEnabled()
     return not (ns.db and ns.db.upgradeToast == false)
@@ -456,6 +458,13 @@ function Toast:Fill()
     self.frame:SetHeight(math.max(HEIGHT, math.ceil(tall)))
 end
 
+--- Is the mouse on the strip or a button on it? The strip hears the mouse
+--- leave when it moves on to a button.
+local function MouseOver(frame)
+    local ok, over = pcall(frame.IsMouseOver, frame)
+    return ok and over == true
+end
+
 --- Seconds this banner stays, or nil for until the player acts on it. The
 --- cards with a switch of their own (`always`) keep the usual time, and so
 --- does one with nothing to do on it. In a fight an upgrade has no Put It
@@ -479,23 +488,23 @@ function Toast:Step(elapsed)
     self.lightIn = (self.lightIn or 0) - (elapsed or 0)
     local looked = self.lightIn <= 0
     if looked then self:LightSlot() end
-    if self.hovered then return end
+    if self.hovered or MouseOver(self.frame) then return end
     self.shownAt = (self.shownAt or 0) + (elapsed or 0)
     if self.shownAt < SHOWN_FOR or self.fading then return end
     -- Past the usual time, a banner kept up is kept true.
-    if looked and not self:KeepTrue() then return self:Dismiss() end
+    -- A look that is due comes first: after a fight it brings Put It On.
+    if (looked or self.lookAgain) and not self:KeepTrue() then return self:Dismiss() end
     local stays = self:StaysFor()
-    if not stays then
+    local had = self.shownAt + (self.banner and self.banner.had or 0)
+    if not stays or had < stays then
         if self:Waiting(false) > 0 then self:MakeWay() end
         return
     end
-    if self.shownAt >= stays then
-        self.fading = true
-        Motion:Run(self.frame, "fade", 0.4, function(p)
-            self.frame:SetAlpha(1 - p)
-            if self.light then self.light:SetAlpha(1 - p) end
-        end, { done = function() Toast:Dismiss() end })
-    end
+    self.fading = true
+    Motion:Run(self.frame, "fade", 0.4, function(p)
+        self.frame:SetAlpha(1 - p)
+        if self.light then self.light:SetAlpha(1 - p) end
+    end, { done = function() Toast:Dismiss() end })
 end
 
 --- How many wait in line: those shown before and put back (`seen`), or
@@ -508,8 +517,9 @@ function Toast:Waiting(seen)
     return count
 end
 
---- A banner that stays until the player acts has had the usual time and a
---- new one waits: the new one shows now, and this one comes back after it.
+--- A banner that stays longer has had the usual time and a new one waits:
+--- the new one shows now, and this one comes back after it for the time it
+--- has left (`had`).
 function Toast:MakeWay()
     local banner, queue = self.banner, self.queue
     local same
@@ -519,6 +529,7 @@ function Toast:MakeWay()
     -- News of the same piece takes this one's place.
     if not same then
         banner.seen = true
+        banner.had = (banner.had or 0) + (self.shownAt or 0)
         queue[#queue + 1] = banner
         if self:Waiting(true) > QUEUE_MOST then
             for index, waiting in ipairs(queue) do
@@ -550,9 +561,12 @@ function Toast:KeepTrue()
     end
     local hasButtons = self.actions and self.actions[1]:IsShown()
     if not banner.link or not (banner.wear == true or hasButtons) then return true end
-    -- Bags that can't be read now say nothing.
-    if (ns.Items:BagSize(0) or 0) <= 0 then return true end
-    if not self:SlotOf() then return false end
+    if not self:SlotOf() then
+        if Toast.Gone(banner.link) then return false end
+        -- Bags that can't be read now say nothing: a slower look till then.
+        self.lightIn = UNSURE_EVERY
+        return true
+    end
     if not self.lookAgain then return true end
     self.lookAgain = false
     if banner.wear ~= true then return true end
@@ -602,6 +616,16 @@ function Toast:Dismiss()
     if nextBanner then self:Present(nextBanner) end
 end
 
+--- Has the piece left the bags? Not when some slot can't be read: it may be
+--- in that one.
+function Toast.Gone(link)
+    local ok, bag = pcall(ns.Wear.Find, link)
+    if not ok or bag ~= nil then return false end
+    if (ns.Items:BagSize(0) or 0) <= 0 then return false end
+    local read, _, readable = pcall(ns.UpgradeChat.Counts, ns.UpgradeChat)
+    return not read or readable ~= false
+end
+
 --- Is a waiting "put it on" banner out of date: its piece no longer in the
 --- bags, or (an upgrade banner, `gain`) no longer an upgrade that can be
 --- worn? A tracked hunt's banner may be gear for a later level, so only
@@ -609,9 +633,8 @@ end
 function Toast.Stale(banner)
     if type(banner) ~= "table" or not banner.link then return false end
     if banner.wear ~= true and not (banner.seen and banner.actions) then return false end
-    local Wear, Compare = ns.Wear, ns.Compare
-    local found, bag = pcall(Wear.Find, banner.link)
-    if found and bag == nil then return true end
+    local Compare = ns.Compare
+    if Toast.Gone(banner.link) then return true end
     if banner.gain ~= true or not (Compare and type(Compare.JudgeCarried) == "function") then return false end
     local ok, result = pcall(Compare.JudgeCarried, Compare, banner.link)
     if ok and result and not Compare.WearableUpgrade(result) then return true end

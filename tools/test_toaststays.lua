@@ -46,11 +46,13 @@ local function Reset(stays)
     env.bags[0] = { [1] = "item:500", [2] = "item:11", [3] = "item:12" }
 end
 local function Show(banner) return Toast:Show(Copy(banner)) end
--- Seconds go by, a quarter at a time, as frames do.
+-- Seconds go by a frame at a time. The frames must be shorter than the bag
+-- light's quarter second: some of the work waits for it.
+local FRAME = 1 / 20
 local function Wait(seconds)
-    for _ = 1, seconds * 4 do
-        Toast:Step(0.25)
-        ns.Motion:Step(0.25)
+    for _ = 1, seconds / FRAME do
+        Toast:Step(FRAME)
+        ns.Motion:Step(FRAME)
     end
 end
 local function Up(link) return Toast.frame:IsShown() and not Toast.fading and Toast.link == link end
@@ -128,6 +130,40 @@ Show(LEGS)
 Wait(5)
 suite.check("no change under the mouse", Up("item:11"))
 Toast.hovered = false
+-- On a button of the strip, the strip itself hears the mouse leave.
+Reset(0)
+Show(CHEST)
+Wait(20)
+Toast.frame.IsMouseOver = function() return true end
+Show(LEGS)
+Wait(5)
+suite.check("nor with the mouse on its button", Up("item:11"))
+Toast.frame.IsMouseOver = function() return false end
+Wait(1)
+suite.check("the mouse gone, the new one shows", Up("item:12"))
+
+-- In a dungeon the game may hide what a slot holds: not a piece gone.
+Reset(0)
+Show(CHEST)
+Wait(3)
+local readLink = _G.C_Container.GetContainerItemLink
+_G.C_Container.GetContainerItemLink = function() error("secret") end
+Wait(20)
+suite.check("bags that can't be read leave it up", Up("item:11"))
+_G.C_Container.GetContainerItemLink = readLink
+
+-- 30 Seconds: nothing new waits longer than today, and it gets its time.
+Reset(30)
+Show(CHEST)
+Show(NEWS)
+Wait(7)
+suite.check("30 Seconds: a new one shows after 6", Up("item:13"), Toast.link)
+Toast:Dismiss()
+suite.check("then the first is back", Up("item:11"), Toast.link)
+Wait(20)
+suite.check("for the rest of its time", Up("item:11"))
+Wait(6)
+suite.check("30 seconds in all", not Up("item:11"))
 
 -- Worn by hand, sold, or beaten meanwhile: it goes.
 Reset(0)
@@ -163,6 +199,14 @@ fighting = false
 Fire("PLAYER_REGEN_ENABLED")
 Wait(1)
 suite.check("after the fight it has its Put It On", Up("item:11") and Toast.wear:IsShown())
+Reset(0)
+fighting = true
+Show(CHEST)
+Wait(3)
+fighting = false
+Fire("PLAYER_REGEN_ENABLED")
+Wait(30)
+suite.check("a fight over within the usual time too", Up("item:11") and Toast.wear:IsShown())
 
 -- News of the same piece takes its place.
 Reset(0)
