@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.19.0
+
+For WoW: Forever (interface 16001). Restart the game fully after updating.
+
+- **Your Bags:** My Gear shows your bags, how many slots each has and an arrow on the smallest. Click them for bigger bags you can put on or go and get, and where each one comes from. Show My Bags, on the Gear page in Settings, turns this off.
+- **Professions:** Crafted gear says which profession makes it and at what skill. Gear that needs a profession to wear says the skill it needs, in amber while yours is too low.
+- **Banner Stays:** Pick how long the upgrade banner stays up: 6 Seconds, 30 Seconds or Until You Act. It is under Upgrade Banner in Settings, and starts at 6 Seconds.
+- **Fix.** The upgrade banner stays while your mouse is on one of its buttons.
+- **Fix.** An upgrade you loot in a fight gets its Put It On button when the fight ends, if its banner is still up.
+
 ## 2.18.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
