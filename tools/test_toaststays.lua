@@ -147,9 +147,14 @@ Reset(0)
 Show(CHEST)
 Wait(3)
 local readLink = _G.C_Container.GetContainerItemLink
-_G.C_Container.GetContainerItemLink = function() error("secret") end
+local reads = 0
+_G.C_Container.GetContainerItemLink = function() reads = reads + 1 error("secret") end
 Wait(20)
 suite.check("bags that can't be read leave it up", Up("item:11"))
+reads = 0
+Fire("PLAYER_EQUIPMENT_CHANGED", 5)
+Wait(10)
+suite.check("and are not read every frame", reads > 0 and reads < 200, reads)
 _G.C_Container.GetContainerItemLink = readLink
 
 -- 30 Seconds: nothing new waits longer than today, and it gets its time.
@@ -217,6 +222,29 @@ Wait(1)
 suite.check("news of the same piece takes its place", Up("item:11") and Toast.wear:IsShown())
 Toast:Dismiss()
 suite.check("and the old one does not come back", not Toast.frame:IsShown())
+
+-- The same piece after a level: its link has the new level in it.
+local before = "|cff1eff00|Hitem:11::::::::10:253::::::|h[Chest]|h|r"
+local after = "|cff1eff00|Hitem:11::::::::11:253::::::|h[Chest]|h|r"
+Reset(0)
+Toast:Show({ title = "Upgrade Once You Train Maces", link = before, text = "x", actions = { { text = "Ignore" } } })
+Wait(20)
+Toast:Show({ title = "Ready to Wear", link = after, wear = true, gain = true, text = "x" })
+Wait(1)
+suite.check("a level later, news of it takes its place", Up(after), Toast.link)
+Toast:Dismiss()
+suite.check("and the old one stays away", not Toast.frame:IsShown())
+
+-- A talent change asks again.
+Reset(0)
+Show(LEGS)
+Wait(20)
+local judge = ns.Compare.JudgeCarried
+ns.Compare.JudgeCarried = function() return { verdict = "worse" } end
+Fire("TRAIT_CONFIG_UPDATED")
+Wait(1)
+ns.Compare.JudgeCarried = judge
+suite.check("no upgrade under the new talents: gone", not Toast.frame:IsShown())
 
 -- The setting changed back, and the banner switched off, while one is up.
 Reset(0)

@@ -210,6 +210,7 @@ function Page.gear(kit)
         local fade = ns.GlassLook and ns.GlassLook.On() or false
         staysRow:SetAlpha((on or not fade) and 1 or 0.4)
         staysRow.label:SetAlpha((on or fade) and 1 or 0.5)
+        staysPick:SetAlpha((on or fade) and 1 or 0.8)
         staysPick:SetEnabled(on or fade)
         for _, choice in ipairs(rawget(staysPick, "segments") or {}) do choice:EnableMouse(on) end
     end)

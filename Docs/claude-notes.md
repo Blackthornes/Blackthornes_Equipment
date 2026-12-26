@@ -270,8 +270,8 @@ default, as before), 30 Seconds or Until You Act (`Toast.STAYS`).
   News of the same piece takes its place for good.
 - Past 6 seconds `Toast:KeepTrue` closes it when its piece left the bags
   (`Toast.Gone`: never when a slot can't be read). It
-  judges the piece again only after a gear, level or weight change or a
-  fight's end (`Toast:LookAgain`), not on a timer. It also follows the
+  judges the piece again only after a gear, level, talent or weight change
+  or a fight's end (`Toast:LookAgain`), not on a timer. It also follows the
   action bars when a row comes or goes.
 - Tested in `tools/test_toaststays.lua`.
 

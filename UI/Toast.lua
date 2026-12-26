@@ -321,6 +321,13 @@ end
 -- Showing it
 --------------------------------------------------------------------------------
 
+--- Is it the same piece? A link changes with the character's level and spec.
+local function SamePiece(link, other)
+    if not (link and other) then return false end
+    local Key = ns.Items.SteadyKey
+    return link == other or (Key(link) ~= nil and Key(link) == Key(other))
+end
+
 --- Show a banner: { title, link, text }. Waits behind one already showing.
 --- `gain` shows `text` (what it is worth) as the second line, in green;
 --- else the second line is the title, in gold, and `text` goes on the
@@ -333,7 +340,7 @@ function Toast:Show(banner)
     -- News of a piece whose banner was put back takes that one's place.
     for index = #self.queue, 1, -1 do
         local waiting = self.queue[index]
-        if waiting.seen and banner.link and waiting.link == banner.link then table.remove(self.queue, index) end
+        if waiting.seen and SamePiece(waiting.link, banner.link) then table.remove(self.queue, index) end
     end
     if self.frame and self.frame:IsShown() then
         if self:Waiting(false) < QUEUE_MOST then self.queue[#self.queue + 1] = banner end
@@ -389,6 +396,7 @@ function Toast:Present(banner)
     self.slot = nil
     self.lightIn = 0
     self.lookAgain = false
+    self.unsure = false
     if not self.ticker then
         self.ticker = CreateFrame("Frame", nil, self.frame)
         self.ticker:SetScript("OnUpdate", function(_, elapsed) Toast:Step(elapsed) end)
@@ -493,7 +501,7 @@ function Toast:Step(elapsed)
     if self.shownAt < SHOWN_FOR or self.fading then return end
     -- Past the usual time, a banner kept up is kept true.
     -- A look that is due comes first: after a fight it brings Put It On.
-    if (looked or self.lookAgain) and not self:KeepTrue() then return self:Dismiss() end
+    if (looked or (self.lookAgain and not self.unsure)) and not self:KeepTrue() then return self:Dismiss() end
     local stays = self:StaysFor()
     local had = self.shownAt + (self.banner and self.banner.had or 0)
     if not stays or had < stays then
@@ -524,7 +532,7 @@ function Toast:MakeWay()
     local banner, queue = self.banner, self.queue
     local same
     for _, waiting in ipairs(queue) do
-        if banner.link and waiting.link == banner.link then same = true end
+        if SamePiece(waiting.link, banner.link) then same = true end
     end
     -- News of the same piece takes this one's place.
     if not same then
@@ -565,12 +573,13 @@ function Toast:KeepTrue()
         if Toast.Gone(banner.link) then return false end
         -- Bags that can't be read now say nothing: a slower look till then.
         self.lightIn = UNSURE_EVERY
+        self.unsure = true
         return true
     end
+    self.unsure = false
     if not self.lookAgain then return true end
     self.lookAgain = false
-    if banner.wear ~= true then return true end
-    if Toast.Stale(banner) then return false end
+    if Toast.Stale(banner, true) then return false end
     if banner.gain and ns.UpgradeChat then
         local ok, worth = pcall(ns.UpgradeChat.WorthOf, banner.link)
         if ok and worth then banner.text = worth end
@@ -579,7 +588,7 @@ function Toast:KeepTrue()
     return true
 end
 
---- The gear, the level or the weights changed, or a fight ended: look again
+--- The gear, the level, the talents or the weights changed, or a fight ended: look again
 --- at a banner still up (KeepTrue, a moment later, once for a burst).
 function Toast:LookAgain()
     self.lookAgain = true
@@ -597,7 +606,8 @@ function Toast:SwitchChanged()
 end
 
 function Toast:OnEnable()
-    for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED" }) do
+    for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED",
+        "TRAIT_CONFIG_UPDATED", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED" }) do
         ns.RegisterEvent(self, event, function() Toast:LookAgain() end)
     end
 end
@@ -629,12 +639,18 @@ end
 --- Is a waiting "put it on" banner out of date: its piece no longer in the
 --- bags, or (an upgrade banner, `gain`) no longer an upgrade that can be
 --- worn? A tracked hunt's banner may be gear for a later level, so only
---- the bags count for it, and for one put back with buttons of its own.
-function Toast.Stale(banner)
+--- the bags count for it. A weapon to train for (buttons of its own) is
+--- asked about once it was `up`: is it still an upgrade that needs training?
+function Toast.Stale(banner, up)
     if type(banner) ~= "table" or not banner.link then return false end
-    if banner.wear ~= true and not (banner.seen and banner.actions) then return false end
+    local training = banner.wear ~= true and banner.actions ~= nil
+    if banner.wear ~= true and not (training and (up or banner.seen)) then return false end
     local Compare = ns.Compare
     if Toast.Gone(banner.link) then return true end
+    if training then
+        local ok, result = pcall(Compare.JudgeCarried, Compare, banner.link)
+        return ok and type(result) == "table" and not (result.verdict == "upgrade" and result.skill)
+    end
     if banner.gain ~= true or not (Compare and type(Compare.JudgeCarried) == "function") then return false end
     local ok, result = pcall(Compare.JudgeCarried, Compare, banner.link)
     if ok and result and not Compare.WearableUpgrade(result) then return true end
