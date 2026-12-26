@@ -188,9 +188,33 @@ function Page.gear(kit)
     kit:Switch(L["Upgrades in Chat:"], nil, OnKey("upgradeChat"), Writes("upgradeChat"))
     kit:Switch(L["Level-Up Card:"], L["New gear and spells to train after you level."], OnKey("levelUpCard"),
         Writes("levelUpCard", function(on) if not on and ns.LevelUpCard then ns.LevelUpCard:Hide() end end))
+    kit:Switch(L["Character Sheet:"], L["Hover a gear slot to see its upgrades."], OnKey("slotUpgrades"),
+        Writes("slotUpgrades", function()
+            if ns.SlotUpgrades and ns.SlotUpgrades.OnTrackingChanged then ns.SlotUpgrades:OnTrackingChanged() end
+        end))
+    kit:Switch(L["Upgrade Banner:"], nil, OnKey("upgradeToast"),
+        Writes("upgradeToast", function() if ns.Toast then ns.Toast:SwitchChanged() end; kit:Sync() end))
+    local stays = {}
+    for _, seconds in ipairs(ns.Toast and ns.Toast.STAYS or {}) do
+        stays[#stays + 1] = { value = seconds,
+            text = seconds > 0 and L.Format("%d Seconds", seconds) or L["Until You Act"] }
+    end
+    local staysRow, staysPick = kit:Pick(L["Banner Stays:"], L["Until You Act keeps the banner up until you close it or put the piece on."],
+        stays, function() return ns.Toast and ns.Toast.Stays() end,
+        function(seconds) db().upgradeToastStays = seconds end)
+    kit:OnSync(function()
+        local on = db().upgradeToast ~= false
+        -- Greyed as Butler greys Mail Upgrades Within: glass fades the whole
+        -- row, its gold pick with it. The other looks' choices draw their
+        -- own greyed look.
+        local fade = ns.GlassLook and ns.GlassLook.On() or false
+        staysRow:SetAlpha((on or not fade) and 1 or 0.4)
+        staysRow.label:SetAlpha((on or fade) and 1 or 0.5)
+        staysPick:SetAlpha((on or fade) and 1 or 0.8)
+        staysPick:SetEnabled(on or fade)
+        for _, choice in ipairs(rawget(staysPick, "segments") or {}) do choice:EnableMouse(on) end
+    end)
     for _, hunt in ipairs({
-        { "slotUpgrades", L["Character Sheet:"], L["Hover a gear slot to see its upgrades."], "SlotUpgrades" },
-        { "upgradeToast", L["Upgrade Banner:"], nil },
         { "showTracker", L["Upgrade Tracker:"], L["The panel of upgrades you're tracking."], "SmallPanel" },
         { "mapPins", L["Map Pins:"], L["Shows where each tracked upgrade comes from."], "MapPins" },
     }) do

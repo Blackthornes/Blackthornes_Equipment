@@ -164,7 +164,7 @@ SettingsUI.SETTING_KEYS = {
     "suffixLine", "swapAtDoors", "tooltipLine", "tooltipShift", "upgradeChat",
     "upgradeDoneBanner", "upgradeQuest", "upgradeQuestBiggest", "upgradeQuestStepOnly",
     "upgradeQuestStyle", "upgradeQuestZoneOnly", "upgradeQuestZoneSwap",
-    "upgradeToast", "useTomTom", "whyTooltip",
+    "upgradeToast", "upgradeToastStays", "useTomTom", "whyTooltip",
 }
 
 --- The same, for keys saved for one character.
