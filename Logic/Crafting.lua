@@ -341,10 +341,17 @@ function Crafting:MaterialPrice(itemID)
     return self:AuctionPrice(itemID)
 end
 
+--- How players make an item: its row in Data/Crafts.lua, or a bag's in
+--- Data/Bags.lua. Bags stay out of Crafts.ITEMS, which the gear scans walk.
+function Crafting.Row(itemID)
+    local bags = ns.BagData and ns.BagData.CRAFTS
+    return ns.Crafts and ns.Crafts.ITEMS and ns.Crafts.ITEMS[itemID] or bags and bags[itemID] or nil
+end
+
 --- What a recipe's materials cost: the total in copper, and whether some
 --- of them have no price (so the total is only part of it).
 function Crafting:MaterialCost(itemID)
-    local craft = ns.Crafts.ITEMS[itemID]
+    local craft = Crafting.Row(itemID)
     if not craft then return nil end
     local total, missing = 0, false
     local list = craft.m or {}
@@ -358,12 +365,13 @@ end
 
 --- The materials in words: "8 Light Leather, 4 Coarse Thread".
 function Crafting:MaterialsText(itemID)
-    local craft = ns.Crafts.ITEMS[itemID]
+    local craft = Crafting.Row(itemID)
     if not craft then return "" end
     local parts, list = {}, craft.m or {}
     for i = 1, #list, 2 do
         local material = ns.Crafts.MATERIALS[list[i]]
-        local name = material and material[1] or Plain((Items.Call({ "C_Item.GetItemInfo", "GetItemInfo" }, ("item:%d"):format(list[i]))))
+        local bags = ns.BagData and ns.BagData.MATERIALS
+        local name = material and material[1] or bags and bags[list[i]] or Plain((Items.Call({ "C_Item.GetItemInfo", "GetItemInfo" }, ("item:%d"):format(list[i]))))
         -- Each name in its rarity colour, as the game shows items.
         parts[#parts + 1] = ("%d %s"):format(list[i + 1], name and Items.ColorName(list[i], name) or "?")
     end
@@ -397,7 +405,7 @@ end
 --- = "drop", recipe, drops, named }, { how = "start" }, or nil when
 --- nothing is known.
 function Crafting:LearnFrom(itemID, player)
-    local craft = ns.Crafts.ITEMS[itemID]
+    local craft = Crafting.Row(itemID)
     if not craft then return nil end
     if craft.s then return { how = "start" } end
 
@@ -415,7 +423,7 @@ function Crafting:LearnFrom(itemID, player)
 
     local dropped
     for _, recipeID in ipairs(craft.r or {}) do
-        local recipe = ns.Crafts.RECIPES[recipeID]
+        local recipe = ns.Crafts.RECIPES[recipeID] or ns.BagData and ns.BagData.RECIPES[recipeID]
         if recipe then
             local places = {}
             local vendors = recipe.v or {}
@@ -460,7 +468,7 @@ end
 --   alt     another of the player's characters knows it (bind on equip)
 --   other   nobody on the account makes it; a crafter or the auction house
 function Crafting:SourceFor(itemID, player, band)
-    local craft = ns.Crafts.ITEMS[itemID]
+    local craft = Crafting.Row(itemID)
     if not craft then return nil end
     if craft[4] > player.level then return nil end
     if not Allows(craft[6], player.classBit, band) or not Allows(craft[7], player.raceBit, band) then

@@ -1517,3 +1517,13 @@ L["about %d minutes"] = "environ %d minutes"
 
 -- An off switch for every window that opens by itself (2026-12-23)
 L["Upgrade Quest Done Banner:"] = "Bannière de quête d'amélioration terminée :"
+
+-- Your bags on My Gear, and where to get bigger ones (2026-12-26)
+L["Bags"] = "Sacs"
+L["%d slots"] = "%d places"
+L["Your Smallest Bag"] = "Ton plus petit sac"
+L["Empty Bag Slot"] = "Emplacement de sac vide"
+L["Nothing you can get now beats your bags."] = "Pour l’instant, rien ne bat tes sacs."
+L["Show My Bags:"] = "Montrer mes sacs :"
+L["My Gear shows your bags and where to get bigger ones."] = "Mon équipement montre tes sacs et où en trouver de plus grands."
+L["Your backpack is counted too."] = "Ton sac à dos est compté aussi."

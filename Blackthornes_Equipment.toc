@@ -45,6 +45,7 @@ Data\ForeverDungeonQuests.lua
 Data\ForeverBosses.lua
 Data\DungeonDoorSpots.lua
 Data\Crafts.lua
+Data\Bags.lua
 Data\ForeverItems.lua
 Data\Rolls.lua
 Data\ClassSpells.lua
@@ -69,6 +70,7 @@ Logic\TradeskillsQueue.lua
 Logic\Rolls.lua
 Logic\AuctionGear.lua
 Logic\Finder.lua
+Logic\Bags.lua
 Logic\OffSpec.lua
 Logic\GearList.lua
 Logic\Tracking.lua
@@ -113,6 +115,7 @@ UI\GearWindow.lua
 UI\GearRoad.lua
 UI\Welcome.lua
 UI\MyGear.lua
+UI\MyGearBags.lua
 UI\FindUpgrades.lua
 UI\UpgradeQuestTab.lua
 UI\DungeonsTab.lua

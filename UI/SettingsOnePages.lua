@@ -211,6 +211,8 @@ function Page.gear(kit)
         function(on) if ns.ClassTraining then ns.ClassTraining:SetOn(on) end end)
     kit:Switch(L["Show My Character:"], L["Your figure tries on gear before you put it on."], OffKey("showMyCharacter"),
         Writes("showMyCharacter", function() if ns.MyGear then ns.MyGear:CharacterChanged() end end))
+    kit:Switch(L["Show My Bags:"], L["My Gear shows your bags and where to get bigger ones."], OnKey("showMyBags"),
+        Writes("showMyBags", function() if ns.MyGear then ns.MyGear:BagsChanged() end end))
     kit:Switch(L["Upgrades on Others:"], L["When you inspect your class, marks what would be an upgrade."],
         OffKey("otherPlayersGear"),
         Writes("otherPlayersGear", function() if ns.InspectGear then ns.InspectGear:Changed() end end))

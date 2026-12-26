@@ -1516,3 +1516,13 @@ L["about %d minutes"] = "около %d мин."
 
 -- An off switch for every window that opens by itself (2026-12-23)
 L["Upgrade Quest Done Banner:"] = "Баннер «Задание на улучшение выполнено»:"
+
+-- Your bags on My Gear, and where to get bigger ones (2026-12-26)
+L["Bags"] = "Сумки"
+L["%d slots"] = "Ячеек: %d"
+L["Your Smallest Bag"] = "Твоя самая маленькая сумка"
+L["Empty Bag Slot"] = "Пустая ячейка для сумки"
+L["Nothing you can get now beats your bags."] = "Пока нет ничего лучше твоих сумок."
+L["Show My Bags:"] = "Показывать мои сумки:"
+L["My Gear shows your bags and where to get bigger ones."] = "Моя экипировка: видны твои сумки и где взять сумки побольше."
+L["Your backpack is counted too."] = "Твой рюкзак тоже посчитан."

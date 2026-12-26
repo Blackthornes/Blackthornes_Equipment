@@ -521,6 +521,9 @@ local DEFAULTS = {
     -- Try It On: your character in the middle of My Gear (UI/MyGear.lua).
     -- Off unless ticked; never rename it.
     showMyCharacter = false,
+    -- Your bags on My Gear, and where to get bigger ones (Logic/Bags.lua).
+    -- On unless unticked; never rename it.
+    showMyBags = true,
     -- Another Player's Gear: upgrades in an inspected player's gear
     -- (UI/InspectGear.lua). Off unless ticked; never rename it.
     otherPlayersGear = false,
