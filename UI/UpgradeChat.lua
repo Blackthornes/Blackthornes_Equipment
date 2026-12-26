@@ -48,6 +48,13 @@ local function ForWhom(result)
     return L.Format("%s for you", how)
 end
 
+--- That line for a carried piece as it is judged now, or nil when it is no
+--- upgrade. A banner that stays up asks again (UI/Toast.lua).
+function UpgradeChat.WorthOf(link)
+    local result = Compare:JudgeCarried(link)
+    return Compare.WearableUpgrade(result) and ForWhom(result) or nil
+end
+
 --- Is the chat line on? The banner asks its own switch (Toast:Show).
 function UpgradeChat:IsEnabled()
     return not (ns.db and ns.db.upgradeChat == false)

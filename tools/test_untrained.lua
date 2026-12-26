@@ -16,6 +16,7 @@ local ITEMS = {
     ["item:1"] = Weapon(1, 10),   -- a two-handed axe, worn
     ["item:2"] = Weapon(10, 20),  -- a staff, better
     ["item:3"] = Weapon(8, 20),   -- a two-handed sword, trained
+    ["item:4"] = Weapon(8, 40),   -- a better one
 }
 
 local ns = env.Load()
@@ -82,6 +83,23 @@ ns.Toast:Show({ title = "Upgrade in your bags", link = "item:3" })
 suite.check("a plain banner hides them again", not toast.actions[1]:IsShown()
     and toast.frame:GetHeight() == 40)
 toast:Dismiss()
+
+-- Kept up until the player acts, it goes once it is no upgrade any more.
+do
+    ns.db.upgradeToastStays = 0
+    env.bags[0][1], env.bags[0][2] = "item:2", nil
+    ns.Toast:Show({ title = "Upgrade once you train Staves", link = "item:2", actions = { { text = "Ignore" } } })
+    for _ = 1, 200 do ns.Toast:Step(0.1) end
+    ns.Toast:LookAgain()
+    for _ = 1, 5 do ns.Toast:Step(0.1) end
+    suite.check("a weapon to train for stays up", ns.Toast.frame:IsShown() and ns.Toast.link == "item:2")
+    env.worn[16] = "item:4"
+    ns.Toast:LookAgain()
+    for _ = 1, 5 do ns.Toast:Step(0.1) end
+    suite.check("a better one worn: it goes", not ns.Toast.frame:IsShown())
+    env.worn[16], env.bags[0][1] = "item:1", nil
+    ns.db.upgradeToastStays = 6
+end
 
 -- The banner when it lands in the bags.
 local banners = {}
