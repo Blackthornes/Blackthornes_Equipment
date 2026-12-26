@@ -252,6 +252,26 @@ sits centered 12 above the highest shown game action bar
 `toastSpot` and right-click reset are unchanged. Tested in
 `tools/test_toaststrip.lua` and `tools/test_toastspot.lua`.
 
+## How long the banner stays (2026-12-26)
+
+"Banner Stays:" under Upgrade Banner: in Settings (`upgradeToastStays`,
+account wide, seconds, 0 for Until You Act; never rename it): 6 Seconds (the
+default, as before), 30 Seconds or Until You Act (`Toast.STAYS`).
+
+- Until You Act keeps up only a banner with something to do on it: Put It On
+  or its own buttons, or an upgrade looted in a fight, which gets its Put It
+  On when the fight ends. News with no button keeps 6 seconds.
+- Cards with a switch of their own (`always`: Ask at Dungeon Doors, Backup
+  Weapon Set) keep 6 seconds whatever is picked.
+- After its first 6 seconds a banner kept up makes way for a new one
+  (`Toast:MakeWay`) and comes back after it, with no sound (`banner.seen`).
+  News of the same piece takes its place for good.
+- Past 6 seconds `Toast:KeepTrue` closes it when its piece left the bags. It
+  judges the piece again only after a gear, level or weight change or a
+  fight's end (`Toast:LookAgain`), not on a timer. It also follows the
+  action bars when a row comes or goes.
+- Tested in `tools/test_toaststays.lua`.
+
 ## What this addon calls in Tradeskills
 
 When a player changes a stat weight or picks a spec (`Weights:Changed` in

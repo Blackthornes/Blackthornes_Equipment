@@ -1452,6 +1452,8 @@ function Weights:Changed()
     -- The finder's kept picks and the character sheet's slots too.
     if ns.Finder then pcall(ns.Finder.MarkStale, ns.Finder) end
     if ns.UI and ns.UI.RefreshSoon then pcall(ns.UI.RefreshSoon, ns.UI) end
+    -- A banner that stays up is judged again (UI/Toast.lua).
+    if ns.Toast then ns.Toast:LookAgain() end
     -- The upgrade quest picks again under the new weights.
     if ns.UpgradeQuest and ns.UpgradeQuest.UpdateSoon then
         pcall(ns.UpgradeQuest.UpdateSoon, ns.UpgradeQuest)

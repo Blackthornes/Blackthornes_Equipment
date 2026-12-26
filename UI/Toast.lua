@@ -17,6 +17,10 @@
 -- an untrained weapon's Show the trainer and Ignore.
 -- Several at once wait their turn. Switched off with the "Upgrade banner"
 -- setting (`upgradeToast`); the chat line has its own switch.
+-- "Banner Stays:" (`upgradeToastStays`, seconds, 0 for Until You Act; never
+-- rename it) says how long an upgrade banner waits before it fades. Until
+-- You Act keeps up only a banner with something to do on it. See "How long
+-- the banner stays (2026-12-26)" in Docs/claude-notes.md.
 -- Drag moves it (a player asked, the owner said build it, 2026-11-05). It is
 -- no guarded button, so it moves in a fight too. Its top left is kept per
 -- character in `BlackthornesEquipmentCharDB.toastSpot` (`{ left, top }` on
@@ -64,7 +68,9 @@ local NO_BARS_Y = 160
 local BARS = { "MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight",
     "StanceBar", "PetActionBar", "PossessActionBar" }
 
+-- The usual time, and every one "Banner Stays:" offers (0: Until You Act).
 local SHOWN_FOR = 6
+Toast.STAYS = { SHOWN_FOR, 30, 0 }
 local QUEUE_MOST = 4
 local ACTIONS_MOST = 2
 -- How often the bag slot light looks again while the strip shows.
@@ -72,6 +78,19 @@ local LIGHT_EVERY = 0.25
 
 function Toast:IsEnabled()
     return not (ns.db and ns.db.upgradeToast == false)
+end
+
+--- What "Banner Stays:" is set to: seconds, or 0 for Until You Act.
+function Toast.Stays()
+    local kept = ns.db and ns.db.upgradeToastStays
+    for _, seconds in ipairs(Toast.STAYS) do
+        if kept == seconds then return seconds end
+    end
+    return SHOWN_FOR
+end
+
+local function InCombat()
+    return type(InCombatLockdown) == "function" and InCombatLockdown() and true or false
 end
 
 --- Seen on the screen: shown, and its parents too. A client without
@@ -125,10 +144,12 @@ function Toast:Build()
     frame:SetScript("OnDragStart", function(self)
         -- Land the drop-in first, or its last step would pull it back.
         Motion:Stop(self, "open", true)
+        Toast.dragging = true
         self:StartMoving()
     end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
+        Toast.dragging = false
         Toast.droppedAt = GetTime()
         -- The game would keep the spot in its own layout file too; ours is
         -- the only one kept.
@@ -263,10 +284,12 @@ function Toast:Place()
     if not frame then return end
     frame:ClearAllPoints()
     local spot = self:Spot()
+    self.barsTop = nil
     if spot then
         frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", spot[1], spot[2])
     else
         local top = Toast.BarsTop()
+        self.barsTop = top
         frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, top and (top + ABOVE_BARS) or NO_BARS_Y)
     end
 end
@@ -305,8 +328,13 @@ end
 function Toast:Show(banner)
     if type(banner) ~= "table" or not (banner.always or self:IsEnabled()) then return false end
     self.queue = self.queue or {}
+    -- News of a piece whose banner was put back takes that one's place.
+    for index = #self.queue, 1, -1 do
+        local waiting = self.queue[index]
+        if waiting.seen and banner.link and waiting.link == banner.link then table.remove(self.queue, index) end
+    end
     if self.frame and self.frame:IsShown() then
-        if #self.queue < QUEUE_MOST then self.queue[#self.queue + 1] = banner end
+        if self:Waiting(false) < QUEUE_MOST then self.queue[#self.queue + 1] = banner end
         return true
     end
     self:Present(banner)
@@ -337,12 +365,38 @@ end
 
 function Toast:Present(banner)
     self:Build()
+    self.banner = banner
     self.link = banner.link
     -- Each character keeps its own spot.
     self:Place()
     -- The mouse left with the last banner, even if the client said nothing.
     self.hovered = false
+    self:Fill()
 
+    self.frame:SetAlpha(1)
+    self.frame:Show()
+    -- Drops in from a little above.
+    Motion:Open(self.frame, -12)
+    -- One that comes back was heard the first time.
+    if not banner.seen and type(_G.PlaySound) == "function" and not (ns.Muted and ns.Muted()) then
+        local kit = _G.SOUNDKIT and _G.SOUNDKIT.UI_EPICLOOT_TOAST
+        pcall(_G.PlaySound, kit or 31578, "Master")
+    end
+
+    self.shownAt = 0
+    self.slot = nil
+    self.lightIn = 0
+    self.lookAgain = false
+    if not self.ticker then
+        self.ticker = CreateFrame("Frame", nil, self.frame)
+        self.ticker:SetScript("OnUpdate", function(_, elapsed) Toast:Step(elapsed) end)
+    end
+    self:LightSlot()
+end
+
+--- Put the banner's words and buttons on the strip, sized to fit them.
+function Toast:Fill()
+    local banner = self.banner
     local first = banner.line or (banner.link and Toast.NameOf(banner.link)) or ""
     local second, secondKey
     if banner.gain and banner.text then
@@ -400,24 +454,22 @@ function Toast:Present(banner)
     -- Long words wrap rather than end in "...": the strip grows to fit.
     local tall = -NAME_Y + Height(self.item, 12) + LINE_GAP + Height(self.text, 11) + 6
     self.frame:SetHeight(math.max(HEIGHT, math.ceil(tall)))
+end
 
-    self.frame:SetAlpha(1)
-    self.frame:Show()
-    -- Drops in from a little above.
-    Motion:Open(self.frame, -12)
-    if type(_G.PlaySound) == "function" and not (ns.Muted and ns.Muted()) then
-        local kit = _G.SOUNDKIT and _G.SOUNDKIT.UI_EPICLOOT_TOAST
-        pcall(_G.PlaySound, kit or 31578, "Master")
+--- Seconds this banner stays, or nil for until the player acts on it. The
+--- cards with a switch of their own (`always`) keep the usual time, and so
+--- does one with nothing to do on it. In a fight an upgrade has no Put It
+--- On yet, so it waits for the fight's end.
+function Toast:StaysFor()
+    local banner = self.banner
+    if not banner or banner.always then return SHOWN_FOR end
+    local stays = Toast.Stays()
+    if stays > 0 then return stays end
+    if (self.wear and self.wear:IsShown()) or (self.actions and self.actions[1]:IsShown())
+        or (banner.wear == true and InCombat()) then
+        return nil
     end
-
-    self.shownAt = 0
-    self.slot = nil
-    self.lightIn = 0
-    if not self.ticker then
-        self.ticker = CreateFrame("Frame", nil, self.frame)
-        self.ticker:SetScript("OnUpdate", function(_, elapsed) Toast:Step(elapsed) end)
-    end
-    self:LightSlot()
+    return SHOWN_FOR
 end
 
 --- Count down, but not while the mouse is on it; then fade. The bag slot
@@ -425,15 +477,114 @@ end
 function Toast:Step(elapsed)
     if not (self.frame and self.frame:IsShown()) then return end
     self.lightIn = (self.lightIn or 0) - (elapsed or 0)
-    if self.lightIn <= 0 then self:LightSlot() end
+    local looked = self.lightIn <= 0
+    if looked then self:LightSlot() end
     if self.hovered then return end
     self.shownAt = (self.shownAt or 0) + (elapsed or 0)
-    if self.shownAt >= SHOWN_FOR and not self.fading then
+    if self.shownAt < SHOWN_FOR or self.fading then return end
+    -- Past the usual time, a banner kept up is kept true.
+    if looked and not self:KeepTrue() then return self:Dismiss() end
+    local stays = self:StaysFor()
+    if not stays then
+        if self:Waiting(false) > 0 then self:MakeWay() end
+        return
+    end
+    if self.shownAt >= stays then
         self.fading = true
         Motion:Run(self.frame, "fade", 0.4, function(p)
             self.frame:SetAlpha(1 - p)
             if self.light then self.light:SetAlpha(1 - p) end
         end, { done = function() Toast:Dismiss() end })
+    end
+end
+
+--- How many wait in line: those shown before and put back (`seen`), or
+--- those not shown yet.
+function Toast:Waiting(seen)
+    local count = 0
+    for _, banner in ipairs(self.queue or {}) do
+        if (banner.seen == true) == seen then count = count + 1 end
+    end
+    return count
+end
+
+--- A banner that stays until the player acts has had the usual time and a
+--- new one waits: the new one shows now, and this one comes back after it.
+function Toast:MakeWay()
+    local banner, queue = self.banner, self.queue
+    local same
+    for _, waiting in ipairs(queue) do
+        if banner.link and waiting.link == banner.link then same = true end
+    end
+    -- News of the same piece takes this one's place.
+    if not same then
+        banner.seen = true
+        queue[#queue + 1] = banner
+        if self:Waiting(true) > QUEUE_MOST then
+            for index, waiting in ipairs(queue) do
+                if waiting.seen then table.remove(queue, index) break end
+            end
+        end
+    end
+    self:Dismiss()
+end
+
+--- The next in line: a new one first, else the last one put back.
+function Toast:TakeNext()
+    local queue = self.queue or {}
+    for index, banner in ipairs(queue) do
+        if not banner.seen then return table.remove(queue, index) end
+    end
+    return table.remove(queue)
+end
+
+--- A banner up past the usual time is looked at again: false when its piece
+--- left the bags or is no upgrade any more. After a fight, a level or a gear
+--- change its worth and its Put It On are drawn again. It also follows the
+--- action bars when a row comes or goes.
+function Toast:KeepTrue()
+    local banner = self.banner
+    if not banner then return true end
+    if not (self:Spot() or rawget(self, "dragging")) and Toast.BarsTop() ~= rawget(self, "barsTop") then
+        self:Place()
+    end
+    local hasButtons = self.actions and self.actions[1]:IsShown()
+    if not banner.link or not (banner.wear == true or hasButtons) then return true end
+    -- Bags that can't be read now say nothing.
+    if (ns.Items:BagSize(0) or 0) <= 0 then return true end
+    if not self:SlotOf() then return false end
+    if not self.lookAgain then return true end
+    self.lookAgain = false
+    if banner.wear ~= true then return true end
+    if Toast.Stale(banner) then return false end
+    if banner.gain and ns.UpgradeChat then
+        local ok, worth = pcall(ns.UpgradeChat.WorthOf, banner.link)
+        if ok and worth then banner.text = worth end
+    end
+    self:Fill()
+    return true
+end
+
+--- The gear, the level or the weights changed, or a fight ended: look again
+--- at a banner still up (KeepTrue, a moment later, once for a burst).
+function Toast:LookAgain()
+    self.lookAgain = true
+end
+
+--- The Upgrade Banner switch went off: upgrade banners up or waiting go.
+function Toast:SwitchChanged()
+    if self:IsEnabled() then return end
+    local kept = {}
+    for _, banner in ipairs(self.queue or {}) do
+        if banner.always then kept[#kept + 1] = banner end
+    end
+    self.queue = kept
+    if self.frame and self.frame:IsShown() and not (self.banner and self.banner.always) then self:Dismiss() end
+end
+
+function Toast:OnEnable()
+    for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED" }) do
+        ns.RegisterEvent(self, event, function() Toast:LookAgain() end)
     end
 end
 
@@ -444,20 +595,20 @@ function Toast:Dismiss()
     self.fading = false
     if self.frame then self.frame:Hide() end
     self:Unlight()
-    local queue = self.queue or {}
-    local nextBanner = table.remove(queue, 1)
+    local nextBanner = self:TakeNext()
     -- An upgrade banner that waited is judged again: the piece may have
     -- been put on, sold or beaten meanwhile (bug pass, 2026-12-19).
-    while nextBanner and Toast.Stale(nextBanner) do nextBanner = table.remove(queue, 1) end
+    while nextBanner and Toast.Stale(nextBanner) do nextBanner = self:TakeNext() end
     if nextBanner then self:Present(nextBanner) end
 end
 
 --- Is a waiting "put it on" banner out of date: its piece no longer in the
 --- bags, or (an upgrade banner, `gain`) no longer an upgrade that can be
 --- worn? A tracked hunt's banner may be gear for a later level, so only
---- the bags count for it.
+--- the bags count for it, and for one put back with buttons of its own.
 function Toast.Stale(banner)
-    if type(banner) ~= "table" or banner.wear ~= true or not banner.link then return false end
+    if type(banner) ~= "table" or not banner.link then return false end
+    if banner.wear ~= true and not (banner.seen and banner.actions) then return false end
     local Wear, Compare = ns.Wear, ns.Compare
     local found, bag = pcall(Wear.Find, banner.link)
     if found and bag == nil then return true end
