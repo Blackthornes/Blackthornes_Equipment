@@ -39,6 +39,10 @@ end
 function Crafting.ProfessionSkill(source)
     local profession = source.profession or L["a profession"]
     local skill = tonumber(source.skill)
+    -- The data says 1 for a few late recipes whose skill it does not know.
+    -- Only one that comes with the profession really asks 1.
+    local craft = source.itemID and ns.Crafts.ITEMS[source.itemID]
+    if skill == 1 and craft and not craft.s then skill = nil end
     if skill and skill > 0 then return ("%s %d"):format(profession, skill) end
     return profession
 end
@@ -627,7 +631,7 @@ function Crafting:Describe(source, money, plain)
     elseif source.state == "alt" then
         text = L.Format("%s can make it (%s)", Who(source.who), Crafting.ProfessionSkill(source))
     else
-        text = L.Format("Made with %s %d", profession, source.skill)
+        text = L.Format("Made with %s", Crafting.ProfessionSkill(source))
     end
 
     local cost = money(source.cost)
@@ -661,7 +665,7 @@ function Crafting:TooltipLine(itemID)
     local source = self:SourceFor(itemID, plan, ns.Finder.Band)
     if not source then
         local craft = ns.Crafts.ITEMS[itemID]
-        local made = { profession = Crafting.ProfessionName(craft[1]), skill = self:Skill(craft[3], craft[2]) }
+        local made = { itemID = itemID, profession = Crafting.ProfessionName(craft[1]), skill = self:Skill(craft[3], craft[2]) }
         return L.Format("Made with %s", Crafting.ProfessionSkill(made)), "muted"
     end
     local profession = source.profession or L["a profession"]
@@ -677,7 +681,7 @@ function Crafting:TooltipLine(itemID)
     if source.state == "skill" then
         return L.Format("Made with %s %d, you have %d", profession, source.skill, source.have or 0), "muted"
     end
-    return L.Format("Made with %s %d", profession, source.skill), "muted"
+    return L.Format("Made with %s", Crafting.ProfessionSkill(source)), "muted"
 end
 
 --------------------------------------------------------------------------------

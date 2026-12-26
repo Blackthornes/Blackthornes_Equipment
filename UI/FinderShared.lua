@@ -90,6 +90,16 @@ function FinderUI.MarkZone(text, zone)
     return MarkName(text, zone)
 end
 
+--- What a pick still waits on, the level and then the crafting skill to
+--- wear it, in amber ahead of its source line. "" when it waits on neither.
+function FinderUI.WaitsFor(pick)
+    local level = pick.at and Colored("warn", L.Format("You can wear it from level %d", pick.at))
+    if ns.Crafting.WearWaits(pick) then
+        return (level and level .. "\n" or "") .. Colored("warn", ns.Crafting.WearText(pick)) .. "\n"
+    end
+    return level and level .. "  " or ""
+end
+
 --- A source as one line: the coloured kind, then where, the zone the
 --- character is in shown in green.
 function FinderUI.SourceLine(source, zone)

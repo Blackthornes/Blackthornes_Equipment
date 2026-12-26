@@ -63,6 +63,26 @@ local where = step.where:GetText()
 suite.check("Gear Road says it too", where:find(NEEDS .. "|r\n", 1, true) ~= nil, where)
 suite.check("and how it is made", where:find("Made with Engineering 230", 1, true) ~= nil, where)
 
+-- Gear that waits on a level and a skill names both.
+local both = setmetatable({ at = 32 }, { __index = goggles })
+local LEVEL = "You can wear it from level 32"
+suite.check("My Gear names the level and the skill", Under(both):find(LEVEL, 1, true) ~= nil
+    and Under(both):find(NEEDS, 1, true) ~= nil, Under(both))
+ns.GearRoad:FillRow(step, { pick = both, name = "Head" }, 1, 900, 100)
+where = step.where:GetText()
+suite.check("so does Gear Road", where:find(LEVEL, 1, true) ~= nil and where:find(NEEDS, 1, true) ~= nil, where)
+
+-- And the hover of a slot on the character sheet.
+local lines = {}
+local slotTip = { AddLine = function(_, text) lines[#lines + 1] = text end, Show = function() end }
+slotTip.AddDoubleLine = slotTip.AddLine
+local listShown = ns.SlotUpgrades.ListShown
+ns.SlotUpgrades.ListShown = function() return true end
+ns.SlotUpgrades:AddLines(slotTip, 1, { both }, 0)
+ns.SlotUpgrades.ListShown = listShown
+local hover = table.concat(lines, "\n")
+suite.check("a slot's hover names both", hover:find(LEVEL, 1, true) ~= nil and hover:find(NEEDS, 1, true) ~= nil, hover)
+
 -- A row that takes three lines is taller, the next starts below it, and
 -- every piece can still be scrolled to.
 local TextHeight = ns.Theme.TextHeight
@@ -124,6 +144,18 @@ ns.FinderUI.ShowRowTooltip(row)
 suite.check("a row that lists no craft keeps the line", during == "Made with Tailoring 225", during)
 tip.SetHyperlink = before
 suite.check("and so does the next hover", Crafting() == "Made with Tailoring 225", Crafting())
+
+-- A few late recipes carry a skill of 1 that is not so.
+ns.Crafts.ITEMS[1103] = { 202, 1, 3936, 15, 20, 0, 0, 0, m = {} }
+ns.Crafts.ITEMS[1104] = { 197, 1, 3937, 1, 5, 0, 0, 0, m = {}, s = 1 }
+local function Made(itemID, profession)
+    return ns.Crafting:Describe({ kind = "craft", itemID = itemID, state = "other", profession = profession, skill = 1 },
+        ns.Finder.Money)
+end
+suite.check("a skill the data does not know is left out", Made(1103, "Engineering") == "Made with Engineering",
+    Made(1103, "Engineering"))
+suite.check("a recipe that comes with the profession keeps its 1", Made(1104, "Tailoring") == "Made with Tailoring 1",
+    Made(1104, "Tailoring"))
 
 --------------------------------------------------------------------------------
 -- An enchant's words follow gear's

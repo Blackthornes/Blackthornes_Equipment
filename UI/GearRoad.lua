@@ -791,10 +791,8 @@ function Road:FillRow(row, step, used, width, top)
     local where = source and ns.FinderUI and ns.FinderUI.SourceLine(source) or ""
     if pick.needs then
         where = Colored("warn", L.Format("Needs %s with %s", pick.needs.standing, pick.needs.faction)) .. "  " .. where
-    elseif ns.Crafting.WearWaits(pick) then
-        where = Colored("warn", ns.Crafting.WearText(pick)) .. "\n" .. where
-    elseif pick.at then
-        where = Colored("warn", L.Format("You can wear it from level %d", pick.at)) .. "  " .. where
+    else
+        where = ns.FinderUI.WaitsFor(pick) .. where
     end
     row.where:SetText(where)
     local height = math.max(ROW, math.ceil(Theme.TextHeight(row.where, "small", whereWidth)) + 6)

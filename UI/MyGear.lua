@@ -1734,10 +1734,8 @@ function MyGear:FillRow(row, line, width)
         if pick.needs then
             under = Colored("warn", L.Format("Needs %s with %s", pick.needs.standing, pick.needs.faction))
                 .. "  " .. under
-        elseif ns.Crafting.WearWaits(pick) then
-            under = Colored("warn", ns.Crafting.WearText(pick)) .. "\n" .. under
-        elseif pick.at then
-            under = Colored("warn", L.Format("You can wear it from level %d", pick.at)) .. "  " .. under
+        else
+            under = FinderUI.WaitsFor(pick) .. under
         end
         row.under:SetText(under)
         local gain = MyGear.GainText(pick.result)
