@@ -23,6 +23,30 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.18.2
+
+Fixes and changes:
+- Other Players' Gear scrolls to every upgrade it counts.
+- Gear that needs a crafting skill you don't have can't be followed from a list.
+- Also Good changes at once when you use the Reputation box or a filter, or ignore a piece. The gear rating changes at once when you ignore a piece.
+- The Done list shows each finished upgrade once.
+- Put Them On finishes your backup weapon set after a fight stops it.
+- The reasons shown for a second copy of a ring leave out hit past the cap.
+- Weapon trainers' cities and ignored weapon types show in your game's language.
+- Find Upgrades goes back to the biggest gain first when the OFF column goes away.
+- The character sheet's lists leave out gear you ignored and auctions you can't pay for. The level a piece waits on shows in amber.
+- A second copy of a ring you wear gets its arrow at a vendor and in loot.
+- The step box goes away with the quest arrow.
+- Show on Map keeps the item's icon.
+- A weight you are still typing stays with the spec you typed it for.
+- The "Upgrade Hunts:" See-Through row is gone from Settings, along with the old panel it was for.
+- Class training no longer marks spells as not taught after a visit to a starter trainer.
+- Class training reads every spell at a trainer, even with the Available filter off.
+- Class training names the nearest level with a new spell.
+- Find a Setting leaves out Colors: when your Window Style hides it.
+- Floating panels close the gap when the step box moves off their shelf.
+- What's New uses the font you picked.
+
 ## 2.18.1
 
 **This round of updates is all about making the Blackthornes addons faster and lighter on memory.** Here is what got better, along with a few fixes.
