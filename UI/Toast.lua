@@ -575,7 +575,7 @@ function Toast:KeepTrue()
     local hasButtons = self.actions and self.actions[1]:IsShown()
     if not banner.link or not (banner.wear == true or hasButtons) then return true end
     if not self:SlotOf() then
-        if Toast.Gone(banner.link) then return false end
+        if Toast.Gone(banner) then return false end
         -- Bags that can't be read now say nothing: a slower look till then.
         self.lightIn = UNSURE_EVERY
         self.unsure = true
@@ -639,21 +639,32 @@ local function Roll(link)
     return id and id .. ":" .. ((roll == "" or roll == "0") and "" or roll)
 end
 
---- The bag and slot holding the piece. Another roll of the same item is not
---- it. False when the look itself failed.
-local function Where(link)
+--- Is `held` the banner's piece? Its link comes from the bags for an upgrade
+--- and a weapon to train for, so another roll of the item is not it. A hunt's
+--- is the link it was tracked by, so any roll is.
+local function IsPiece(banner, held)
+    if type(held) ~= "string" then return false end
+    if banner.gain or banner.actions then return Roll(held) == Roll(banner.link) end
+    local id = held:match("item:(%d+)")
+    return id ~= nil and id == banner.link:match("item:(%d+)")
+end
+
+--- The bag and slot holding the banner's piece, or nil. False when the look
+--- itself failed.
+local function Where(banner)
+    local link = banner.link
     local ok, bag, slot = pcall(ns.Wear.Find, link)
     if not ok then return false end
     if type(bag) ~= "number" or type(slot) ~= "number" then return nil end
     local read, held = pcall(ns.Items.InBag, ns.Items, bag, slot)
-    if read and Roll(held) == Roll(link) then return bag, slot end
+    if read and IsPiece(banner, held) then return bag, slot end
     return nil
 end
 
 --- Has the piece left the bags? Not when some slot can't be read: it may be
 --- in that one.
-function Toast.Gone(link)
-    if Where(link) ~= nil then return false end
+function Toast.Gone(banner)
+    if Where(banner) ~= nil then return false end
     if (ns.Items:BagSize(0) or 0) <= 0 then return false end
     local read, _, readable = pcall(ns.UpgradeChat.Counts, ns.UpgradeChat)
     return not read or readable ~= false
@@ -669,7 +680,7 @@ function Toast.Stale(banner, up)
     local training = banner.wear ~= true and banner.actions ~= nil
     if banner.wear ~= true and not (training and (up or banner.seen)) then return false end
     local Compare = ns.Compare
-    if Toast.Gone(banner.link) then return true end
+    if Toast.Gone(banner) then return true end
     if training then
         local ok, result = pcall(Compare.JudgeCarried, Compare, banner.link)
         return ok and type(result) == "table" and not (result.verdict == "upgrade" and result.skill)
@@ -687,17 +698,16 @@ end
 --- The bag and slot holding the banner's item, looked up once and checked
 --- again while it shows (it may be moved or put on).
 function Toast:SlotOf()
-    local link = rawget(self, "link")
-    local Wear = ns.Wear
-    if not (link and Wear and type(Wear.Find) == "function") then return nil end
+    local banner, Wear = rawget(self, "banner"), ns.Wear
+    if not (banner and banner.link and Wear and type(Wear.Find) == "function") then return nil end
     local slot = rawget(self, "slot")
     if slot then
         local ok, held = pcall(ns.Items.InBag, ns.Items, slot[1], slot[2])
-        if ok and type(held) == "string" and Roll(held) == Roll(link) then
+        if ok and IsPiece(banner, held) then
             return slot[1], slot[2]
         end
     end
-    local bag, index = Where(link)
+    local bag, index = Where(banner)
     if bag then
         self.slot = { bag, index }
         return bag, index

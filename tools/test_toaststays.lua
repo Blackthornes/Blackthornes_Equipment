@@ -273,6 +273,17 @@ env.bags[0][2] = nil
 Wait(1)
 suite.check("only another roll of it left: gone", not Toast.frame:IsShown())
 
+-- A tracked hunt keeps the link it was tracked by: any roll of it is it.
+Reset(0)
+env.bags[0][2] = tiger
+Show(NEWS)
+Toast:Show({ title = "Tracked Upgrade in Your Bags", link = "item:11", wear = true, text = "x" })
+Toast:Dismiss()
+suite.check("a tracked piece looted with another roll shows", Up("item:11"))
+suite.check("and its bag slot is found", (Toast:SlotOf()) == 0)
+Wait(20)
+suite.check("and it stays", Up("item:11"))
+
 -- A talent change asks again.
 Reset(0)
 Show(LEGS)
