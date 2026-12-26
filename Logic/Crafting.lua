@@ -613,7 +613,13 @@ function Crafting:Describe(source, money, plain)
             or L["you can learn it"])
     elseif source.state == "skill" then
         local how = self:LearnText(source.learn, money, plain)
-        if how then
+        -- Gear only a crafter can wear also says "Needs Engineering 225 to
+        -- wear" beside this, so here the skill reads as the one to make it.
+        if self:Wear(source.itemID) then
+            text = how and L.Format("Made with %s %d, you have %d; then %s", profession, source.skill,
+                source.have or 0, how)
+                or L.Format("Made with %s %d, you have %d", profession, source.skill, source.have or 0)
+        elseif how then
             text = L.Format("Needs %s %d, you have %d; then %s", profession, source.skill, source.have or 0, how)
         else
             text = L.Format("Needs %s %d, you have %d", profession, source.skill, source.have or 0)

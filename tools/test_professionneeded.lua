@@ -60,9 +60,48 @@ ns.MyGear:SetView("road")
 local step = ns.GearRoad:BuildRow(1)
 ns.GearRoad:FillRow(step, { pick = goggles, name = "Head" }, 1, 900, 100)
 local where = step.where:GetText()
-suite.check("Gear Road says it too", where:find(NEEDS, 1, true) ~= nil, where)
-suite.check("in two short lines, which its fixed rows have room for", select(2, where:gsub("\n", "")) == 1
-    and where:find("Engineering 230$") ~= nil, where)
+suite.check("Gear Road says it too", where:find(NEEDS .. "|r\n", 1, true) ~= nil, where)
+suite.check("and how it is made", where:find("Made with Engineering 230", 1, true) ~= nil, where)
+
+-- A row that takes three lines is taller, the next starts below it, and
+-- every piece can still be scrolled to.
+local TextHeight = ns.Theme.TextHeight
+ns.Theme.TextHeight = function(label, ...)
+    return (label:GetText() or ""):find(NEEDS, 1, true) and 50 or TextHeight(label, ...)
+end
+local Road = ns.GearRoad
+local steps = {}
+for index = 1, 12 do steps[index] = { pick = index % 2 == 1 and goggles or hat, name = "Head " .. index } end
+Road.road = { level = 20, stops = { { kind = "now", level = 20, steps = steps } } }
+Road.picked, Road.offset = 1, 0
+Road.list.GetHeight = function() return 24 + 5 * 36 end
+Road:PaintList()
+local tops = {}
+for index = 1, 5 do
+    local shown = Road.rows[index]
+    if shown and shown:IsShown() then tops[#tops + 1] = shown:GetHeight() end
+end
+suite.check("tall and short rows share the room", table.concat(tops, ",") == "56,36,56", table.concat(tops, ","))
+suite.check("with more below", Road.more == true)
+for _ = 1, 30 do Road:Scroll(1) end
+suite.check("the last piece can be reached", Road.rows[Road.last].slotLabel:GetText() == "Head 12"
+    and Road.offset == 9 and not Road.more, Road.rows[Road.last].slotLabel:GetText() .. " from " .. Road.offset)
+for _ = 1, 30 do Road:Scroll(-1) end
+suite.check("and the first again", Road.offset == 0 and Road.rows[1].slotLabel:GetText() == "Head 1")
+Road.offset = 11
+Road:PaintList()
+suite.check("a window made taller at the end fills up", Road.offset == 9 and Road.last == 3, Road.offset)
+ns.Theme.TextHeight = TextHeight
+
+local short = { kind = "craft", itemID = 1101, state = "skill", profession = "Engineering", skill = 230, have = 200 }
+suite.check("the skill to make it can't be taken for the skill to wear it",
+    ns.Crafting:Describe(short, ns.Finder.Money) == "Made with Engineering 230, you have 200",
+    ns.Crafting:Describe(short, ns.Finder.Money))
+short.learn = { how = "trainer", name = "Somebody" }
+suite.check("and still says how to learn it", ns.Crafting:Describe(short, ns.Finder.Money)
+    == "Made with Engineering 230, you have 200; then learn it from Somebody", ns.Crafting:Describe(short, ns.Finder.Money))
+short.itemID = 1102
+suite.check("other gear reads as before", ns.Crafting:Describe(short, ns.Finder.Money):find("Needs Engineering 230, you have 200; then", 1, true) == 1)
 
 --------------------------------------------------------------------------------
 -- The hover: the item's Crafting line, left off where the list below has it

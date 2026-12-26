@@ -394,6 +394,7 @@ L["You can make this (%s)"] = "Du kannst das herstellen (%s)"
 L["%s can make this (%s)"] = "%s kann das herstellen (%s)"
 L["You can learn to make this (%s %d)"] = "Du kannst lernen, das herzustellen (%s %d)"
 L["Made with %s %d, you have %d"] = "Hergestellt mit %s %d, du hast %d"
+L["Made with %s %d, you have %d; then %s"] = "Hergestellt mit %s %d, du hast %d; dann %s"
 
 -- Logic/TradeskillsQueue.lua
 L["Queued"] = "Eingereiht"

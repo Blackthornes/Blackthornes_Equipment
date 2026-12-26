@@ -393,6 +393,7 @@ L["You can make this (%s)"] = "Ты можешь это сделать (%s)"
 L["%s can make this (%s)"] = "%s может это сделать (%s)"
 L["You can learn to make this (%s %d)"] = "Ты можешь научиться это делать (%s %d)"
 L["Made with %s %d, you have %d"] = "Делается навыком %s %d, у тебя %d"
+L["Made with %s %d, you have %d; then %s"] = "Делается навыком %s %d, у тебя %d; потом %s"
 
 -- Logic/TradeskillsQueue.lua
 L["Queued"] = "В очереди"

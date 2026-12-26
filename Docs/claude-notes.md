@@ -5737,9 +5737,10 @@ another class too; the finder still never offers those.
 compare the skill line (`Crafts.ITEMS[id][1]`).
 
 Gear only a crafter can wear says "Needs Engineering 245 to wear" on My
-Gear and Gear Road too, on a line of its own while the skill is short. Gear
-Road's rows have a fixed height, so there the second line is only the kind,
-the profession and the skill.
+Gear and Gear Road too, on a line of its own while the skill is short. For
+such gear the skill to make it reads "Made with", not "Needs", so the two
+are not mixed up. A Gear Road row grows with its words (`Road:PaintRows`);
+`Road.more` says a piece is left below, and scrolling stops there.
 
 The hover on a My Gear or Gear Road row lists the craft under Where to get
 it, so it sets `Tooltip.craftBelow` while the game draws the item and the

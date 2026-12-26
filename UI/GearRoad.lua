@@ -683,16 +683,23 @@ end
 function Road:Scroll(step)
     local stop = self.road and self.road.stops[self.picked or 1]
     if not stop then return end
-    local room = self:RowsInView()
-    local most = math.max(0, #stop.steps - room)
-    self.offset = math.max(0, math.min(most, (self.offset or 0) + step))
+    -- Down only while a piece waits below: rows differ in height.
+    if step > 0 and not self.more then return end
+    self.offset = math.max(0, math.min(math.max(0, #stop.steps - 1), (self.offset or 0) + step))
     self:PaintList()
 end
 
-function Road:RowsInView()
+--- The room the rows have.
+function Road:ListRoom()
     local ok, height = pcall(self.list.GetHeight, self.list)
     if not ok or type(height) ~= "number" or height <= HEAD then height = HEAD + ROW * 7 end
-    return math.max(1, math.floor((height - HEAD) / ROW))
+    return height - HEAD
+end
+
+--- The most rows that room can hold. A row whose words take more lines is
+--- taller, so fewer may show.
+function Road:RowsInView()
+    return math.max(1, math.floor(self:ListRoom() / ROW))
 end
 
 --- The picked stop's pieces, a row each, in dark glass.
@@ -704,26 +711,55 @@ function Road:PaintList()
     self.empty:SetShown(#steps == 0)
     self.empty:SetText(L["Nothing on offer beats what you wear right now."])
     local width = Width(self.list, Width(self.frame, 1004))
-    local room = self:RowsInView()
     local top = 0
     for _, step in ipairs(steps) do
         local percent = Percent(step.pick)
         if percent and percent > top then top = percent end
     end
-    local offset = math.max(0, math.min(self.offset or 0, math.max(0, #steps - room)))
-    self.offset = offset
+    self.offset = math.max(0, math.min(self.offset or 0, math.max(0, #steps - 1)))
+    self:PaintRows(steps, width, top)
+    -- At the end of the list: back up while one more still fits above.
+    while self.offset > 0 and not self.more do
+        self.offset = self.offset - 1
+        self:PaintRows(steps, width, top)
+        if self.more then
+            self.offset = self.offset + 1
+            self:PaintRows(steps, width, top)
+            break
+        end
+    end
+end
+
+--- Lay the rows from `offset` down, each under the last, and note in
+--- `more` whether a piece is left below.
+function Road:PaintRows(steps, width, top)
+    local area, room, offset = self:ListRoom(), self:RowsInView(), self.offset
+    local used, full = 0, false
+    self.last = 0
     for index = 1, math.max(room, #self.rows) do
-        local step = index <= room and steps[offset + index] or nil
+        local step = not full and index <= room and steps[offset + index] or nil
         local row = self.rows[index]
         if step and not row then
             row = self:BuildRow(index)
             self.rows[index] = row
         end
-        if row then self:FillRow(row, step, index, width, top) end
+        if row then
+            local height = self:FillRow(row, step, used, width, top)
+            if step and index > 1 and used + height > area then
+                full = true
+                self:FillRow(row, nil)
+            elseif step then
+                used = used + height
+                self.last = index
+            end
+        end
     end
+    self.more = #steps > 0 and offset + self.last < #steps
 end
 
-function Road:FillRow(row, step, index, width, top)
+--- Fill a row and put it `used` below the heading. Its height is handed
+--- back: more than two lines of words make it taller.
+function Road:FillRow(row, step, used, width, top)
     if not step then
         row.pick = nil
         row:Hide()
@@ -732,8 +768,8 @@ function Road:FillRow(row, step, index, width, top)
     local pick = step.pick
     row.pick = ns.FinderUI.RowPick(pick)
     row:ClearAllPoints()
-    row:SetPoint("TOPLEFT", self.list, "TOPLEFT", 0, -(HEAD + (index - 1) * ROW))
-    row:SetPoint("TOPRIGHT", self.list, "TOPRIGHT", 0, -(HEAD + (index - 1) * ROW))
+    row:SetPoint("TOPLEFT", self.list, "TOPLEFT", 0, -(HEAD + used))
+    row:SetPoint("TOPRIGHT", self.list, "TOPRIGHT", 0, -(HEAD + used))
     Theme.SetItemIcon(row.icon, pick.link)
 
     local tone = ns.MyGear.Later(pick) and "warn" or "good"
@@ -749,21 +785,20 @@ function Road:FillRow(row, step, index, width, top)
     row.slotLabel:SetText(step.name or "")
     row.where:ClearAllPoints()
     row.where:SetPoint("LEFT", row, "LEFT", left + nameWidth + 10 + slotWidth + 10, 0)
-    row.where:SetWidth(math.max(60, width - right - (left + nameWidth + 10 + slotWidth + 10)))
+    local whereWidth = math.max(60, width - right - (left + nameWidth + 10 + slotWidth + 10))
+    row.where:SetWidth(whereWidth)
     local source = pick.sources and pick.sources[1]
     local where = source and ns.FinderUI and ns.FinderUI.SourceLine(source) or ""
     if pick.needs then
         where = Colored("warn", L.Format("Needs %s with %s", pick.needs.standing, pick.needs.faction)) .. "  " .. where
     elseif ns.Crafting.WearWaits(pick) then
-        -- Two short lines, since the row can't grow; the hover has the rest.
-        local place = source and (source.kind == "craft" and ns.Crafting.ProfessionSkill(source)
-            or ns.FinderUI.WhereOf(pick)) or ""
-        where = Colored("warn", ns.Crafting.WearText(pick)) .. (source and "\n"
-            .. Colored(ns.FinderUI.KindColor(source), Finder.Label(source)) .. "  " .. place or "")
+        where = Colored("warn", ns.Crafting.WearText(pick)) .. "\n" .. where
     elseif pick.at then
         where = Colored("warn", L.Format("You can wear it from level %d", pick.at)) .. "  " .. where
     end
     row.where:SetText(where)
+    local height = math.max(ROW, math.ceil(Theme.TextHeight(row.where, "small", whereWidth)) + 6)
+    row:SetHeight(height)
 
     local percent = Percent(pick)
     local share = top > 0 and percent and percent / top or 1
@@ -781,6 +816,7 @@ function Road:FillRow(row, step, index, width, top)
     if quest and quest.CanFollow then can = quest.CanFollow(pick) and true or false end
     if row.button.SetDimmed then row.button:SetDimmed(not can) end
     row:Show()
+    return height
 end
 
 --------------------------------------------------------------------------------

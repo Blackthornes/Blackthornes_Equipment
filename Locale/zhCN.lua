@@ -394,6 +394,7 @@ L["You can make this (%s)"] = "你能制造这个（%s）"
 L["%s can make this (%s)"] = "%s能制造这个（%s）"
 L["You can learn to make this (%s %d)"] = "你能学会制造这个（%s %d）"
 L["Made with %s %d, you have %d"] = "用%s %d制造，你现在是 %d"
+L["Made with %s %d, you have %d; then %s"] = "用%s %d制造，你现在是 %d；然后%s"
 
 -- Logic/TradeskillsQueue.lua
 L["Queued"] = "已加入队列"
