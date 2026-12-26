@@ -754,6 +754,12 @@ function Road:FillRow(row, step, index, width, top)
     local where = source and ns.FinderUI and ns.FinderUI.SourceLine(source) or ""
     if pick.needs then
         where = Colored("warn", L.Format("Needs %s with %s", pick.needs.standing, pick.needs.faction)) .. "  " .. where
+    elseif ns.Crafting.WearWaits(pick) then
+        -- Two short lines, since the row can't grow; the hover has the rest.
+        local place = source and (source.kind == "craft" and ns.Crafting.ProfessionSkill(source)
+            or ns.FinderUI.WhereOf(pick)) or ""
+        where = Colored("warn", ns.Crafting.WearText(pick)) .. (source and "\n"
+            .. Colored(ns.FinderUI.KindColor(source), Finder.Label(source)) .. "  " .. place or "")
     elseif pick.at then
         where = Colored("warn", L.Format("You can wear it from level %d", pick.at)) .. "  " .. where
     end

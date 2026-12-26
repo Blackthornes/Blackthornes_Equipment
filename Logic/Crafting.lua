@@ -26,6 +26,23 @@ local Read, Plain, Number = ns.Read, ns.Plain, ns.Number
 -- This character's professions
 --------------------------------------------------------------------------------
 
+--- A profession's name in the player's language, by its classic skill
+--- line, or nil.
+function Crafting.ProfessionName(line)
+    local name = ns.Crafts.PROFESSIONS[line]
+    return name and L[name]
+end
+
+--- A profession and the skill it takes: "Tailoring 245", or the
+--- profession alone when the skill is not known (a recipe Tradeskills
+--- read, LayLearned below, carries 0).
+function Crafting.ProfessionSkill(source)
+    local profession = source.profession or L["a profession"]
+    local skill = tonumber(source.skill)
+    if skill and skill > 0 then return ("%s %d"):format(profession, skill) end
+    return profession
+end
+
 --- The profession's skill line ID by its name, "Tailoring" -> 197.
 local function LineByName(name)
     for line, professionName in pairs(ns.Crafts.PROFESSIONS) do
@@ -453,7 +470,7 @@ function Crafting:SourceFor(itemID, player, band)
     local line, spellID = craft[1], craft[3]
     local skill = self:Skill(spellID, craft[2])
     local have = professions[line]
-    local profession = ns.Crafts.PROFESSIONS[line]
+    local profession = Crafting.ProfessionName(line)
     local source = {
         kind = "craft", itemID = itemID, profession = profession, skill = skill, have = have,
         bop = craft[8] == 1,
@@ -510,7 +527,7 @@ function Crafting:Wear(itemID)
     if type(wear) ~= "table" or not tonumber(wear[2]) then return nil end
     local have = self:Professions()[wear[1]]
     return {
-        profession = ns.Crafts.PROFESSIONS[wear[1]] or L["the profession"],
+        profession = Crafting.ProfessionName(wear[1]) or L["the profession"],
         rank = wear[2], have = have, met = (have or 0) >= wear[2],
     }
 end
@@ -590,7 +607,7 @@ function Crafting:Describe(source, money, plain)
     local text
     local profession = source.profession or L["a profession"]
     if source.state == "known" then
-        text = L.Format("You can make it (%s)", profession)
+        text = L.Format("You can make it (%s)", Crafting.ProfessionSkill(source))
     elseif source.state == "learn" then
         text = L.Format("%s %d: %s", profession, source.skill, self:LearnText(source.learn, money, plain)
             or L["you can learn it"])
@@ -602,7 +619,7 @@ function Crafting:Describe(source, money, plain)
             text = L.Format("Needs %s %d, you have %d", profession, source.skill, source.have or 0)
         end
     elseif source.state == "alt" then
-        text = L.Format("%s can make it (%s)", Who(source.who), profession)
+        text = L.Format("%s can make it (%s)", Who(source.who), Crafting.ProfessionSkill(source))
     else
         text = L.Format("Made with %s %d", profession, source.skill)
     end
@@ -623,7 +640,9 @@ function Crafting:Describe(source, money, plain)
 end
 
 --- A short line for a crafted item's tooltip, and its colour key, or nil:
---- "You can make this", "Bob can make this", "Made with Tailoring 150".
+--- "You can make this (Tailoring 150)", "Bob can make this (Tailoring
+--- 150)", "Made with Tailoring 150". Every crafted item names its
+--- profession and skill, one this character could never make or wear too.
 function Crafting:TooltipLine(itemID)
     if not ns.Crafts.ITEMS[itemID] and self.pending and self.pending[itemID] then self:LayLearned() end
     if not (ns.Crafts.ITEMS[itemID] and ns.Finder) then return nil end
@@ -634,10 +653,18 @@ function Crafting:TooltipLine(itemID)
     for key, value in pairs(player) do plan[key] = value end
     plan.level = 60
     local source = self:SourceFor(itemID, plan, ns.Finder.Band)
-    if not source then return nil end
+    if not source then
+        local craft = ns.Crafts.ITEMS[itemID]
+        local made = { profession = Crafting.ProfessionName(craft[1]), skill = self:Skill(craft[3], craft[2]) }
+        return L.Format("Made with %s", Crafting.ProfessionSkill(made)), "muted"
+    end
     local profession = source.profession or L["a profession"]
-    if source.state == "known" then return L["You can make this"], "upgrade" end
-    if source.state == "alt" then return L.Format("%s can make this", Who(source.who)), "upgrade" end
+    if source.state == "known" then
+        return L.Format("You can make this (%s)", Crafting.ProfessionSkill(source)), "upgrade"
+    end
+    if source.state == "alt" then
+        return L.Format("%s can make this (%s)", Who(source.who), Crafting.ProfessionSkill(source)), "upgrade"
+    end
     if source.state == "learn" then
         return L.Format("You can learn to make this (%s %d)", profession, source.skill), "accent"
     end
