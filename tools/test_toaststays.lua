@@ -235,6 +235,44 @@ suite.check("a level later, news of it takes its place", Up(after), Toast.link)
 Toast:Dismiss()
 suite.check("and the old one stays away", not Toast.frame:IsShown())
 
+-- One that comes back: its worth is read again at once, and it goes at once
+-- when the piece just put on beats it, though the game wears it a moment
+-- after the click, and though the mouse is still there.
+Reset(0)
+Show(CHEST)
+Show(LEGS)
+Wait(20)
+Toast:Dismiss()
+Wait(1)
+suite.check("back, its worth is read again", Up("item:11") and Toast.text:GetText() ~= "+1% for you",
+    Toast.text:GetText())
+Reset(0)
+Show(LEGS)
+Show(CHEST)
+Wait(20)
+Toast.frame.IsMouseOver = function() return true end
+Toast:Dismiss()
+env.worn[7] = "item:13"
+Fire("PLAYER_EQUIPMENT_CHANGED", 7)
+Wait(1)
+Toast.frame.IsMouseOver = nil
+suite.check("back, but beaten by what was just put on: gone", not Toast.frame:IsShown(), Toast.link)
+
+-- Two rolls of one item: the upgrade sold, the other one left.
+local tiger = "|cff1eff00|Hitem:11::::::-68:7:10:253::::::|h[Chest]|h|r"
+local whale = "|cff1eff00|Hitem:11::::::-20:9:10:253::::::|h[Chest]|h|r"
+for _, link in ipairs({ tiger, whale }) do
+    env.items[link], env.items[link:match("item:[^|]*")] = Gear("INVTYPE_CHEST", 20), Gear("INVTYPE_CHEST", 20)
+end
+Reset(0)
+env.bags[0][2], env.bags[0][4] = tiger, whale
+Toast:Show({ title = "Upgrade in Your Bags", link = tiger, wear = true, gain = true, text = "x" })
+Wait(20)
+suite.check("the piece carried: up", Up(tiger))
+env.bags[0][2] = nil
+Wait(1)
+suite.check("only another roll of it left: gone", not Toast.frame:IsShown())
+
 -- A talent change asks again.
 Reset(0)
 Show(LEGS)

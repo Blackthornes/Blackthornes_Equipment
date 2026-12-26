@@ -395,7 +395,8 @@ function Toast:Present(banner)
     self.shownAt = 0
     self.slot = nil
     self.lightIn = 0
-    self.lookAgain = false
+    -- One that comes back may have been beaten, or be worth less, by now.
+    self.lookAgain = banner.seen == true
     self.unsure = false
     if not self.ticker then
         self.ticker = CreateFrame("Frame", nil, self.frame)
@@ -496,12 +497,16 @@ function Toast:Step(elapsed)
     self.lightIn = (self.lightIn or 0) - (elapsed or 0)
     local looked = self.lightIn <= 0
     if looked then self:LightSlot() end
-    if self.hovered or MouseOver(self.frame) then return end
-    self.shownAt = (self.shownAt or 0) + (elapsed or 0)
-    if self.shownAt < SHOWN_FOR or self.fading then return end
-    -- Past the usual time, a banner kept up is kept true.
-    -- A look that is due comes first: after a fight it brings Put It On.
-    if (looked or (self.lookAgain and not self.unsure)) and not self:KeepTrue() then return self:Dismiss() end
+    local held = self.hovered or MouseOver(self.frame)
+    if not held then self.shownAt = (self.shownAt or 0) + (elapsed or 0) end
+    -- Past the usual time, or back in its second turn, a banner is kept
+    -- true, the mouse on it or not. This comes before the count: after a
+    -- fight it brings Put It On.
+    local late = (self.shownAt or 0) >= SHOWN_FOR or (self.banner and self.banner.seen)
+    if late and not self.fading and (looked or (self.lookAgain and not self.unsure)) and not self:KeepTrue() then
+        return self:Dismiss()
+    end
+    if held or (self.shownAt or 0) < SHOWN_FOR or self.fading then return end
     local stays = self:StaysFor()
     local had = self.shownAt + (self.banner and self.banner.had or 0)
     if not stays or had < stays then
@@ -626,11 +631,29 @@ function Toast:Dismiss()
     if nextBanner then self:Present(nextBanner) end
 end
 
+--- The item and its random roll ("of the Monkey"), or nil.
+local ROLL = "item:(%d+):?[^:|]*:?[^:|]*:?[^:|]*:?[^:|]*:?[^:|]*:?([^:|]*)"
+local function Roll(link)
+    if type(link) ~= "string" then return nil end
+    local id, roll = link:match(ROLL)
+    return id and id .. ":" .. ((roll == "" or roll == "0") and "" or roll)
+end
+
+--- The bag and slot holding the piece. Another roll of the same item is not
+--- it. False when the look itself failed.
+local function Where(link)
+    local ok, bag, slot = pcall(ns.Wear.Find, link)
+    if not ok then return false end
+    if type(bag) ~= "number" or type(slot) ~= "number" then return nil end
+    local read, held = pcall(ns.Items.InBag, ns.Items, bag, slot)
+    if read and Roll(held) == Roll(link) then return bag, slot end
+    return nil
+end
+
 --- Has the piece left the bags? Not when some slot can't be read: it may be
 --- in that one.
 function Toast.Gone(link)
-    local ok, bag = pcall(ns.Wear.Find, link)
-    if not ok or bag ~= nil then return false end
+    if Where(link) ~= nil then return false end
     if (ns.Items:BagSize(0) or 0) <= 0 then return false end
     local read, _, readable = pcall(ns.UpgradeChat.Counts, ns.UpgradeChat)
     return not read or readable ~= false
@@ -670,13 +693,12 @@ function Toast:SlotOf()
     local slot = rawget(self, "slot")
     if slot then
         local ok, held = pcall(ns.Items.InBag, ns.Items, slot[1], slot[2])
-        local id = tonumber(link:match("item:(%d+)"))
-        if ok and type(held) == "string" and tonumber(held:match("item:(%d+)")) == id then
+        if ok and type(held) == "string" and Roll(held) == Roll(link) then
             return slot[1], slot[2]
         end
     end
-    local ok, bag, index = pcall(Wear.Find, link)
-    if ok and type(bag) == "number" and type(index) == "number" then
+    local bag, index = Where(link)
+    if bag then
         self.slot = { bag, index }
         return bag, index
     end
