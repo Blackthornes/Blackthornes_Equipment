@@ -290,13 +290,18 @@ function MyGear:BagsSoon()
     end)
 end
 
+--- Read the bags into what My Gear shows, and pick a slot when they went.
+function MyGear:ReadBags(state)
+    local ok, bags = pcall(ns.Bags.Read, ns.Bags, MyGear.Filter(state.found))
+    state.bags = ok and bags or nil
+    self.slot = self:ChooseSlot(state)
+end
+
 --- The switch, a bag, a price or a bag's name changed.
 function MyGear:BagsChanged()
     local state = self.state
     if not (state and self:IsShown()) or self:View() == "road" then return end
-    local ok, bags = pcall(ns.Bags.Read, ns.Bags, MyGear.Filter(state.found))
-    state.bags = ok and bags or nil
-    self.slot = self:ChooseSlot(state)
+    self:ReadBags(state)
     if self:View() == "list" then self:PaintList(state) else self:PaintFigure(state) end
     self:PaintSide(state)
 end

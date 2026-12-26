@@ -391,6 +391,23 @@ ns.db.backupWeapons = false
 MyGear:BagsChanged()
 MyGear:SetView("figure")
 
+-- What changes while the road shows is there on the way back.
+MyGear:SetView("road")
+Wear(5764, 5764, 5764, 5764)
+MyGear:LookAtBags()
+Later()
+MyGear:SetView("figure")
+suite.check("bags put on during the road show after it", row.total:GetText() == "64 slots", row.total:GetText())
+MyGear:SetView("road")
+Bags:SetOn(false)
+MyGear:BagsChanged()
+MyGear:SetView("figure")
+suite.check("the switch turned off there too", not row:IsShown() and MyGear.slot ~= "bags")
+Bags:SetOn(true)
+Wear(4496, 5763, 5764, 5764)
+MyGear:BagsChanged()
+MyGear:PickSlot("bags")
+
 -- Closer slots only with a backup set and the character or Switch Gear's row.
 suite.check("the slots keep their height", MyGear:SlotHeight() == 50)
 ns.db.backupWeapons = true

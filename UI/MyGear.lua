@@ -1534,6 +1534,8 @@ function MyGear:SetView(view)
         return
     end
     if self.state then
+        -- The road shows no bags, so none were read while it was up.
+        self:ReadBags(self.state)
         self:PlaceBody(self:PaintCards(self.state))
         if self:View() == "list" then self:PaintList(self.state) else self:PaintFigure(self.state) end
         self:PaintSide(self.state)
