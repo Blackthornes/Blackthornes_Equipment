@@ -148,12 +148,14 @@ suite.check("and so does the next hover", Crafting() == "Made with Tailoring 225
 -- A few late recipes carry a skill of 1 that is not so.
 ns.Crafts.ITEMS[1103] = { 202, 1, 3936, 15, 20, 0, 0, 0, m = {} }
 ns.Crafts.ITEMS[1104] = { 197, 1, 3937, 1, 5, 0, 0, 0, m = {}, s = 1 }
-local function Made(itemID, profession)
-    return ns.Crafting:Describe({ kind = "craft", itemID = itemID, state = "other", profession = profession, skill = 1 },
+local function Made(itemID, profession, state)
+    return ns.Crafting:Describe({ kind = "craft", itemID = itemID, state = state or "other", profession = profession, skill = 1 },
         ns.Finder.Money)
 end
 suite.check("a skill the data does not know is left out", Made(1103, "Engineering") == "Made with Engineering",
     Made(1103, "Engineering"))
+suite.check("and when you can learn it", Made(1103, "Engineering", "learn") == "Engineering: you can learn it",
+    Made(1103, "Engineering", "learn"))
 suite.check("a recipe that comes with the profession keeps its 1", Made(1104, "Tailoring") == "Made with Tailoring 1",
     Made(1104, "Tailoring"))
 

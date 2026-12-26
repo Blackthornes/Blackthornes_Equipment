@@ -613,7 +613,7 @@ function Crafting:Describe(source, money, plain)
     if source.state == "known" then
         text = L.Format("You can make it (%s)", Crafting.ProfessionSkill(source))
     elseif source.state == "learn" then
-        text = L.Format("%s %d: %s", profession, source.skill, self:LearnText(source.learn, money, plain)
+        text = L.Format("%s: %s", Crafting.ProfessionSkill(source), self:LearnText(source.learn, money, plain)
             or L["you can learn it"])
     elseif source.state == "skill" then
         local how = self:LearnText(source.learn, money, plain)
@@ -676,7 +676,7 @@ function Crafting:TooltipLine(itemID)
         return L.Format("%s can make this (%s)", Who(source.who), Crafting.ProfessionSkill(source)), "upgrade"
     end
     if source.state == "learn" then
-        return L.Format("You can learn to make this (%s %d)", profession, source.skill), "accent"
+        return L.Format("You can learn to make this (%s)", Crafting.ProfessionSkill(source)), "accent"
     end
     if source.state == "skill" then
         return L.Format("Made with %s %d, you have %d", profession, source.skill, source.have or 0), "muted"
