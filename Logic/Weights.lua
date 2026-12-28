@@ -856,7 +856,8 @@ function Weights:OnEnable()
 end
 
 --- The spec this character is judged as, and why: "picked", "talents",
---- "default", or "offspec" while Logic/OffSpec.lua judges for the Off Spec
+--- "last" (what the talents gave before they went quiet), "default", or
+--- "offspec" while Logic/OffSpec.lua judges for the Off Spec
 --- (`Weights.judgeAs`, set only for a moment). Nil when there are no
 --- weights for the class yet.
 function Weights:CurrentSpec()
@@ -882,7 +883,11 @@ function Weights:MainSpec()
     return self:AutoSpec()
 end
 
---- What Auto judges as: the tree with most talent points, else the default.
+--- What Auto judges as: the tree with most talent points. When the talents
+--- don't answer, or show nothing spent or a tie, the spec they last gave
+--- stays (`charDB.talentSpec`, never rename it): the client can go quiet for
+--- a moment, and that turned a Fury warrior into Arms, the default. A
+--- character whose talents never answered is the default.
 function Weights:AutoSpec()
     local class = self:PlayerClass()
     local specs = class and SPECS[class]
@@ -899,9 +904,14 @@ function Weights:AutoSpec()
             end
         end
         if best and not tied and specs.order[best] then
-            return specs.order[best], "talents", class
+            local spec = specs.order[best]
+            if ns.charDB and ns.charDB.talentSpec ~= spec then ns.charDB.talentSpec = spec end
+            return spec, "talents", class
         end
     end
+
+    local last = ns.charDB and ns.charDB.talentSpec
+    if last and specs[last] and specs[last].weights then return last, "last", class end
 
     return specs.default, "default", class
 end
@@ -1826,6 +1836,7 @@ end
 local WHY = {
     picked = L["you picked it"],
     talents = L["from your talent points"],
+    last = L["from your talent points"],
     default = L["the default until you spend talent points"],
 }
 
