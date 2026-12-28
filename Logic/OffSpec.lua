@@ -610,6 +610,12 @@ function OffSpec:Judge(link, carried)
     return self:Run(judge, Compare, link)
 end
 
+--- Compare:JudgeHands for the Off Spec, against that spec's own gear.
+function OffSpec:JudgeHands(link, result)
+    if not (link and self:On()) then return nil end
+    return self:Run(ns.Compare.JudgeHands, ns.Compare, link, result)
+end
+
 --- The Off Spec verdict, only when the item is an upgrade that can be worn
 --- now for the Off Spec and not for the Main Spec: the blue arrow. `main`
 --- is the Main Spec verdict when the caller has it.

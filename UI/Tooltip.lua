@@ -204,10 +204,14 @@ function Tooltip:WorkOutLines(link, carried, bag, slot)
     -- best partner you own (Logic/BackupWeapons.lua), not on its own.
     local okPair, paired = pcall(Tooltip.Paired, link, result)
     if okPair and paired then result = paired end
+    -- Holding two weapons: a line for each hand. The better hand speaks for
+    -- the item from here on.
+    local okHands, hands, better = pcall(Compare.JudgeHands, Compare, link, result)
+    if okHands and hands then result = better else hands = nil end
     local text, color = Compare:Describe(result)
     -- With an Off Spec (Logic/OffSpec.lua): a line for each spec when either
     -- gains, "Restoration: +97%" and "Feral: +42%".
-    local specLines, off = Tooltip.SpecLines(link, carried, result)
+    local specLines, off = Tooltip.SpecLines(link, carried, result, hands)
     local partnerLine = Tooltip.PartnerLine(result)
     if specLines then
         if partnerLine then specLines[1] = partnerLine end
@@ -218,6 +222,13 @@ function Tooltip:WorkOutLines(link, carried, bag, slot)
     elseif partnerLine then
         partnerLine.bottom = true
         lines[#lines + 1] = partnerLine
+    elseif hands then
+        for _, judged in ipairs(hands) do
+            local label, answer = Tooltip.VerdictPair(judged, judged.slot)
+            local _, tone = Compare:Describe(judged)
+            lines[#lines + 1] = { label .. " " .. answer, tone, key = "upgrade", label = label, answer = answer,
+                bottom = true }
+        end
     elseif text then
         local label, answer = Tooltip.VerdictPair(result)
         lines[#lines + 1] = { text, color, key = "upgrade", label = label, answer = answer, bottom = true }
@@ -307,18 +318,29 @@ end
 
 --- A spec's name as a tooltip label: "Restoration:". Every spec line
 --- names its spec, one line or two, so the labels match (Discord, 12-04).
-function Tooltip.SpecLabel(name)
+--- With a hand, the hand too: "Fury, Main Hand:".
+function Tooltip.SpecLabel(name, hand)
+    if hand then return L.Format("%s, %s:", name, Tooltip.HandName(hand)) end
     return L.Format("%s:", name)
 end
 
+--- "Main Hand" or "Off Hand", in the game's own words where it has them, so
+--- it matches the hand named at the top of the weapon's tooltip.
+function Tooltip.HandName(hand)
+    local own = rawget(_G, hand == 17 and "INVTYPE_WEAPONOFFHAND" or "INVTYPE_WEAPONMAINHAND")
+    if type(own) == "string" and own ~= "" then return own end
+    return hand == 17 and L["Off Hand"] or L["Main Hand"]
+end
+
 --- The verdict as a name and an answer: "Fury:" and "Upgrade, +12%".
---- Nil for a verdict with nothing to say, as Compare:Describe.
-function Tooltip.VerdictPair(result)
+--- Nil for a verdict with nothing to say, as Compare:Describe. `hand` (16
+--- or 17), when given, is named too.
+function Tooltip.VerdictPair(result, hand)
     if type(result) ~= "table" then return nil end
     local verdict = result.verdict
     local label
     if result.specName then
-        label = Tooltip.SpecLabel(result.specName)
+        label = Tooltip.SpecLabel(result.specName, hand)
     else
         label = L.Format("For %s:", result.className or L["You"])
     end
@@ -429,15 +451,23 @@ end
 --- or worse for either; else nil (the one line as before). Both show
 --- whichever gear is on, so a piece is weighed for each spec at once (a
 --- Discord report on 2.7.0: worse for the spec worn, the other spec's line
---- went missing).
-function Tooltip.SpecLines(link, carried, main)
+--- went missing). A spec that holds two weapons has a line for each hand
+--- the weapon fits; `mainHands` is the Main Spec's (Compare:JudgeHands).
+function Tooltip.SpecLines(link, carried, main, mainHands)
     local OffSpec = ns.OffSpec
     if not (OffSpec and OffSpec:On()) then return nil end
     local off = OffSpec:Judge(link, carried)
-    local function Moves(result)
-        return type(result) == "table" and (result.verdict == "upgrade" or result.verdict == "downgrade")
+    local offHands, better = OffSpec:JudgeHands(link, off)
+    if offHands then off = better end
+    local function Moves(result, hands)
+        for _, judged in ipairs(hands or { result }) do
+            if type(judged) == "table" and (judged.verdict == "upgrade" or judged.verdict == "downgrade") then
+                return true
+            end
+        end
+        return false
     end
-    if not (Moves(main) or Moves(off)) then return nil end
+    if not (Moves(main, mainHands) or Moves(off, offHands)) then return nil end
     -- One spec's own piece (worn, or its set's piece in the bags) shows
     -- them only when the other spec gains from it: the gear worn said
     -- "no upgrade" and "Worse, -100%" on every piece (bug pass, 2026-12-04).
@@ -447,12 +477,17 @@ function Tooltip.SpecLines(link, carried, main)
     local out = {}
     -- Each line names its spec, "Restoration: +97%" and "Feral: +42%",
     -- Main first (Discord, 12-04).
-    local mainLabel = Tooltip.SpecLabel(Tooltip.MainSpecName(main))
-    local offLabel = Tooltip.SpecLabel(Tooltip.OffSpecName(off))
-    for _, entry in ipairs({ { mainLabel, main, "upgrade" }, { offLabel, off, "offspec" } }) do
-        local answer, tone = Tooltip.SpecAnswer(entry[2], entry[3])
-        out[#out + 1] = { entry[1] .. " " .. answer, tone, key = "upgrade", label = entry[1], answer = answer }
+    local function Add(name, result, hand, tone)
+        local label = Tooltip.SpecLabel(name, hand)
+        local answer, color = Tooltip.SpecAnswer(result, tone)
+        out[#out + 1] = { label .. " " .. answer, color, key = "upgrade", label = label, answer = answer }
     end
+    local function AddSpec(name, result, hands, tone)
+        if not hands then return Add(name, result, nil, tone) end
+        for _, judged in ipairs(hands) do Add(name, judged, judged.slot, tone) end
+    end
+    AddSpec(Tooltip.MainSpecName(main), main, mainHands, "upgrade")
+    AddSpec(Tooltip.OffSpecName(off), off, offHands, "offspec")
     return out, off
 end
 
