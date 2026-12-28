@@ -8,8 +8,8 @@ the top; a release is refused if its version has no section here.
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
 
-- **Weapon Tooltips:** When your spec can hold two weapons, a weapon's tooltip names the hand, like "Fury, Main Hand:" and "Fury, Off Hand:". A One-Hand weapon has a line for each hand it fits.
-- **Fix.** With one weapon on and your off hand empty, a two-hander shows as an upgrade only if it beats the best two one-handers you own, bags and bank included.
+- **Weapon Tooltips:** When your spec can hold two weapons and you have no two-hander on, a one-hander's tooltip names the hand, like "Fury, Main Hand:" and "Fury, Off Hand:". A One-Hand weapon has a line for each hand it fits.
+- **Fix.** If you can hold two weapons and your off hand is empty, a two-hander shows as an upgrade only if it beats the best two one-handers you own, bags and bank included.
 - **Fix.** With Main Spec on Auto, your spec stays the one your talents last showed. A Fury warrior could be judged as Arms before.
 
 ## 2.19.0

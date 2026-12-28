@@ -6,7 +6,7 @@ local _, ns = ...
 
 ns.WHATS_NEW = {
     { version = "2.20.0", lines = {
-        "Weapon Tooltips: When your spec can hold two weapons, a weapon's tooltip names the hand, like \"Fury, Main Hand:\" and \"Fury, Off Hand:\". A One-Hand weapon has a line for each hand it fits.",
+        "Weapon Tooltips: When your spec can hold two weapons and you have no two-hander on, a one-hander's tooltip names the hand, like \"Fury, Main Hand:\" and \"Fury, Off Hand:\". A One-Hand weapon has a line for each hand it fits.",
     } },
     { version = "2.19.0", lines = {
         "Your Bags: My Gear shows your bags, how many slots each has and an arrow on the smallest. Click them for bigger bags you can put on or go and get, and where each one comes from. Show My Bags, on the Gear page in Settings, turns this off.",

@@ -25,10 +25,10 @@ tool prints a note for a shipped line that reads like an advert.
 
 ## 2.20.0
 
-- Weapon Tooltips: When your spec can hold two weapons, a weapon's tooltip names the hand, like "Fury, Main Hand:" and "Fury, Off Hand:". A One-Hand weapon has a line for each hand it fits.
+- Weapon Tooltips: When your spec can hold two weapons and you have no two-hander on, a one-hander's tooltip names the hand, like "Fury, Main Hand:" and "Fury, Off Hand:". A One-Hand weapon has a line for each hand it fits.
 
 Fixes and changes:
-- With one weapon on and your off hand empty, a two-hander shows as an upgrade only if it beats the best two one-handers you own, bags and bank included.
+- If you can hold two weapons and your off hand is empty, a two-hander shows as an upgrade only if it beats the best two one-handers you own, bags and bank included.
 - With Main Spec on Auto, your spec stays the one your talents last showed. A Fury warrior could be judged as Arms before.
 
 ## 2.19.0
