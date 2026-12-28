@@ -4107,6 +4107,18 @@ beats their staff. `Logic/BackupWeapons.lua` (a new file, full restart).
   wins for now. The pair stays in your bags." Tested in
   `tools/test_backupdual.lua`. Not yet seen in game; half is classic's rule,
   not yet checked on Forever.
+- **A two-hander against the pair you own** (2026-12-28). With one
+  one-hander worn, the off hand empty and Dual Wield learned,
+  `Compare:Against` weighs a two-hander against the best pair of
+  one-handers owned (`Backup:PairFor`: the worn weapon, the bags and the
+  bank as last seen; only what can go on now), not the lone weapon. The
+  same for every spec. A shield or held item is no pair. With no second
+  weapon owned nothing changes. `result.replaced` and `comesOff` then name
+  the pair for Why It's Better. The finder's keys carry the pair
+  (`PairKey`), since it changes with the bags. `set.beatsWorn` keeps the
+  two-hander from the sell coin while it still beats the lone weapon. Off
+  hand misses and Dual Wield Specialization are not counted. Tested in
+  `tools/test_twohandvspair.lua`.
 - **Shown on My Gear and marked in the bags** (the owner said build it from
   `equipment-backup-set-shown`, 2026-11-27; his tap covers the mockup's
   words). With "Backup Weapon Set:" ticked: a strip under the figure or the

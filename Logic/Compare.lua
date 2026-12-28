@@ -391,6 +391,7 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
 
     -- A two-hander replaces the off hand too. A weapon there deals half
     -- its damage, so it counts for that much.
+    local pair
     if equipLoc == "INVTYPE_2HWEAPON" then
         local offHand = Items:Equipped(17)
         if offHand then
@@ -400,6 +401,19 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
             score = score - self:OffHandCut(offHand, weights)
             weakest = weakest + score
             wornHit, wornValue = wornHit + (hit or 0), wornValue + (value or 0)
+        else
+            -- The off hand is empty, but the character can fill it: the best
+            -- pair of one-handers owned is what the two-hander has to beat.
+            local Backup = ns.BackupWeapons
+            pair = Backup and Backup:PairFor(weights) or nil
+            if pair and pair.score > (weakest or 0) then
+                weakest = pair.score
+                -- The worn weapon's hit still comes off, but adds nothing
+                -- to beat when the pair is two others.
+                if not pair.worn then wornValue = 0 end
+            else
+                pair = nil
+            end
         end
     end
 
@@ -421,8 +435,9 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
     end
 
     -- The fifth and sixth returns: the worn hit it would replace, and what
-    -- that hit adds to the score to beat (for the hit cap).
-    return weakest or 0, empty, false, weakestSlot, wornHit, wornValue
+    -- that hit adds to the score to beat (for the hit cap). The seventh: the
+    -- pair of one-handers it was weighed against, when not all of it is worn.
+    return weakest or 0, empty, false, weakestSlot, wornHit, wornValue, pair
 end
 
 --- Every slot a swap would empty: a two-hander empties the off hand too,
@@ -703,7 +718,7 @@ function Compare:Judge(link, only)
     local score, hit, hitValue = self:ScoreOf(link, weights)
     if not score then return nil end
 
-    local against, empty, equipped, slot, wornHit, wornValue = self:Against(link, info.equipLoc, weights, shieldTank, only)
+    local against, empty, equipped, slot, wornHit, wornValue, pair = self:Against(link, info.equipLoc, weights, shieldTank, only)
     if against == nil then return nil end
     if equipped then
         local result = { className = class, specName = specName, slot = slot, verdict = "equipped" }
@@ -738,6 +753,8 @@ function Compare:Judge(link, only)
     -- Which of them is the off hand's, going on and coming off.
     if slot == 17 then result.goesOff = "item" end
     if slot == 17 or replaced[2] == 17 then result.comesOff = Items:Equipped(17) or nil end
+    -- Weighed against a pair not all worn: Why It's Better counts both.
+    if pair then result.replaced, result.comesOff = pair.links, pair.off end
 
     return Skip(result)
 end

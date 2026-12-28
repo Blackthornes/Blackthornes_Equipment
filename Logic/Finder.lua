@@ -1359,11 +1359,19 @@ function Finder:WornState()
     return key, self.wornBest, read
 end
 
+--- The pair of one-handers a two-hander is weighed against while the off
+--- hand is empty (Backup:PairFor), as a key: it can change with the bags.
+local function PairKey()
+    local Backup = ns.BackupWeapons
+    local ok, pair = pcall(function() return Backup and Backup:PairFor(Weights:ForPlayer()) end)
+    return ok and pair and pair.key or ""
+end
+
 function Finder:JudgeKey()
     -- Worn gear whose stats had not loaded yet (just after login) scores
     -- nothing, so the most of its stats read is part of the key too.
     local wornKey, wornBest = self:WornState()
-    return table.concat({ tostring(wornKey), tostring(wornBest), self:VerdictKey() }, "|")
+    return table.concat({ tostring(wornKey), tostring(wornBest), self:VerdictKey(), PairKey() }, "|")
 end
 
 --- What every kept verdict leans on besides the gear worn: level, stat
@@ -1450,6 +1458,10 @@ function Finder:LookAtWorn()
             links[slot] = link
         end
     end
+    -- The pair a two-hander has to beat: verdicts on the hands lean on it.
+    local pair = PairKey()
+    if not first and self.pairSeen ~= pair then self.slotLooks[16] = (self.slotLooks[16] or 0) + 1 end
+    self.pairSeen = pair
 end
 
 --- What a kept verdict leans on, as one number: it moves when any of the
@@ -1530,7 +1542,9 @@ end
 --- Forget the kept verdicts (talents or weapon skills changed).
 function Finder:ForgetVerdicts()
     self.judgeGeneration = (self.judgeGeneration or 0) + 1
-    -- A skill learned may open weapons the gear list had set aside.
+    -- A skill learned may open weapons the gear list had set aside, and a
+    -- second weapon for the pair a two-hander has to beat.
+    if ns.BackupWeapons then ns.BackupWeapons:Forget() end
     if ns.GearList then ns.GearList:SkillsChanged() end
     self:MarkStale()
 end
@@ -2331,6 +2345,9 @@ end
 --- BAG_UPDATE_DELAYED: a scan is out of date only when gear it could list
 --- came into or left the bags. Loot, crafting and stacks leave it alone.
 function Finder:OnBags()
+    -- This runs before Logic/BackupWeapons.lua hears of it, and the pair a
+    -- two-hander is weighed against is read from the bags.
+    if ns.BackupWeapons then ns.BackupWeapons:Forget() end
     if self:CarriedMoved("finder") then self:MarkStale() end
 end
 
