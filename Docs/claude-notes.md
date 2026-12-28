@@ -3659,6 +3659,12 @@ lists show upgrades for both.
   Spec picked by hand as the same spec, or no earlier one known, still
   counts as None. Tested in `tools/test_offspecauto.lua`, with a guard over
   every class, pick and tree.
+- **Talents that go quiet** (2026-12-28): Auto fell back to the class's
+  default spec whenever the talents gave no answer, and wrote it down as
+  the last Main Spec, so a Fury warrior read as Arms. `Weights:AutoSpec`
+  now keeps the spec the talents last gave (`charDB.talentSpec`, per
+  character, never rename) while they don't answer, show nothing spent or
+  tie. Tested in `tools/test_weights.lua`.
 - **Each spec against its own set, whichever is on** (a Discord report on
   2.7.0, a Resto and Feral druid who swaps with the game's gear sets): with
   the Feral set on a Resto chest showed "Main Spec: +62%", and with the
