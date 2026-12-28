@@ -23,6 +23,14 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.20.0
+
+- Weapon Tooltips: When your spec can hold two weapons, a weapon's tooltip names the hand, like "Fury, Main Hand:" and "Fury, Off Hand:". A One-Hand weapon has a line for each hand it fits.
+
+Fixes and changes:
+- With one weapon on and your off hand empty, a two-hander shows as an upgrade only if it beats the best two one-handers you own, bags and bank included.
+- With Main Spec on Auto, your spec stays the one your talents last showed. A Fury warrior could be judged as Arms before.
+
 ## 2.19.0
 
 - Your Bags: My Gear shows your bags, how many slots each has and an arrow on the smallest. Click them for bigger bags you can put on or go and get, and where each one comes from. Show My Bags, on the Gear page in Settings, turns this off.
