@@ -882,6 +882,43 @@ function Compare:JudgeCarriedNow(link)
     return Skip(judged)
 end
 
+--- A weapon judged for each hand it fits, for a character who can hold two:
+--- a verdict per hand, main hand first, and the one that gains most. Nil
+--- where the one verdict already says it all: for a shield tank, for a
+--- two-hander looked at or worn, and for a weapon that is worn or can't be
+--- used. A second copy of a worn weapon has the other hand only.
+--- `result` is the item's verdict from Judge or JudgeCarried. The bag
+--- arrows and lists keep to that one.
+local HAND_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true }
+
+function Compare:JudgeHands(link, result)
+    if type(result) ~= "table" or not result.specName then return nil end
+    local verdict = result.verdict
+    if verdict ~= "upgrade" and verdict ~= "downgrade" and verdict ~= "same" then return nil end
+    local info = Items:Info(link)
+    if not (info and HAND_LOCS[info.equipLoc]) then return nil end
+    local weights, spec = Weights:ForPlayer()
+    local class = Weights:PlayerClass()
+    if not weights or Weights:ShieldTank(class, spec)
+        or not Weights:CanDualWield(class, Items:PlayerLevel()) then return nil end
+    local main = Items:Equipped(16)
+    local mainInfo = main and Items:Info(main)
+    if mainInfo and mainInfo.equipLoc == "INVTYPE_2HWEAPON" then return nil end
+
+    local hands, best, bestGain = {}, nil, nil
+    for hand = 16, 17 do
+        local judged = self:Judge(link, hand)
+        -- Judged for the other hand all the same: it doesn't fit this one.
+        if judged and judged.slot == hand and judged.verdict ~= "equipped" and judged.verdict ~= "skipped" then
+            hands[#hands + 1] = judged
+            local gain = judged.score - judged.against
+            if not best or gain > bestGain then best, bestGain = judged, gain end
+        end
+    end
+    if not best then return nil end
+    return hands, best
+end
+
 --- The biggest upgrade in the bags for each slot, that can be worn now.
 --
 -- A new ring is judged against the weaker ring, so two good rings in the

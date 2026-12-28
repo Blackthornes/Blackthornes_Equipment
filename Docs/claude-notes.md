@@ -4173,6 +4173,26 @@ off tooltips (the Equipment window still shows it).
   the Tooltips page, "drops" out of `TooltipShift.KEYS`. `dropsTooltip` stays
   in old saves, read by nothing (never reuse the name).
 - Tested in `tools/test_tooltip.lua`.
+## Both hands on weapon tooltips (2026-12-28)
+
+For a spec that can hold two weapons, a weapon's better or worse line names
+its hand: "Fury, Main Hand:" and "Fury, Off Hand:", one line for each hand it
+fits, Main Hand first.
+
+- `Compare:JudgeHands(link, result)` takes the item's one verdict and gives
+  back a verdict per hand and the better of them (the biggest gain). Nil
+  keeps the one plain "Fury:" line: a shield tank, no Dual Wield, a
+  two-hander looked at or worn, a weapon that is worn or can't be used. A
+  second copy of a worn weapon gets the other hand only.
+- `OffSpec:JudgeHands` does the same against the Off Spec's own gear.
+- The better hand speaks for the item in the rest of the tooltip (Why It's
+  Better, the line for an alt).
+- `Tooltip.HandName` uses the game's `INVTYPE_WEAPONMAINHAND` and
+  `INVTYPE_WEAPONOFFHAND`, so the words match the weapon's own hand line,
+  with ours when the client has none.
+- Bag arrows, lists and `Compare:Judge` are unchanged: one verdict an item.
+- Tested in `tools/test_bothhands.lua`.
+
 ## Settings switches (2026-11-29)
 
 The owner said yes to the Settings makeover (mockups

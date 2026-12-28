@@ -30,6 +30,7 @@ local REVIEWED = {
     ["Logic/Compare.lua|SharedLinks"] = { 1, SPEC_VIEW },
     ["Logic/Compare.lua|Compare:Judge"] = { 1, SPEC_VIEW },
     ["Logic/Compare.lua|Compare:JudgeCarriedNow"] = { 1, SPEC_VIEW },
+    ["Logic/Compare.lua|Compare:JudgeHands"] = { 1, SPEC_VIEW },
     ["Logic/Compare.lua|Compare:BestInBags"] = { 1, SPEC_VIEW },
     ["Logic/Compare.lua|Compare:WornIDs"] = { 1, "an upgrade over itself, for the spec judged" },
     ["Logic/Compare.lua|Compare:IsWornID"] = { 1, "an upgrade over itself, for the spec judged" },
