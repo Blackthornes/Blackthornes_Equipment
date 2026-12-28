@@ -46,6 +46,7 @@ local SAME_WITHIN = 1
 
 local MAIN_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
 local OFF_LOCS = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true }
+local WEAPON_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true }
 
 local function InCombat()
     return type(InCombatLockdown) == "function" and InCombatLockdown() and true or false
@@ -125,13 +126,13 @@ end
 
 --- Forget what was worked out: gear, bags, level or weights changed.
 function Backup:Forget()
-    self.kept = nil
+    self.kept, self.pairKept = nil, nil
     local held = Items.Held and Items.Held()
     if held then held.backupSet = nil end
 end
 
 --- The owned pieces by kind, best first, a few of each: { mains, offs,
---- twos, weights }, each entry { link, where, score, key }. `partial` when a
+--- twos, weights }, and every one-hand weapon in `ones`, each entry { link, where, score, key }. `partial` when a
 --- piece was still loading: then the lists are read again a moment later.
 --- Nil while the weights can't be read or a fishing pole is in hand.
 function Backup:Pieces(weights)
@@ -145,14 +146,17 @@ function Backup:Pieces(weights)
 
     local partial
     local dual = Weights:CanDualWield(Weights:PlayerClass(), Items:PlayerLevel())
-    local mains, offs, twos = {}, {}, {}
+    local mains, offs, twos, ones = {}, {}, {}, {}
     local seen = {}
     for _, piece in ipairs(self:Owned()) do
         local info = Items:Info(piece.link)
         local loc = info and info.equipLoc
         local isMain, isOff = loc and MAIN_LOCS[loc], loc and (OFF_LOCS[loc] or (dual and loc == "INVTYPE_WEAPON"))
         local isTwo = loc == "INVTYPE_2HWEAPON"
+        -- Judging a two-hander asks for the pair, which reads these lists.
+        self.reading = true
         local wears = (isMain or isOff or isTwo) and WearsNow(piece.link)
+        self.reading = false
         if (not info or wears == nil) and not Items:Whole(piece.link) then partial = true end
         if wears then
             local score = Compare:ScoreOf(piece.link, weights)
@@ -171,6 +175,7 @@ function Backup:Pieces(weights)
                     offs[#offs + 1] = { link = piece.link, where = piece.where, key = key, copy = copy,
                         score = score - Compare:OffHandCut(piece.link, weights) }
                 end
+                if WEAPON_LOCS[loc] then ones[#ones + 1] = entry end
                 if isTwo then twos[#twos + 1] = entry end
             end
         end
@@ -179,7 +184,7 @@ function Backup:Pieces(weights)
         table.sort(list, ByScore)
         for i = #list, KEEP + 1, -1 do list[i] = nil end
     end
-    kept = { mains = mains, offs = offs, twos = twos, weights = weights, generation = generation, dual = dual,
+    kept = { mains = mains, offs = offs, twos = twos, ones = ones, weights = weights, generation = generation, dual = dual,
         partial = partial, at = Now() }
     self.kept = kept
     return kept
@@ -193,6 +198,63 @@ local function BestBut(list, skip)
         if not skipKey or entry.key ~= skipKey then return entry end
     end
     return nil
+end
+
+--- One one-hander worn, the off hand empty, and a character who can hold
+--- two weapons: the best pair of one-handers owned, which a two-hander has
+--- to beat (Compare:Against). Weighed against the lone weapon, a two-hander
+--- looked like an upgrade that the pair would beat.
+--- { main, off (links), score, links, worn (the worn weapon is in it), key },
+--- or nil when there is no second weapon that can go on now.
+function Backup:PairFor(weights)
+    if self.reading or not weights then return nil end
+    local main = Items:Equipped(MAIN_HAND)
+    if not main or Items:Equipped(OFF_HAND) then return nil end
+    local info = Items:Info(main)
+    if not (info and MAIN_LOCS[info.equipLoc]) then return nil end
+    if not Weights:CanDualWield(Weights:PlayerClass(), Items:PlayerLevel()) then return nil end
+
+    local generation = Weights.generation or 0
+    local kept = self.pairKept and self.pairKept[weights]
+    if kept and kept.worn == main and kept.generation == generation then return kept.pair or nil end
+
+    local score = Compare:ScoreOf(main, weights)
+    local pieces = type(score) == "number" and self:Pieces(weights)
+    if not pieces then return nil end
+    local all = { { link = main, score = score, loc = info.equipLoc, worn = true } }
+    -- A worn piece the Main Spec's own stands in for is still in the bags,
+    -- and only one of a unique weapon can be worn: neither pairs with itself.
+    local skip = (Items:WornNow(MAIN_HAND) ~= main or Compare:IsUnique(main)) and Key(main) or nil
+    for _, piece in ipairs(pieces.ones) do
+        if skip and piece.key == skip then
+            skip = nil
+        else
+            local own = Items:Info(piece.link)
+            all[#all + 1] = { link = piece.link, score = piece.score, loc = own and own.equipLoc }
+        end
+    end
+    local best
+    for i, first in ipairs(all) do
+        for j, second in ipairs(all) do
+            if i ~= j and MAIN_LOCS[first.loc] and second.loc ~= "INVTYPE_WEAPONMAINHAND" then
+                local total = first.score + second.score - Compare:OffHandCut(second.link, weights)
+                if not best or total > best.score then
+                    best = { main = first.link, off = second.link, score = total,
+                        worn = (first.worn or second.worn) and true or false }
+                end
+            end
+        end
+    end
+    if best then
+        best.links = { best.main, best.off }
+        best.key = Key(best.main) .. "+" .. Key(best.off)
+    end
+    -- Weapons still loading: worked out again at the next ask.
+    if not pieces.partial then
+        self.pairKept = self.pairKept or setmetatable({}, { __mode = "k" })
+        self.pairKept[weights] = { worn = main, generation = generation, pair = best or false }
+    end
+    return best
 end
 
 --------------------------------------------------------------------------------
@@ -218,7 +280,10 @@ local function Worn(weights)
         if type(offScore) ~= "number" then return nil end
         score = score + offScore
     end
-    return { mode = "two", main = main, off = off, score = score }
+    -- One weapon and an empty hand: the two-hander has the best pair owned
+    -- to beat, as Compare:Against has it.
+    local pair = not off and Backup:PairFor(weights) or nil
+    return { mode = "two", main = main, off = off, score = pair and pair.score or score, alone = score }
 end
 
 --- The backup set now: { mode, main, off (pieces, for "pair"), two (a
@@ -273,6 +338,8 @@ function Backup:SetNow()
     else
         set.beats = set.score > 0
     end
+    -- Better than the lone weapon worn, though a pair owned beats it.
+    set.beatsWorn = worn.alone ~= nil and set.score > worn.alone
     return set
 end
 
@@ -311,8 +378,6 @@ function Backup:Missing()
     return worn and worn.mode or nil
 end
 
-local WEAPON_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true }
-
 --- The set's pieces in a list: the main hand and off hand, or the
 --- two-hander. A set has one kind or the other, and a list made of the
 --- three fields stopped at the missing main hand, so a two-hander was
@@ -336,7 +401,7 @@ function Backup:InSet(link)
     if not key then return false end
     local ok, set = pcall(self.Set, self)
     if not (ok and set) then return false end
-    local always = Backup.On() or set.beats
+    local always = Backup.On() or set.beats or set.beatsWorn
     local pair = set.mode == "pair" and self.kept and self.kept.dual
     for _, piece in ipairs(PiecesOf(set)) do
         if piece.key == key then
