@@ -194,4 +194,7 @@ for _, entry in ipairs({
         and lines[2].label:find(entry[3], 1, true) ~= nil, lines[1] and lines[1].label)
 end
 
+-- The suites after this one share these.
+_G.CanDualWield, _G.IsPlayerSpell, _G.IsSpellKnown = nil, nil, nil
+
 suite.done()
