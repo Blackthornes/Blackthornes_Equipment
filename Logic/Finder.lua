@@ -2431,7 +2431,7 @@ end
 --------------------------------------------------------------------------------
 
 local OFF_STATE = { "judged", "verdictKey", "judgedKey", "slotLooks", "wornSeen",
-    "wornLinks", "hitLooks", "setLooks", "wornKey", "wornBest" }
+    "wornLinks", "hitLooks", "setLooks", "wornKey", "wornBest", "pairSeen" }
 
 --- Swap the kept verdicts and what they lean on with the Off Spec's set
 --- (`entering` true) or back (false). Called by OffSpec:Enter and Leave.

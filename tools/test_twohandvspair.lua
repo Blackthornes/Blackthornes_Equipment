@@ -14,6 +14,8 @@
 --      that beats the lone weapon is still never sold.
 --   6. The finder's kept verdict is made again when the second weapon
 --      comes into the bags or leaves them, and other gear keeps its own.
+--   7. An Off Spec look in between does not hide that change.
+--   8. The bank read for the first time counts at once.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("twohandvspair")
@@ -129,6 +131,29 @@ for _, spec in ipairs({ "fury", "arms" }) do
     Bags()
     local _, _, third = Finder:JudgeOnce(Finder:Judged(), 3)
     suite.check(Say("and one again when it is gone"), third and third.verdict == "upgrade")
+
+    -- 7. The pair sold again, with an Off Spec look in between.
+    Bags("item:2")
+    Finder:JudgeOnce(Finder:Judged(), 3)
+    Bags()
+    Finder:SwapJudging(true)
+    Finder:Judged()
+    Finder:SwapJudging(false)
+    local _, _, fourth = Finder:JudgeOnce(Finder:Judged(), 3)
+    suite.check(Say("an Off Spec look does not hide the change"), fourth and fourth.verdict == "upgrade")
+
+    -- 8. The second weapon is in the bank, read for the first time.
+    local Alts = ns.Alts
+    local guid, gearIn, notes = Alts.PlayerGUID, Alts.GearIn, Alts.Notes
+    local note = {}
+    Alts.PlayerGUID = function() return "Player-1-1" end
+    Alts.Notes = function() return { ["Player-1-1"] = note } end
+    Alts.GearIn = function() return { "item:2" } end
+    suite.check(Say("before the bank is read, the lone weapon"), Near(Compare:JudgeCarried("item:3").against, Score(1)))
+    Alts:ReadBank()
+    suite.check(Say("a one-hander in the bank counts at once"), Near(Compare:JudgeCarried("item:3").against, pair))
+    Alts.PlayerGUID, Alts.GearIn, Alts.Notes = guid, gearIn, notes
+    Backup:Forget()
 end
 
 suite.done()

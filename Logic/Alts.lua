@@ -390,7 +390,11 @@ function Alts:ReadBank()
     note.bankAt = Call(_G.time)
     -- Gear in the bank is owned: the upgrade lists leave it out
     -- (Finder:Owned), so a change there starts them over.
-    if BankKey(note.bank) ~= before and ns.Finder and ns.Finder.MarkStale then ns.Finder:MarkStale() end
+    -- So does the pair a two-hander has to beat (Backup:PairFor).
+    if BankKey(note.bank) ~= before then
+        if ns.BackupWeapons then ns.BackupWeapons:Forget() end
+        if ns.Finder and ns.Finder.MarkStale then ns.Finder:MarkStale() end
+    end
     self.version = (self.version or 0) + 1
     return true
 end
