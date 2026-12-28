@@ -856,7 +856,8 @@ function Weights:OnEnable()
 end
 
 --- The spec this character is judged as, and why: "picked", "talents",
---- "default", or "offspec" while Logic/OffSpec.lua judges for the Off Spec
+--- "last" (what the talents gave before they went quiet), "default", or
+--- "offspec" while Logic/OffSpec.lua judges for the Off Spec
 --- (`Weights.judgeAs`, set only for a moment). Nil when there are no
 --- weights for the class yet.
 function Weights:CurrentSpec()
@@ -910,7 +911,7 @@ function Weights:AutoSpec()
     end
 
     local last = ns.charDB and ns.charDB.talentSpec
-    if last and specs[last] and specs[last].weights then return last, "default", class end
+    if last and specs[last] and specs[last].weights then return last, "last", class end
 
     return specs.default, "default", class
 end
@@ -1835,6 +1836,7 @@ end
 local WHY = {
     picked = L["you picked it"],
     talents = L["from your talent points"],
+    last = L["from your talent points"],
     default = L["the default until you spend talent points"],
 }
 

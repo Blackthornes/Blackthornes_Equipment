@@ -143,7 +143,11 @@ for _, quiet in ipairs({ "no config", "no info", "nothing spent", "a tie" }) do
     end
     ns.Weights:ForgetPoints()
     spec, why = ns.Weights:CurrentSpec()
-    suite.check(quiet .. ": the last spec stays", spec == "marks" and why == "default", spec)
+    suite.check(quiet .. ": the last spec stays", spec == "marks" and why == "last", spec)
+    env.chat = {}
+    ns.HandleSlash("spec")
+    suite.check(quiet .. ": /beq spec doesn't call it the default",
+        env.ChatText():find("Marksmanship", 1, true) and not env.ChatText():find("default", 1, true), env.ChatText())
     ns.charDB.offSpec = "survival"
     ns.OffSpec:Key()
     suite.check(quiet .. ": and it is the one remembered", ns.charDB.lastMainSpec == "marks", ns.charDB.lastMainSpec)
