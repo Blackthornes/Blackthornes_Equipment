@@ -27,7 +27,7 @@ tool prints a note for a shipped line that reads like an advert.
 
 Fixes and changes:
 - The percent for an off hand weapon shows the real gain or loss. It was too small before.
-- With Backup Weapon Set on and two weapons worn, a two-hander 25% or more behind them is no longer kept for your backup set.
+- With Backup Weapon Set on and a one-hander and off hand worn, a two-hander 25% or more behind them is no longer kept for your backup set.
 
 ## 2.20.0
 
