@@ -13,6 +13,10 @@
 --      says "Kept for your backup set." A spare shield still sells.
 --   5. Before the level a second weapon opens, nothing changes.
 --   6. A rogue, who can't use a two-hander, has no backup set.
+--   7. With "Backup Weapon Set:" on and a pair worn, a two-hander far behind
+--      the pair is no backup: Butler never hears `backup`, the bags mark
+--      nothing and My Gear has none to show. One close behind is kept, and
+--      so is one that beats the lone weapon worn.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("backupdual")
@@ -149,5 +153,46 @@ env.bags[0] = { [1] = "item:1", [2] = false, [3] = false, [4] = false }
 Fresh()
 local rset = Backup:Set()
 suite.check("a rogue has no backup set: a two-hander is not for it", rset == nil, rset and rset.mode)
+
+-- 7. A Fury warrior's quest reward, 62% behind the pair worn, was kept.
+class = "WARRIOR"
+ns.charDB.spec = "fury"
+_G.UnitLevel = function() return 20 end
+ITEMS["item:20"] = { loc = "INVTYPE_WEAPONMAINHAND", class = WEAPON, subclass = AXE1H, stats = Melee(3, 15, 3) }
+ITEMS["item:21"] = { loc = "INVTYPE_WEAPON", class = WEAPON, subclass = AXE1H, stats = Melee(0, 16.2, 3) }
+ITEMS["item:22"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = AXE2H, stats = Melee(0, 8.9, 3) }
+ITEMS["item:23"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = AXE2H, stats = Melee(0, 21, 5) }
+env.worn[16], env.worn[17] = "item:20", "item:21"
+env.bags[0] = { [1] = "item:22", [2] = false, [3] = false, [4] = false }
+_G.C_Container.GetContainerItemInfo = function() return { quality = 2, isBound = true, stackCount = 1 } end
+_G.C_TooltipInfo = { GetHyperlink = function() return { lines = { { type = 11, price = 625 } } } end }
+_G.UnitGUID = function(unit) return unit == "player" and "Player-1-ME" or nil end
+Backup:SetOn(true)
+Fresh()
+local far = Compare:JudgeCarried("item:22")
+suite.check("the sample: the two-hander is far behind the pair", far and far.verdict == "downgrade"
+    and far.percent < -50, far and far.percent)
+suite.check("far behind: not kept", not Backup:InSet("item:22"))
+local advice = ns.Butler:Advise("item:22", 0, 1)
+suite.check("Butler hears no backup, and that it is no use", advice and advice.backup == nil
+    and advice.noUse == true, advice and tostring(advice.noUse))
+suite.check("My Gear has no backup set to show", Backup:Set() == nil and Backup:Missing() == "two")
+env.bags[0][2] = "item:23"
+Fresh()
+local near = Backup:Set()
+suite.check("one close behind is still the backup", near and near.two.link == "item:23" and not near.beats
+    and near.percent > -Backup.TOO_FAR and Backup:InSet("item:23"), near and near.percent)
+suite.check("and the far one is still not kept", not Backup:InSet("item:22"))
+-- The pair is in the bags and a poor weapon is worn alone: the two-hander
+-- is far behind the pair, but better than what is in hand.
+ITEMS["item:24"] = { loc = "INVTYPE_WEAPON", class = WEAPON, subclass = AXE1H, stats = Melee(0, 3) }
+env.worn[16], env.worn[17] = "item:24", nil
+env.bags[0] = { [1] = "item:22", [2] = "item:20", [3] = "item:21", [4] = false }
+Fresh()
+local lone = Backup:Set()
+suite.check("better than the lone weapon worn: kept", lone and lone.beatsWorn
+    and lone.percent < -Backup.TOO_FAR and Backup:InSet("item:22"), lone and lone.percent)
+Backup:SetOn(false)
+_G.UnitGUID = nil
 
 suite.done()

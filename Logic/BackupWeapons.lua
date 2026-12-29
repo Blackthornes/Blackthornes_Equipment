@@ -6,7 +6,8 @@
 -- Nothing is picked or saved by the player. While a two-hander is worn,
 -- the backup set is the best main hand and the best off hand the character
 -- owns (the carried bags, and its bank as last seen open); while a pair is
--- worn, it is the best two-hander owned. Only gear that can be worn now
+-- worn, it is the best two-hander owned, unless that is far behind the pair
+-- (`Backup.TOO_FAR`). Only gear that can be worn now
 -- counts (no level, training or weapon skill to wait on). Main Spec only.
 --
 -- What it fixes for everyone, with no switch (a wrong number):
@@ -43,6 +44,10 @@ local KEEP = 3
 local PARTIAL_WAIT = 2
 -- Within this many percent counts as the same, as Compare has it.
 local SAME_WITHIN = 1
+-- A two-hander this many percent or more behind the pair worn is no backup.
+-- The pair is not held to it: a poor pair can hold one good piece that
+-- wants a better partner.
+Backup.TOO_FAR = 25
 
 local MAIN_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
 local OFF_LOCS = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFHAND = true }
@@ -340,6 +345,11 @@ function Backup:SetNow()
     end
     -- Better than the lone weapon worn, though a pair owned beats it.
     set.beatsWorn = worn.alone ~= nil and set.score > worn.alone
+    -- The best two-hander owned can still be a poor one: with the switch on
+    -- it was kept for good, however far behind.
+    if set.mode == "two" and not set.beatsWorn and set.percent and set.percent <= -Backup.TOO_FAR then
+        return nil
+    end
     return set
 end
 

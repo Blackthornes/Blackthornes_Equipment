@@ -4125,6 +4125,14 @@ beats their staff. `Logic/BackupWeapons.lua` (a new file, full restart).
   two-hander from the sell coin while it still beats the lone weapon. Off
   hand misses and Dual Wield Specialization are not counted. Tested in
   `tools/test_twohandvspair.lua`.
+- **A two-hander far behind is no backup** (2026-12-29). With the switch on,
+  the best two-hander owned was kept however poor it was. While a pair is
+  worn, one 25% or more behind it (`Backup.TOO_FAR`) is no backup set:
+  `Backup:Set` is nil, so no swords, no "Kept" line, no `backup` for Butler,
+  and My Gear says there is no two-hander to switch to. One that beats the
+  lone weapon worn is still kept, and so is Off Spec gear. A pair kept while
+  a two-hander is worn has no such limit. Tested in
+  `tools/test_backupdual.lua`.
 - **Shown on My Gear and marked in the bags** (the owner said build it from
   `equipment-backup-set-shown`, 2026-11-27; his tap covers the mockup's
   words). With "Backup Weapon Set:" ticked: a strip under the figure or the
