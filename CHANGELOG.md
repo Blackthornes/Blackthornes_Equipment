@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.20.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The percent for an off hand weapon shows the real gain or loss. It was too small before.
+- **Fix.** With Backup Weapon Set on and two weapons worn, a two-hander 25% or more behind them is no longer kept for your backup set.
+
 ## 2.20.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

@@ -23,6 +23,12 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.20.1
+
+Fixes and changes:
+- The percent for an off hand weapon shows the real gain or loss. It was too small before.
+- With Backup Weapon Set on and two weapons worn, a two-hander 25% or more behind them is no longer kept for your backup set.
+
 ## 2.20.0
 
 - Weapon Tooltips: When your spec can hold two weapons and you have no two-hander on, a one-hander's tooltip names the hand, like "Fury, Main Hand:" and "Fury, Off Hand:". A One-Hand weapon has a line for each hand it fits.
