@@ -66,9 +66,6 @@ Alts.BAGS = { 0, 1, 2, 3, 4 }
 -- Every slot a judged item can go in.
 local WORN_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
 
--- Closer than this, in percent, is no upgrade (as Compare's SAME_WITHIN).
-local SAME_WITHIN = 1
-
 local Call, Text = ns.Read, ns.Plain
 
 function Alts.PlayerGUID()
@@ -460,7 +457,8 @@ end
 
 --- The weaker score of what a character wears where this item would go,
 --- by the note's worn gear (Compare:Against for the character playing).
--- @return against, empty, equipped, unknown, loading
+-- @return against, empty, equipped, unknown, loading, cut (how much of
+--         `against` is the new weapon's own half, lost in the off hand)
 local OFF_WEAPONS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true }
 local function Against(note, link, info, weights)
     local slots = Compare.SLOTS[info.equipLoc]
@@ -496,7 +494,7 @@ local function Against(note, link, info, weights)
         end
     end
 
-    local weakest, empty = nil, true
+    local weakest, empty, cut = nil, true, 0
     for _, slot in ipairs(slots) do
         if worn[slot] == link then return 0, false, true end
         local score, none = Score(slot)
@@ -514,20 +512,22 @@ local function Against(note, link, info, weights)
     end
     if slots[1] == 17 and Kind(16) == "INVTYPE_2HWEAPON" then
         empty = false
-        weakest = (Score(16)) + Compare:OffHandCut(link, weights)
+        cut = Compare:OffHandCut(link, weights)
+        weakest = (Score(16)) + cut
     elseif slots[#slots] == 17 and OFF_WEAPONS[Kind(17) or ""] then
         -- In the off hand's place both count at half their damage (the cut
         -- is 0 for a shield or a held item).
         weakest = nil
         for _, slot in ipairs(slots) do
-            local score = Score(slot)
+            local score, half = Score(slot), 0
             if slot == 17 then
-                score = score - Compare:OffHandCut(worn[17], weights) + Compare:OffHandCut(link, weights)
+                half = Compare:OffHandCut(link, weights)
+                score = score - Compare:OffHandCut(worn[17], weights) + half
             end
-            if not weakest or score < weakest then weakest = score end
+            if not weakest or score < weakest then weakest, cut = score, half end
         end
     end
-    return weakest or 0, empty, false, unknown, loading
+    return weakest or 0, empty, false, unknown, loading, cut
 end
 
 --- How one item does for one character's note: nil when it is no upgrade
@@ -570,7 +570,7 @@ function Alts:Judge(note, link)
     local score = Compare:ScoreOf(link, weights)
     if not score then return nil, not Items:Whole(link) end
     if score <= 0 then return nil end
-    local against, empty, equipped, unknown, loading = Against(note, link, info, weights)
+    local against, empty, equipped, unknown, loading, cut = Against(note, link, info, weights)
     if equipped then return nil end
     if unknown then return nil, loading end
 
@@ -578,14 +578,10 @@ function Alts:Judge(note, link)
     local needs = math.max(info.minLevel or 0, fromLevel or 0)
     if needs > (note.level or 0) then result.level = needs end
     if empty then return result end
-    if against > 0 then
-        local percent = (score - against) / against * 100
-        if percent < SAME_WITHIN then return nil end
-        result.gain = math.floor(percent + 0.5)
-        return result
-    end
-    if score > against then return result end
-    return nil
+    local verdict, percent = Compare.VerdictLess(score, against, false, cut)
+    if verdict ~= "upgrade" then return nil end
+    result.gain = percent and math.floor(percent + 0.5) or nil
+    return result
 end
 
 --- Is `a` the better answer of the two? Worn now beats waiting on a level,

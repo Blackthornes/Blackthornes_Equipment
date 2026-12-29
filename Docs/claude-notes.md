@@ -4197,6 +4197,12 @@ fits, Main Hand first.
   `INVTYPE_WEAPONOFFHAND`, so the words match the weapon's own hand line,
   with ours when the client has none.
 - Bag arrows, lists and `Compare:Judge` are unchanged: one verdict an item.
+- The off hand's percent is of what the worn weapon gives there, at half its
+  damage. `Compare:Against` keeps the new weapon's lost half in the score to
+  beat and gives it back as its eighth return (`cut`); `Compare.VerdictLess`
+  takes it off both sides before the percent. `Alts:Judge` does the same.
+  `result.score` and `result.against` still hold it, so a gain (their
+  difference) is right, but never work a percent out from the two.
 - Tested in `tools/test_bothhands.lua`.
 
 ## Settings switches (2026-11-29)

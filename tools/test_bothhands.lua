@@ -88,34 +88,34 @@ end
 
 -- 1.
 Off(nil)
-Is("a One-Hand weapon has a line for each hand", "Fury, Main Hand: Upgrade, +58% / Fury, Off Hand: Upgrade, +11%",
+Is("a One-Hand weapon has a line for each hand", "Fury, Main Hand: Upgrade, +58% / Fury, Off Hand: Upgrade, +25%",
     "item:1", MAIN, PLAIN_OFF)
-Is("better in one hand and worse in the other", "Fury, Main Hand: Upgrade, +58% / Fury, Off Hand: Worse, -5%",
+Is("better in one hand and worse in the other", "Fury, Main Hand: Upgrade, +58% / Fury, Off Hand: Worse, -9%",
     "item:1", MAIN, STRONG_OFF)
-Is("worse in both", "Fury, Main Hand: Worse, -99% / Fury, Off Hand: Worse, -98%", "item:10", MAIN, PLAIN_OFF)
+Is("worse in both", "Fury, Main Hand: Worse, -99% / Fury, Off Hand: Worse, -99%", "item:10", MAIN, PLAIN_OFF)
 Is("a Main Hand weapon has its one line", "Fury, Main Hand: Upgrade, +58%", "item:2", MAIN, PLAIN_OFF)
-Is("an Off Hand weapon has its one line", "Fury, Off Hand: Upgrade, +11%", "item:7", MAIN, PLAIN_OFF)
+Is("an Off Hand weapon has its one line", "Fury, Off Hand: Upgrade, +25%", "item:7", MAIN, PLAIN_OFF)
 Is("beside a worn shield it only fits the main hand", "Fury, Main Hand: Upgrade, +58%", "item:1", MAIN, "item:9")
 Is("one to wear later says so for each hand",
-    "Fury, Main Hand: Upgrade at level 30, +58% / Fury, Off Hand: Upgrade at level 30, +11%", "item:8", MAIN, PLAIN_OFF)
+    "Fury, Main Hand: Upgrade at level 30, +58% / Fury, Off Hand: Upgrade at level 30, +25%", "item:8", MAIN, PLAIN_OFF)
 local lines = Lines("item:1", MAIN, STRONG_OFF)
 suite.check("each answer keeps its color", lines[1][2] == "upgrade" and lines[2][2] == "downgrade")
 suite.check("both go at the tooltip's bottom", lines[1].bottom and lines[2].bottom)
 
 -- 2 and 3.
 Off("arms")
-Is("the Off Spec names its hands too", "Fury, Main Hand: +58% / Fury, Off Hand: Worse, -5%"
-    .. " / Arms, Main Hand: +60% / Arms, Off Hand: Worse, -2%", "item:1", MAIN, STRONG_OFF)
+Is("the Off Spec names its hands too", "Fury, Main Hand: +58% / Fury, Off Hand: Worse, -9%"
+    .. " / Arms, Main Hand: +60% / Arms, Off Hand: Worse, -3%", "item:1", MAIN, STRONG_OFF)
 lines = Lines("item:1", MAIN, STRONG_OFF)
 suite.check("the Off Spec's better answer stays blue",
     lines[1][2] == "upgrade" and lines[3][2] == "offspec" and lines[4][2] == "downgrade")
 ITEMS["item:11"] = Weapon("2HWEAPON", 80, nil, MACE2H)
 env.bags = { [0] = { "item:11" } }
 Is("an Off Spec whose own weapon is a two-hander keeps its plain line",
-    "Fury, Main Hand: +58% / Fury, Off Hand: +11% / Arms: Worse, -80%", "item:1", MAIN, PLAIN_OFF)
+    "Fury, Main Hand: +58% / Fury, Off Hand: +25% / Arms: Worse, -80%", "item:1", MAIN, PLAIN_OFF)
 env.bags = { [0] = {} }
 Off("prot")
-Is("a spec with a shield keeps its plain line", "Fury, Main Hand: +58% / Fury, Off Hand: +11% / Protection: +53%",
+Is("a spec with a shield keeps its plain line", "Fury, Main Hand: +58% / Fury, Off Hand: +25% / Protection: +53%",
     "item:1", MAIN, PLAIN_OFF)
 
 -- 4.
@@ -140,7 +140,7 @@ ns.WeaponSkills.Untrained, ns.WeaponSkills.IsHidden = hidden, isHidden
 
 -- 5.
 Is("a worn weapon says nothing", "", "item:1", "item:1", PLAIN_OFF)
-Is("a second copy of the main hand has the off hand only", "Fury, Off Hand: Upgrade, +11%",
+Is("a second copy of the main hand has the off hand only", "Fury, Off Hand: Upgrade, +25%",
     "item:1", "item:1", PLAIN_OFF, true)
 Is("a second copy of the off hand has the main hand only", "Fury, Main Hand: Upgrade, +24%",
     PLAIN_OFF, MAIN, PLAIN_OFF, true)
@@ -178,7 +178,7 @@ suite.check("the bag arrow still has one verdict, for the hand that gains most",
 
 -- 8.
 _G.INVTYPE_WEAPONMAINHAND, _G.INVTYPE_WEAPONOFFHAND = "Game Main", "Game Off"
-Is("the hands are named in the game's own words", "Fury, Game Main: Upgrade, +58% / Fury, Game Off: Upgrade, +11%",
+Is("the hands are named in the game's own words", "Fury, Game Main: Upgrade, +58% / Fury, Game Off: Upgrade, +25%",
     "item:1", MAIN, PLAIN_OFF)
 _G.INVTYPE_WEAPONMAINHAND, _G.INVTYPE_WEAPONOFFHAND = nil, nil
 for _, entry in ipairs({
