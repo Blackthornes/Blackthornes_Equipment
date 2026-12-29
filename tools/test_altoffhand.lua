@@ -61,6 +61,12 @@ judged = Alts:Judge(note, "item:7")
 suite.check("a shield beats the worn off-hand axe at half its damage", judged ~= nil and judged.gain == 50,
     judged and tostring(judged.gain))
 
+-- Twice the weapon is +100% in the off hand (2026-12-28).
+ITEMS["item:10"] = { loc = "INVTYPE_WEAPONOFFHAND", class = WEAPON, subclass = AXE1H, stats = W(0, 120) }
+judged = Alts:Judge(note, "item:10")
+suite.check("twice the off-hand axe is +100% for the alt", judged ~= nil and judged.gain == 100,
+    judged and tostring(judged.gain))
+
 -- A two-hander has the whole pair to beat, the off hand's half too.
 note.worn = { [16] = "item:5", [17] = "item:4" }
 local mainScore = Compare:ScoreOf("item:5", weights)

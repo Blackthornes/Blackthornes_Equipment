@@ -40,4 +40,38 @@ suite.check("a dagger better in every way is still an off-hand upgrade",
     result and result.verdict == "upgrade" and result.slot == 17,
     result and (tostring(result.verdict) .. " " .. tostring(result.slot)))
 
+-- The percent is of what the worn weapon gives in the off hand (a player's
+-- report, 2026-12-28). The new weapon's lost half was added to the score to
+-- beat instead, so twice the weapon read +33% in the off hand.
+ITEMS["item:2"].stats, ITEMS["item:3"].stats = W(0, 10), W(0, 20)
+Compare:ForgetScores(); ns.Items.ForgetStats()
+local function Percent(link, hand)
+    local judged = Compare:Judge(link, hand)
+    return judged and judged.slot == hand and judged.percent and math.floor(judged.percent + 0.5)
+end
+suite.check("twice the damage in the off hand is +100%", Percent("item:3", 17) == 100, Percent("item:3", 17))
+env.worn[16] = "item:2"
+env.worn[17] = "item:4"
+suite.check("the main hand's percent is as before", Percent("item:3", 16) == 100, Percent("item:3", 16))
+env.worn[16], env.worn[17] = "item:1", "item:3"
+suite.check("half the damage in the off hand is -50%", Percent("item:2", 17) == -50, Percent("item:2", 17))
+
+-- Beside a held item, and an off-hand weapon beside a two-hander, too.
+local function Agility(dps) return dps * perDps / Weights.WeightOf("agility", weights, false) end
+ITEMS["item:5"] = { loc = "INVTYPE_HOLDABLE", class = 4, subclass = 0, stats = { ITEM_MOD_AGILITY_SHORT = Agility(5) } }
+ITEMS["item:6"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = 10, stats = { ITEM_MOD_AGILITY_SHORT = Agility(20) } }
+ITEMS["item:7"] = { loc = "INVTYPE_WEAPONOFFHAND", class = WEAPON, subclass = DAGGER, stats = W(0, 20) }
+env.worn[17] = "item:5"
+suite.check("in a held item's place it counts at half", Percent("item:3", 17) == 100, Percent("item:3", 17))
+env.worn[16], env.worn[17] = "item:6", nil
+suite.check("against a two-hander it counts at half", Percent("item:7", 17) == -50, Percent("item:7", 17))
+
+-- A held item with no stats leaves nothing to measure against.
+ITEMS["item:5"].stats = { ITEM_MOD_AGILITY_SHORT = 0 }
+Compare:ForgetScores(); ns.Items.ForgetStats()
+env.worn[16], env.worn[17] = "item:1", "item:5"
+local bare = Compare:Judge("item:3", 17)
+suite.check("over a held item worth nothing it is better, with no percent",
+    bare == nil or (bare.verdict == "upgrade" and bare.percent == nil), bare and tostring(bare.percent))
+
 suite.done()

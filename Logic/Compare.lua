@@ -357,11 +357,13 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
 
     local weakest, weakestSlot, empty = nil, slots[1], true
     local wornHit, wornValue = 0, 0
+    -- What the score to beat holds of the new weapon's own lost half.
+    local cut = 0
     for _, slot in ipairs(slots) do
         local worn = Items:Equipped(slot)
         if worn == link then return 0, false, true, slot, 0, 0 end
 
-        local score, hit, value = 0, 0, 0
+        local score, hit, value, half = 0, 0, 0, 0
         if worn then
             empty = false
             score, hit, value = self:ScoreOf(worn, weights)
@@ -371,8 +373,9 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
             if not score then return nil end
             -- Put in place of a held item, this weapon deals half its
             -- damage, so the held item has that half to beat as well.
+            if slot == 17 then half = self:OffHandCut(link, weights) end
             if slot == 17 and heldInOffHand then
-                score = score + self:OffHandCut(link, weights)
+                score = score + half
             elseif slot == 17 then
                 -- A weapon in the off hand deals half its damage there, the
                 -- one worn and the new one alike. At full damage a weapon
@@ -381,11 +384,11 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
                 -- 2026-12-15); a better shield or held item read as a
                 -- downgrade (fresh review, 2026-12-22). OffHandCut is 0 for
                 -- anything but a weapon.
-                score = score - self:OffHandCut(worn, weights) + self:OffHandCut(link, weights)
+                score = score - self:OffHandCut(worn, weights) + half
             end
         end
         if not weakest or score < weakest then
-            weakest, weakestSlot, wornHit, wornValue = score, slot, hit or 0, value or 0
+            weakest, weakestSlot, wornHit, wornValue, cut = score, slot, hit or 0, value or 0, half
         end
     end
 
@@ -430,14 +433,17 @@ function Compare:Against(link, equipLoc, weights, shieldTank, only)
             empty = false
             local score, hit, value = self:ScoreOf(mainHand, weights)
             if not score then return nil end
-            weakest, wornHit, wornValue = score + self:OffHandCut(link, weights), hit or 0, value or 0
+            cut = self:OffHandCut(link, weights)
+            weakest, wornHit, wornValue = score + cut, hit or 0, value or 0
         end
     end
 
     -- The fifth and sixth returns: the worn hit it would replace, and what
     -- that hit adds to the score to beat (for the hit cap). The seventh: the
     -- pair of one-handers it was weighed against, when not all of it is worn.
-    return weakest or 0, empty, false, weakestSlot, wornHit, wornValue, pair
+    -- The eighth: how much of the score to beat is the new weapon's own half,
+    -- lost in the off hand. It comes off both sides for the percent (Judge).
+    return weakest or 0, empty, false, weakestSlot, wornHit, wornValue, pair, cut
 end
 
 --- Every slot a swap would empty: a two-hander empties the off hand too,
@@ -521,6 +527,16 @@ function Compare.Verdict(score, against, empty)
     local percent = (score - against) / against * 100
     if math.abs(percent) < SAME_WITHIN then return "same", percent end
     return percent > 0 and "upgrade" or "downgrade", percent
+end
+
+--- Verdict with `cut` taken off both scores first: the half of its damage
+--- the new weapon loses in the off hand, when the score to beat holds it.
+function Compare.VerdictLess(score, against, empty, cut)
+    if not cut or cut == 0 then return Compare.Verdict(score, against, empty) end
+    against = against - cut
+    -- Nothing left but rounding is nothing to measure against.
+    if against < 1e-6 then against = 0 end
+    return Compare.Verdict(score - cut, against, empty)
 end
 
 --- The character playing is skipped for upgrades (Alts:SetSkipped, a
@@ -718,7 +734,8 @@ function Compare:Judge(link, only)
     local score, hit, hitValue = self:ScoreOf(link, weights)
     if not score then return nil end
 
-    local against, empty, equipped, slot, wornHit, wornValue, pair = self:Against(link, info.equipLoc, weights, shieldTank, only)
+    local against, empty, equipped, slot, wornHit, wornValue, pair, cut =
+        self:Against(link, info.equipLoc, weights, shieldTank, only)
     if against == nil then return nil end
     if equipped then
         local result = { className = class, specName = specName, slot = slot, verdict = "equipped" }
@@ -736,7 +753,10 @@ function Compare:Judge(link, only)
     local replaced = ReplacedSlots(info.equipLoc, slot, shieldTank)
     score, against, setChange = WithSets(link, replaced, weights, score, against)
 
-    local verdict, percent = Compare.Verdict(score, against, empty)
+    -- The percent is of what is worn alone: twice the weapon in the off hand
+    -- read +33%, not +100%, with the new one's lost half still in the score
+    -- to beat (2026-12-28).
+    local verdict, percent = Compare.VerdictLess(score, against, empty, cut)
     local result = {
         className = class, specName = specName, slot = slot, verdict = verdict,
         score = score, against = against, empty = empty, percent = percent, hitCapped = hitCapped,
