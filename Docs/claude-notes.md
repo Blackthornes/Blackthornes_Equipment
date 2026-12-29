@@ -4129,7 +4129,7 @@ beats their staff. `Logic/BackupWeapons.lua` (a new file, full restart).
   the best two-hander owned was kept however poor it was. While a pair is
   worn, one 25% or more behind it (`Backup.TOO_FAR`) is no backup set:
   `Backup:Set` is nil, so no swords, no "Kept" line, no `backup` for Butler,
-  and My Gear says there is no two-hander to switch to. One that beats the
+  and My Gear's strip hides (`Backup:Missing` is nil too). One that beats the
   lone weapon worn is still kept, and so is Off Spec gear. A pair kept while
   a two-hander is worn has no such limit. Tested in
   `tools/test_backupdual.lua`.

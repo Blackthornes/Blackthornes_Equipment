@@ -176,7 +176,12 @@ suite.check("far behind: not kept", not Backup:InSet("item:22"))
 local advice = ns.Butler:Advise("item:22", 0, 1)
 suite.check("Butler hears no backup, and that it is no use", advice and advice.backup == nil
     and advice.noUse == true, advice and tostring(advice.noUse))
-suite.check("My Gear has no backup set to show", Backup:Set() == nil and Backup:Missing() == "two")
+suite.check("My Gear has no backup set to show", Backup:Set() == nil)
+suite.check("nor says there is no two-hander, with one in the bags", Backup:Missing() == nil)
+env.bags[0][1] = false
+Fresh()
+suite.check("with none owned it does", Backup:Missing() == "two")
+env.bags[0][1] = "item:22"
 env.bags[0][2] = "item:23"
 Fresh()
 local near = Backup:Set()
