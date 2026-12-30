@@ -228,12 +228,18 @@ sets[ret] = nil
 Fire("EQUIPMENT_SETS_CHANGED")
 Fire("PLAYER_LEVEL_UP")
 suite.check("a deleted set is not made again at once", Calls() == "")
+GearSets.tried, GearSets.seen, GearSets.since = {}, {}, nil
+clock = clock + 100
+Fire("PLAYER_ENTERING_WORLD")
+Fire("PLAYER_LEVEL_UP")
+suite.check("nor after a /reload in the same gear", Calls() == "")
 Wear(PROT, { "item:1", "item:11", false, false, false, false })
 Calls()
 
 -- 4. The player's own set with our name.
 sets[91] = { name = "BT - Retribution", ids = {}, left = {} }
 GearSets.tried = {}
+ns.charDB.gearSetsMade.ret = nil
 Wear({ [16] = "item:1", [5] = "item:11" }, { "item:3", "item:4", "item:12", false, false, false })
 Fire("PLAYER_LEVEL_UP")
 suite.check("a player's set with our name is left alone", Calls() == "" and GearSets:IsOurs(91) == false)
@@ -327,6 +333,32 @@ do
     suite.check("one ring short is not", GearSets:Wearing() == nil)
     sets[95] = nil
     ns.charDB.gearSetsMade = kept
+end
+
+-- Two rings alike: one worn and one in the bags is not the whole set.
+do
+    ITEMS["item:30"] = { loc = "INVTYPE_FINGER", class = ARMOR, subclass = MISC, stats = Ret(20) }
+    ITEMS["item:31"] = { loc = "INVTYPE_FINGER", class = ARMOR, subclass = MISC, stats = Ret(1) }
+    local bags = { "item:3", "item:4", "item:12", "item:30", false, false }
+    Wear({ [16] = "item:1", [5] = "item:11", [11] = "item:31", [12] = "item:30" }, bags)
+    suite.check("the second ring waits in the bags: not saved", Calls() == "")
+    Wear({ [16] = "item:1", [5] = "item:11", [11] = "item:30", [12] = "item:31" }, bags)
+    suite.check("nor on the other finger", Calls() == "")
+    Wear({ [16] = "item:1", [5] = "item:11", [11] = "item:30", [12] = "item:30" },
+        { "item:3", "item:4", "item:12", "item:31", false, false })
+    got = Calls()
+    suite.check("both on, saved", got:find("BT - Retribution", 1, true) ~= nil, got)
+end
+
+-- The sets shown after Switch Gear's first look: it is told once.
+do
+    local told, changed = 0, ns.SwitchGear.Changed
+    ns.SwitchGear.Changed = function() told = told + 1 end
+    GearSets.wearing = nil
+    GearSets:Look()
+    GearSets:Look()
+    ns.SwitchGear.Changed = changed
+    suite.check("Switch Gear hears once that a set is on", told == 1 and GearSets.wearing == "main", tostring(told))
 end
 
 -- Off again.

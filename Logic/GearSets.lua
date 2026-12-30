@@ -9,7 +9,8 @@
 --
 -- Behind "BT Gear Sets:" (`gearSets`, account wide, off unless ticked).
 -- The sets made here are noted per character in `charDB.gearSetsMade`
--- ({ [spec key] = { id, name } }). Never rename either. A set not in
+-- ({ [spec key] = { id, name, sign } }, or { letGo } for one the player
+-- deleted or renamed, with the gear it held). Never rename either. A set not in
 -- that note is the player's own, whatever its name, and is never saved
 -- over, renamed or deleted. One of ours the player renamed becomes theirs.
 --
@@ -67,6 +68,12 @@ local function Now()
     return ok and now or 0
 end
 
+--- The note of the sets made here, empty until the first one is.
+local function Made()
+    local db = ns.charDB
+    return type(db) == "table" and type(db.gearSetsMade) == "table" and db.gearSetsMade or {}
+end
+
 --- The switch.
 function GearSets:IsOn()
     return type(ns.db) == "table" and ns.db.gearSets == true
@@ -75,6 +82,10 @@ end
 function GearSets:SetOn(on)
     if type(ns.db) ~= "table" then return end
     ns.db.gearSets = on and true or nil
+    -- Switched on by hand: a set deleted earlier is wanted again.
+    for spec, note in pairs(Made()) do
+        if on and type(note) == "table" and note.letGo then Made()[spec] = nil end
+    end
     self.said, self.tried = nil, {}
     -- Off, our sets count as any other for Butler; on, they are ours again.
     self:TellButler()
@@ -84,12 +95,6 @@ end
 --------------------------------------------------------------------------------
 -- Which sets are ours
 --------------------------------------------------------------------------------
-
---- The note of the sets made here, empty until the first one is.
-local function Made()
-    local db = ns.charDB
-    return type(db) == "table" and type(db.gearSetsMade) == "table" and db.gearSetsMade or {}
-end
 
 --- The first `most` letters, never cutting one in half.
 local function Letters(text, most)
@@ -180,18 +185,27 @@ local function AllOn(target, worn, other)
         local key = worn[slot] and Items.SteadyKey(worn[slot])
         if key then counts[key] = (counts[key] or 0) + 1 end
     end
+    -- Each piece in its own slot first, so of two alike each counts once.
+    local here = {}
+    for slot = 1, 19 do
+        local key = target[slot] and worn[slot] and Items.SteadyKey(target[slot])
+        if key and Items.SteadyKey(worn[slot]) == key then
+            here[slot] = true
+            counts[key] = counts[key] - 1
+        end
+    end
     local on, banked = 0, 0
     for slot = 1, 19 do
         local want = slot ~= SHIRT and slot ~= TABARD and target[slot] or nil
         local key = want and Items.SteadyKey(want)
         if key then
-            local here = worn[slot] and Items.SteadyKey(worn[slot]) == key
             local partner = PAIR_OF[slot]
-            if not here and partner and worn[partner] and Items.SteadyKey(worn[partner]) == key then
-                here = counts[key] > 0
-            end
-            if here then
+            if not here[slot] and partner and worn[partner] and Items.SteadyKey(worn[partner]) == key
+                and counts[key] > 0 then
+                here[slot] = true
                 counts[key] = counts[key] - 1
+            end
+            if here[slot] then
                 on = on + 1
             else
                 banked = banked + 1
@@ -297,7 +311,11 @@ local function Save(entry, worn)
 
     -- A set of ours the game has not shown yet: right after a login its sets
     -- may still be on the way, and a second one must not be made.
-    if made[entry.spec] and Now() - (GearSets.since or 0) < GearSets.WAIT then return end
+    local note = made[entry.spec]
+    -- The player deleted or renamed it in this gear: made again once the
+    -- gear changes.
+    if note and note.letGo == sign then return end
+    if note and not note.letGo and Now() - (GearSets.since or 0) < GearSets.WAIT then return end
 
     local name = GearSets.NameFor(entry.name)
     if Client("GetEquipmentSetID", name) ~= nil then
@@ -327,21 +345,20 @@ function GearSets:NoteNew()
     for spec, note in pairs(made) do
         if type(note) ~= "table" then
             made[spec] = nil
-        elseif note.id == nil then
+        elseif note.id == nil and not note.letGo then
             note.id = Client("GetEquipmentSetID", note.name)
             if note.id ~= nil then
                 self.seen[note.id] = true
             elseif not (self.making == note.name and Now() - (self.madeAt or 0) < GearSets.WAIT) then
                 made[spec] = nil
             end
-        elseif not OurSet(spec) and self.seen[note.id] then
+        elseif note.id ~= nil and not OurSet(spec) and self.seen[note.id] then
             self.seen[note.id] = nil
-            self.tried[spec] = note.sign
-            made[spec] = nil
+            made[spec] = { letGo = note.sign }
         end
     end
     local waiting = false
-    for _, note in pairs(made) do waiting = waiting or note.id == nil end
+    for _, note in pairs(made) do waiting = waiting or (note.id == nil and not note.letGo) end
     if not waiting then self.making = nil end
 end
 
@@ -353,6 +370,14 @@ function GearSets:Look()
     -- Switch Gear asks for a look when it is done.
     if ns.SwitchGear and ns.SwitchGear:Busy() then return end
     self:NoteNew()
+    -- Switch Gear leans on which set is on. The game can show the sets after
+    -- its first look, so tell it when the answer changes.
+    local wearing = self:Wearing()
+    if wearing ~= self.wearing then
+        self.wearing = wearing
+        if ns.OffSpec then ns.OffSpec:Forget() end
+        if ns.SwitchGear then ns.SwitchGear:Changed() end
+    end
     -- A set asked for that has not come yet.
     if self.making then return end
     -- An outfit made while gear was loading is kept a moment: make it again.
