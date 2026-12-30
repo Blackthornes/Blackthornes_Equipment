@@ -3690,6 +3690,27 @@ lists show upgrades for both.
   Dungeons keep their "Main Spec:" and "Off Spec:" pickers. Tested in
   `tools/test_offspec.lua`.
 
+- **Switch Gear follows what is on, at once** (2026-12-30):
+  - A weapon wanted in one hand and held in the other is a step
+    (`step.hand`). Before, only carried pieces counted: a Fury pair whose
+    off hand is Protection's main hand put on the shield alone, and the
+    button still offered Protection.
+  - Pieces go on together; the hands take turns (`HandReady`). `Next` runs
+    again on the game's own events, with `SETTLE` as the fallback. A piece
+    is tried `TRIES` times. The "this will bind" box holds the rest and is
+    raised once. Ten pieces: 3.6 s before, 0.3 s after (fake game, 0.15 s
+    server).
+  - `cutShort` keeps `swapBack` when a swap ended with pieces left.
+  - With one hand noted, `MainTarget` takes the other from the Main Spec's
+    outfit.
+  - `ns.OnWornMoved(owner, fn)` hears every gear change.
+    `PLAYER_EQUIPMENT_CHANGED` through `ns.RegisterEvent` is passed over
+    when `Items:WornSignature` reads the same, which it does for the Main
+    Spec's gear put back by hand (the stand-ins answered with it already).
+  - My Gear draws the new gear from the last scan (`MyGear:WornSoon`), not
+    after the next scan.
+  - Tested in `tools/test_switchgearhands.lua`.
+
 ## Quests needed first (2026-11-25)
 
 The owner found two Upgrade Quest gaps in Ashenvale: Tideress drops the
