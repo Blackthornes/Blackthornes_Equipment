@@ -262,6 +262,19 @@ local stray
 for slot in pairs(ARMOR_SLOTS) do if env.worn[slot] ~= "item:" .. (100 + slot) then stray = slot end end
 suite.check("and every piece comes back", stray == nil and Hands() == AXE .. "/" .. HAMMER, tostring(stray) .. Hands())
 
+-- A fight starts with the box up.
+Dress({ [16] = AXE, [17] = HAMMER }, { SHIELD })
+binds[SHIELD] = true
+SwitchGear:Go()
+Run(0.2)
+fight = true
+Run(1)
+suite.check("a fight puts the piece on the cursor back", held == nil and SwitchGear.waiting == "off")
+popup, binds, fight = false, {}, false
+SwitchGear:FightOver()
+Run(2)
+suite.check("and the set goes on after it", Hands() == HAMMER .. "/" .. SHIELD, Hands())
+
 -- A level-up between the two swaps writes another level into every link.
 local function AtLevel(link, level) return link .. "::::::::" .. level .. ":1491:::::::::" end
 for _, level in ipairs({ 22, 23 }) do
@@ -310,6 +323,12 @@ suite.check("then Fury, with no scan in", MyGear.switchGo:IsShown()
     and MyGear.switchGo.label:GetText() == "Put On Fury Gear", MyGear.switchGo.label:GetText())
 suite.check("the slots show what is worn", MyGear.slotButtons[16].link == HAMMER
     and MyGear.slotButtons[17].link == SHIELD, tostring(MyGear.slotButtons[16].link))
+-- The last piece lands in a fight: the button is back when it ends.
+SwitchGear.waiting = "off"
+SwitchGear:Changed()
+suite.check("the button waits out a fight", not MyGear.switchGo:IsShown())
+SwitchGear:FightOver()
+suite.check("and is back after it", MyGear.switchGo:IsShown())
 -- The same gear put back by hand.
 env.worn[16], env.worn[17], env.bags[0][1], env.bags[0][2] = AXE, HAMMER, SHIELD, false
 fire(frame, "PLAYER_EQUIPMENT_CHANGED", 16)

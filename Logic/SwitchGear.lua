@@ -517,7 +517,10 @@ function SwitchGear:Next(again)
     self.queue = left
     if not open then return self:Finish() end
     if InCombat() then
-        -- A fight began mid-swap: the rest waits for its end.
+        -- A fight began mid-swap: the rest waits for its end. A piece still
+        -- on the cursor goes back, and its box is asked again after.
+        local clear = rawget(_G, "ClearCursor")
+        if self.box and CursorHolds() and type(clear) == "function" then pcall(clear) end
         self.waiting, self.queue, self.box = self.going, nil, nil
         self:Changed()
         return
@@ -592,6 +595,9 @@ function SwitchGear:FightOver()
     self.resuming = true
     pcall(self.Go, self, want)
     self.resuming = nil
+    -- The last piece may have landed in the fight: nothing is left to do,
+    -- but the button still says it waits.
+    self:Changed()
 end
 
 --- Something changed that the button shows.
