@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.21.0
+
+For WoW: Forever (interface 16001). Restart the game fully after updating.
+
+- **BT Gear Sets:** Saves your best gear as a gear set on the character sheet when you wear it. Your Main Spec and your Off Spec each get one, named like "BT - Fury". Gear sets you made yourself are left alone. It is on the Gear page in Settings, and starts off.
+- **Fix.** The Put On Gear button on My Gear puts on the whole set in one press. A weapon that had to move to your other hand was left behind before.
+- **Fix.** The pieces go on together. A piece that fails to go on is tried again.
+- **Fix.** The button and the gear slots on My Gear change as soon as your gear does, for pieces you swap by hand too.
+
 ## 2.20.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
