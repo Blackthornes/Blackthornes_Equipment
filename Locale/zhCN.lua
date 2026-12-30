@@ -1330,6 +1330,10 @@ L["Their gear rating: %s. Yours: %s."] = "对方的装备评价：%s。你的：
 
 -- Backup weapon set (Logic/BackupWeapons.lua)
 L["Backup Weapon Set:"] = "备用武器："
+L["BT Gear Sets:"] = "BT 套装："
+L["Saves each spec's best gear as a gear set when you wear it."] = "穿上某个专精的最佳装备时，将其保存为装备方案。"
+L["You already have a gear set named %s. Rename it so Equipment can save its own."] = "你已经有一个名为“%s”的装备方案。请将它改名，Equipment 才能保存自己的方案。"
+L["Your gear sets are full. Delete one to make room for %s."] = "你的装备方案已满。删除一个，为“%s”腾出位置。"
 L["Keeps your best one-hander and off hand in mind while you use a two-hander, or your best two-hander while you use a pair. Shows a card on My Gear and tells you when the other set wins."] = "在你使用双手武器时，记住你最好的单手武器和副手；在你使用一对武器时，记住你最好的双手武器。在我的装备里显示一张卡片，并在另一套更好时告诉你。"
 L["Your Two-Hander:"] = "你的双手武器："
 L["Your Pair:"] = "你的一对："

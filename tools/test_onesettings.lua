@@ -150,7 +150,7 @@ local keys = {}
 for _, page in ipairs(entry.pages or {}) do keys[#keys + 1] = page.key end
 suite.check("Equipment lists its five pages", table.concat(keys, " ") == "gear weights quest characters panels",
     table.concat(keys, " "))
-local last = { gear = "Backup Weapon Set:", quest = "Hide Game's Tracker:", panels = "Upgrade Quest:" }
+local last = { gear = "BT Gear Sets:", quest = "Hide Game's Tracker:", panels = "Upgrade Quest:" }
 local onPage = {}
 for _, key in ipairs(keys) do
     Window:ShowPage("equipment", key)

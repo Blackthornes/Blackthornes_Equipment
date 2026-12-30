@@ -157,7 +157,7 @@ end
 SettingsUI.SETTING_KEYS = {
     "altTooltipLine", "arrowBy", "arrowCorpse", "arrowDanger", "arrowRoute", "arrowTeleports", "arrowTrail", "autoEquip", "backupWeapons", "bagArrows", "bagSellCoins",
     "classTraining", "enchantTooltip", "finderAhead",
-    "finderGetNow", "finderScale", "finderShow", "finderZoneOnly",
+    "finderGetNow", "finderScale", "finderShow", "finderZoneOnly", "gearSets",
     "hideQuestTracker", "huntsSeeThrough", "levelUpCard", "mapPins", "otherPlayersGear", "questArrow", "questArrowSize",
     "questLevelsAbove", "questLogTrackedOnly", "questPanelOff", "questPanelSeeThrough", "questScale", "rewardButton",
     "settingsDescriptions", "showMyBags", "showMyCharacter", "showTracker", "slotUpgrades", "soloQuestsOnly",

@@ -349,13 +349,15 @@ local function Outfit(spec, only)
 end
 
 --- The outfit's piece in each slot, { [slot] = link or false }, or nil for
---- None. For the tests and the probe.
+--- None. A second answer, true, while one of the pieces is still loading.
+--- For BT Gear Sets, the tests and the probe.
 function OffSpec:Outfit()
     local key = self:Key()
     if not key then return nil end
     local made
-    self:Run(function() made = outfits[key] and outfits[key].slots end)
-    return made
+    self:Run(function() made = outfits[key] end)
+    if not made then return nil end
+    return made.slots, made.loading
 end
 
 --- The Main Spec's outfit, made the same way: the best piece owned for the
@@ -374,7 +376,8 @@ function OffSpec:MainOutfit()
         ns.Debug("offspec:", tostring(made))
         return nil
     end
-    return made and made.slots or nil
+    if not made then return nil end
+    return made.slots, made.loading
 end
 
 --- Is this carried link one of the outfit's pieces?

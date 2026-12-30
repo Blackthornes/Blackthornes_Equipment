@@ -1469,6 +1469,9 @@ function Weights:Changed()
         pcall(ns.UpgradeQuest.UpdateSoon, ns.UpgradeQuest)
     end
 
+    -- The BT gear sets follow the specs' best gear (Logic/GearSets.lua).
+    if ns.GearSets then pcall(ns.GearSets.LookSoon, ns.GearSets) end
+
     -- Tradeskills keeps its upgrade arrows per item until gear or talents
     -- change; tell it to ask again. Read only, inside a pcall, and nothing
     -- happens without Tradeskills. See CLAUDE.md.

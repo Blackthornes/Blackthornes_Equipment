@@ -199,7 +199,7 @@ end
 function SwitchGear:OffTarget()
     local OffSpec = ns.OffSpec
     if not (OffSpec and OffSpec:On()) then return nil end
-    return OffSpec:Outfit()
+    return (OffSpec:Outfit())
 end
 
 --- The way back: the pieces noted on the way there, while still carried,
@@ -410,6 +410,8 @@ end
 function SwitchGear:Changed()
     local MyGear = ns.MyGear
     if MyGear and MyGear.PaintSwitch then pcall(MyGear.PaintSwitch, MyGear) end
+    -- The gear just put on may be a BT gear set to save (Logic/GearSets.lua).
+    if ns.GearSets and not self:Busy() then pcall(ns.GearSets.LookSoon, ns.GearSets) end
 end
 
 --------------------------------------------------------------------------------

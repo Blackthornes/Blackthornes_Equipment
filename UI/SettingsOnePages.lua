@@ -244,6 +244,8 @@ function Page.gear(kit)
     kit:Switch(L["Ask at Dungeon Doors:"], L["Offers to put on your Off Spec gear."], OffKey("swapAtDoors"), Writes("swapAtDoors"))
     kit:Switch(L["Backup Weapon Set:"], L["Remembers your best other weapon setup."], OffKey("backupWeapons"),
         function(on) if ns.BackupWeapons then ns.BackupWeapons:SetOn(on) end end)
+    kit:Switch(L["BT Gear Sets:"], L["Saves each spec's best gear as a gear set when you wear it."], OffKey("gearSets"),
+        function(on) if ns.GearSets then ns.GearSets:SetOn(on) end end)
 end
 
 --------------------------------------------------------------------------------

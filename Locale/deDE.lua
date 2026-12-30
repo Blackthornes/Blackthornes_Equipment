@@ -1330,6 +1330,10 @@ L["Their gear rating: %s. Yours: %s."] = "Deren Ausrüstung: %s. Deine: %s."
 
 -- Backup weapon set (Logic/BackupWeapons.lua)
 L["Backup Weapon Set:"] = "Ersatzwaffen:"
+L["BT Gear Sets:"] = "BT-Ausrüstungssets:"
+L["Saves each spec's best gear as a gear set when you wear it."] = "Speichert die beste Ausrüstung jeder Spezialisierung als Set, wenn du sie trägst."
+L["You already have a gear set named %s. Rename it so Equipment can save its own."] = "Du hast schon ein Ausrüstungsset namens %s. Benenne es um, damit Equipment sein eigenes speichern kann."
+L["Your gear sets are full. Delete one to make room for %s."] = "Deine Ausrüstungssets sind voll. Lösche eins, um Platz für %s zu machen."
 L["Keeps your best one-hander and off hand in mind while you use a two-hander, or your best two-hander while you use a pair. Shows a card on My Gear and tells you when the other set wins."] = "Merkt sich deine beste Einhandwaffe und Schildhand, während du eine Zweihandwaffe nutzt, oder deine beste Zweihandwaffe, während du ein Paar nutzt. Zeigt eine Karte unter Meine Ausrüstung und sagt dir, wenn das andere Set besser ist."
 L["Your Two-Hander:"] = "Deine Zweihandwaffe:"
 L["Your Pair:"] = "Dein Paar:"
