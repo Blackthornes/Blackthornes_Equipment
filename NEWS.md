@@ -23,6 +23,15 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 2.21.0
+
+- BT Gear Sets: Saves your best gear as a gear set on the character sheet when you wear it. Your Main Spec and your Off Spec each get one, named like "BT - Fury". Gear sets you made yourself are left alone. It is on the Gear page in Settings, and starts off.
+
+Fixes and changes:
+- The Put On Gear button on My Gear puts on the whole set in one press. A weapon that had to move to your other hand was left behind before.
+- The pieces go on together. A piece that fails to go on is tried again.
+- The button and the gear slots on My Gear change as soon as your gear does, for pieces you swap by hand too.
+
 ## 2.20.1
 
 Fixes and changes:

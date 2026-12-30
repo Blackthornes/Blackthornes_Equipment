@@ -41,6 +41,7 @@ ns.ForeverVendors = {
     [12962] = { name = "Wik'Tar", zone = "Ashenvale", x = 11.8, y = 34, side = "H", items = { [6365] = { 901, 5, 10, true } } },
     [14740] = { name = "Katoom the Angler", zone = "The Hinterlands", x = 80.4, y = 81.4, side = "H", items = { [6365] = { 811, 5, 10, true } } },
     [28989] = { name = "Aemara", zone = "Alterac Mountains", x = 17.1, y = 71.4, side = "A", items = { [2504] = { 29, 1, 2, false }, [2505] = { 60, 1, 4, false }, [2506] = { 285, 3, 8, false }, [2507] = { 1751, 11, 16, false }, [3026] = { 3812, 16, 21, false }, [3027] = { 6349, 20, 25, false } } },
+    [230317] = { name = "Mokvar", zone = "Orgrimmar", x = 34.9, y = 38, side = "H", items = { [226775] = { 70652, 0, 65, false }, [226782] = { 72510, 0, 65, false }, [226788] = { 68795, 0, 65, false }, [226796] = { 70911, 0, 65, false } } },
     [242498] = { name = "Reagent Bot", zone = "Wetlands", x = 48.2, y = 56.4, side = "AH", items = { [2901] = { 10, 1, 4, false }, [5956] = { 18, 1, 1, false }, [6256] = { 23, 0, 1, false }, [7005] = { 10, 1, 4, false } } },
     [244512] = { name = "Ortak Lomgok", zone = "Mount Hyjal", x = 13, y = 52.8, side = "H", items = { [2947] = { 36, 1, 3, false }, [3111] = { 36, 1, 3, false } } },
     [247227] = { name = "Riley Peltskinner", zone = "Elwynn Forest", x = 46.9, y = 39.9, side = "A", items = { [7005] = { 10, 1, 4, false } } },
