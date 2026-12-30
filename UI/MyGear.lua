@@ -638,7 +638,7 @@ function MyGear:PaintSwitch()
             self.switchGo:SetText(L.Format("Put On %s Gear", state.go == "off" and offName or mainName))
         end
         if busy then
-            self.switchCount:SetText(L["They go on after the fight."])
+            self.switchCount:SetText(SwitchGear.waiting and L["They go on after the fight."] or "")
         elseif state.go then
             self.switchCount:SetText(count == 1 and L["1 piece will change"] or L.Format("%d pieces will change", count))
         else
@@ -2505,6 +2505,21 @@ function MyGear:RefreshSoon()
     end)
 end
 
+--- Gear went on or came off: the slots and Switch Gear's row follow at
+--- once, from the last scan. The new scan's gains come when it is in.
+function MyGear:WornSoon()
+    if self.wornPending or not (C_Timer and self:IsShown()) then return end
+    self.wornPending = true
+    C_Timer.After(0.1, function()
+        MyGear.wornPending = false
+        if not (MyGear:IsShown() and MyGear.lastFound) then return end
+        -- A swap under way draws once, when it is done.
+        if ns.SwitchGear and ns.SwitchGear.queue then return end
+        MyGear.bagsFor = nil
+        MyGear:Present(MyGear.lastFound)
+    end)
+end
+
 --- Draw again from what was read: a tag or a button changed, no gear did.
 function MyGear:Redraw()
     if self:IsShown() and self.state then self:PaintSide(self.state) end
@@ -2558,6 +2573,7 @@ function MyGear:OnEnable()
     for _, event in ipairs(EVENTS) do
         ns.RegisterEvent(self, event, self.RefreshSoon)
     end
+    ns.OnWornMoved(self, self.WornSoon)
     ns.RegisterEvent(self, "PLAYER_REGEN_DISABLED", function() MyGear:PaintSwap(true) end)
     ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", function() MyGear:PaintSwap(false) end)
     -- A stack growing or shrinking changes no upgrade; gear coming or

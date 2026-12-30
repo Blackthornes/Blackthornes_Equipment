@@ -445,7 +445,17 @@ local function Dispatch(list, event, ...)
     end
 end
 
+-- Told of every gear change, even one the check below passes over: with the
+-- Off Spec's gear on, the Main Spec's own gear stands in, so a swap back by
+-- hand reads as no change there.
+local wornMoves = {}
+
+function ns.OnWornMoved(owner, fn)
+    wornMoves[#wornMoves + 1] = { owner = owner, fn = fn }
+end
+
 local function DispatchChanged(list, event, ...)
+    if event == "PLAYER_EQUIPMENT_CHANGED" then Dispatch(wornMoves, event, ...) end
     if ns.NothingChanged(event) then return end
     Dispatch(list, event, ...)
 end
@@ -457,8 +467,7 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
     -- this event (Items.Scoped): the check below and each handler share it.
     local items = ns.Items
     if not (items and items.Open) then
-        if ns.NothingChanged(event) then return end
-        return Dispatch(list, event, ...)
+        return DispatchChanged(list, event, ...)
     end
     items.Open()
     local ok, err = pcall(DispatchChanged, list, event, ...)
