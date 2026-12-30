@@ -5883,7 +5883,7 @@ rename it).
   swap gear to save one. "Best gear" is the outfit Logic/OffSpec.lua makes
   (`Outfit`, `MainOutfit`; both now also answer whether gear is loading). A
   best piece left in the bank doesn't hold it up unless the other spec's
-  piece is in that slot.
+  piece is in that slot, but most of the best pieces must be on.
 - Ours are noted per character in `charDB.gearSetsMade` (`{ [spec] = { id,
   name, sign } }`, never rename). Any other set is the player's and is never
   saved, renamed or deleted, even with our name. One of ours the player
@@ -5899,7 +5899,9 @@ rename it).
   code, build 1.60.1.71619; saving from an addon is not yet seen in game.
 - `GearSets:LetsGo(setID, itemID)` is called by Butler (`Logic/Verdicts.lua`)
   and Tradeskills (`Logic/SisterKeeps.lua`): true for a piece one of our sets
-  still holds that neither spec wants now, so it no longer counts as kept.
+  still holds after a better one took its place, so it no longer counts as
+  kept. Never for a set whose spec is no longer the Main or Off Spec, or one
+  with a best piece in the bank.
   `TellButler` calls `BlackthornesButler.Verdicts:SetsChanged()` when the
   answers change. Keep both names stable; a change goes in all three repos.
 - Never call `GetItemLocations` (it closed the game on a Mac).

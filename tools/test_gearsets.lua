@@ -169,7 +169,6 @@ suite.check("with it", sets[ret].ids[5] == 11)
 -- 6.
 fighting = true
 sets[ret].ids[5] = 5
-GearSets.tried = {}
 Fire("PLAYER_LEVEL_UP")
 suite.check("nothing in a fight", Calls() == "")
 fighting = false
@@ -180,6 +179,31 @@ Wear({ [16] = "item:50", [5] = "item:11" }, { "item:1", "item:3", "item:4", "ite
 suite.check("nothing with a fishing pole", Calls() == "")
 Wear({ [16] = "item:1", [5] = "item:11" }, { "item:3", "item:4", "item:12", "item:10", false, false })
 suite.check("nothing new after it", Calls() == "")
+
+-- A set whose spec is no longer picked keeps all its pieces.
+local prot = ByName("BT - Protection")
+OffSpec:Set("none")
+Calls()
+suite.check("a set for a spec no longer picked lets nothing go",
+    GearSets:LetsGo(prot, 12) == false and GearSets:LetsGo(prot, 4) == false)
+OffSpec:Set("prot")
+Calls()
+
+-- Both sets in the bank and plain clothes on: neither set is saved over.
+ITEMS["item:60"] = { loc = "INVTYPE_CHEST", class = ARMOR, subclass = PLATE, stats = Ret(1) }
+ITEMS["item:61"] = { loc = "INVTYPE_2HWEAPON", class = WEAPON, subclass = 8, stats = Ret(1) }
+local guid = "Player-1-00000001"
+local keptGUID, keptNotes = ns.Alts.PlayerGUID, ns.Alts.Notes
+ns.Alts.PlayerGUID = function() return guid end
+ns.Alts.Notes = function() return { [guid] = { bank = { { link = "item:1" }, { link = "item:11" }, { link = "item:3" },
+    { link = "item:4" }, { link = "item:12" } } } } end
+Wear({ [16] = "item:61", [5] = "item:60" }, { false, false, false, false, false, false })
+got = Calls()
+suite.check("plain clothes are not saved over banked sets", got == "", got)
+suite.check("and nothing in them is let go", GearSets:LetsGo(ret, 10) == false)
+ns.Alts.PlayerGUID, ns.Alts.Notes = keptGUID, keptNotes
+Wear({ [16] = "item:1", [5] = "item:11" }, { "item:3", "item:4", "item:12", "item:10", false, false })
+Calls()
 
 -- Gear still loading: nothing is saved on a guess, and it looks again when
 -- the item comes.
@@ -231,6 +255,25 @@ late = false
 for _, set in pairs(sets) do set.hidden = nil end
 Fire("EQUIPMENT_SETS_CHANGED")
 suite.check("then known as ours", GearSets:IsOurs(ByName("BT - Retribution")) == true and Calls() == "")
+
+-- The same gear best for both specs, and the game slow: one set at a time,
+-- and both are ours.
+local keptSets, keptMade = sets, ns.charDB.gearSetsMade
+sets, ns.charDB.gearSetsMade, GearSets.tried, GearSets.seen = {}, nil, {}, {}
+late = true
+Wear({ [5] = "item:11" }, { false, false, false, false, false, false })
+Fire("PLAYER_LEVEL_UP")
+got = Calls()
+suite.check("one set is made at a time", got == "create BT - Retribution", got)
+late = false
+for _, set in pairs(sets) do set.hidden = nil end
+Fire("EQUIPMENT_SETS_CHANGED")
+got = Calls()
+suite.check("then the other, and both are ours", got == "create BT - Protection"
+    and GearSets:IsOurs(ByName("BT - Retribution")) and GearSets:IsOurs(ByName("BT - Protection")), got)
+sets, ns.charDB.gearSetsMade, GearSets.tried, GearSets.seen = keptSets, keptMade, {}, {}
+Wear({ [16] = "item:1", [5] = "item:11" }, { "item:3", "item:4", "item:12", false, false, false })
+Calls()
 
 -- After a login the game's sets can come late: no second one is made.
 for _, set in pairs(sets) do set.hidden = true end

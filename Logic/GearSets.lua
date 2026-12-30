@@ -172,13 +172,15 @@ end
 
 --- Is this spec's best gear on? A best piece that is neither worn nor
 --- carried (it is in the bank) is let be, unless the piece in its place is
---- the other spec's.
+--- the other spec's. Most of the best pieces must be on all the same, so
+--- plain clothes worn with a set in the bank are never saved over it.
 local function AllOn(target, worn, other)
     local counts = {}
     for slot = 1, 19 do
         local key = worn[slot] and Items.SteadyKey(worn[slot])
         if key then counts[key] = (counts[key] or 0) + 1 end
     end
+    local on, banked = 0, 0
     for slot = 1, 19 do
         local want = slot ~= SHIRT and slot ~= TABARD and target[slot] or nil
         local key = want and Items.SteadyKey(want)
@@ -190,7 +192,9 @@ local function AllOn(target, worn, other)
             end
             if here then
                 counts[key] = counts[key] - 1
+                on = on + 1
             else
+                banked = banked + 1
                 if (counts[key] or 0) > 0 then return false end
                 if ns.Wear and ns.Wear.Find(want) then return false end
                 if other and worn[slot] and Holds(other, worn[slot]) and not Holds(target, worn[slot]) then
@@ -199,7 +203,7 @@ local function AllOn(target, worn, other)
             end
         end
     end
-    return true
+    return on > banked
 end
 
 --- What is worn, { [slot] = link }, or nil when it can't all be read or a
@@ -278,7 +282,11 @@ local function Save(entry, worn)
     local id = OurSet(entry.spec)
     if id then
         local note = made[entry.spec]
-        if UpToDate(id, note, worn, sign) then return end
+        if UpToDate(id, note, worn, sign) then
+            -- The game took the save: other gear saved into it later is put right.
+            GearSets.tried[entry.spec] = nil
+            return
+        end
         -- A save the game did not take is not tried again and again.
         if GearSets.tried[entry.spec] == sign then return end
         GearSets.tried[entry.spec] = sign
@@ -358,6 +366,8 @@ function GearSets:Look()
     for index, entry in ipairs(specs) do
         local other = specs[3 - index]
         if AllOn(entry.target, worn, other and other.target) then Save(entry, worn) end
+        -- The game has yet to show the set just made: the other one waits.
+        if self.making then return end
     end
 end
 
@@ -394,34 +404,50 @@ function GearSets:Wearing()
     return main and "main" or "off"
 end
 
---- The items either spec wants, by ID, noted at each look. Butler keeps its
---- own list of what the sets hold, so it is told when this one changes.
+--- The items either spec wants, by ID, and the specs judged, noted at each
+--- look. Butler keeps its own list of what the sets hold, so it is told when
+--- this changes. A spec with a best piece in the bank lets nothing go: what
+--- stands in for that piece is still worn.
 function GearSets:Wants(specs)
-    local wants, list = {}, {}
+    local wants, judged, list = {}, {}, {}
     for _, entry in ipairs(specs) do
+        judged[entry.spec] = true
         for slot = 1, 19 do
             local link = entry.target[slot]
             local id = link and tonumber(link:match("item:(%d+)"))
-            if id and not wants[id] then
+            if id then
                 wants[id] = true
                 list[#list + 1] = id
+                if judged[entry.spec] and not (ns.Wear and ns.Wear.Find(link)) then
+                    local worn = false
+                    for at = 1, 19 do worn = worn or Items:WornNow(at) == link end
+                    if not worn then judged[entry.spec] = false end
+                end
             end
         end
+        list[#list + 1] = entry.spec .. tostring(judged[entry.spec])
     end
-    table.sort(list)
     local key = table.concat(list, ",")
     if key == self.wantsKey then return end
-    self.wants, self.wantsKey = wants, key
+    self.wants, self.judged, self.wantsKey = wants, judged, key
     self:TellButler()
 end
 
---- True when this game gear set is ours and holds the item only because it
---- has not been saved since a better piece took its place. Nil or false: the
---- set's pieces are kept, as any set's.
+--- True when this game gear set is ours, for the Main or Off Spec, and holds
+--- the item only because it has not been saved since a better piece took its
+--- place. Nil or false: the set's pieces are kept, as any set's. That goes
+--- for a set of ours whose spec is no longer picked, too.
 function GearSets:LetsGo(setID, itemID)
     itemID = tonumber(itemID)
-    if not itemID or not self.wants or not self:IsOurs(setID) then return false end
-    return self.wants[itemID] ~= true
+    if not itemID or not self.wants or self.wants[itemID] or not self:IsOurs(setID) then return false end
+    for spec, note in pairs(Made()) do
+        if type(note) == "table" and note.id == setID then
+            -- The spec picked now, not at the last look.
+            local main, off = ns.Weights:MainSpec(), ns.OffSpec and ns.OffSpec:Key()
+            return self.judged[spec] == true and (spec == main or spec == off)
+        end
+    end
+    return false
 end
 
 function GearSets:TellButler()
