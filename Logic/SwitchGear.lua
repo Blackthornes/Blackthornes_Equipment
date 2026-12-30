@@ -89,6 +89,12 @@ local function Carried(link)
     return ns.Wear and ns.Wear.Find(link) ~= nil
 end
 
+--- The same piece? Its link changes with the player's level.
+local function SameItem(a, b)
+    if not (a and b) then return false end
+    return a == b or Items.SteadyKey(a) == Items.SteadyKey(b)
+end
+
 --- The steps from what is worn to `target` ({ [slot] = link or false }):
 --- { { slot, from = link or nil, to = link }, ... } in slot order. Rings and
 --- trinkets count as a pair, so a ring worn on the other finger is not
@@ -114,19 +120,23 @@ function SwitchGear.Steps(target, only)
                 if target[slot] then wanted[#wanted + 1] = target[slot] end
                 if target[partner] then wanted[#wanted + 1] = target[partner] end
                 local spare = {}
-                for _, link in ipairs(wanted) do spare[link] = (spare[link] or 0) + 1 end
+                for _, link in ipairs(wanted) do
+                    local key = Items.SteadyKey(link)
+                    spare[key] = (spare[key] or 0) + 1
+                end
                 local free = {}
                 for _, s in ipairs({ slot, partner }) do
-                    local link = worn[s]
-                    if link and (spare[link] or 0) > 0 then
-                        spare[link] = spare[link] - 1
+                    local key = worn[s] and Items.SteadyKey(worn[s])
+                    if key and (spare[key] or 0) > 0 then
+                        spare[key] = spare[key] - 1
                     else
                         free[#free + 1] = s
                     end
                 end
                 for _, link in ipairs(wanted) do
-                    if (spare[link] or 0) > 0 then
-                        spare[link] = spare[link] - 1
+                    local key = Items.SteadyKey(link)
+                    if (spare[key] or 0) > 0 then
+                        spare[key] = spare[key] - 1
                         local s = table.remove(free, 1)
                         if s and Carried(link) then
                             steps[#steps + 1] = { slot = s, from = worn[s], to = link }
@@ -135,11 +145,11 @@ function SwitchGear.Steps(target, only)
                 end
             elseif not (pole and OTHER_HAND[slot]) then
                 local link = target[slot]
-                if link and link ~= worn[slot] then
+                if link and not SameItem(link, worn[slot]) then
                     local other = OTHER_HAND[slot]
-                    if other and worn[other] == link and target[other] ~= link then
+                    if other and SameItem(worn[other], link) and not SameItem(target[other], link) then
                         local there = target[other]
-                        if there and (not only or only[other]) and (there == worn[slot] or Carried(there)) then
+                        if there and (not only or only[other]) and (SameItem(there, worn[slot]) or Carried(there)) then
                             steps[#steps + 1] = { slot = slot, from = worn[slot], to = link, hand = other }
                         end
                     elseif Carried(link) then
@@ -240,7 +250,7 @@ function SwitchGear:MainTarget()
         for slot, other in pairs(OTHER_HAND) do
             if target[slot] and target[other] == nil then
                 local outfit = ns.OffSpec and ns.OffSpec:MainOutfit()
-                local beside = outfit and outfit[slot] == target[slot] and outfit[other]
+                local beside = outfit and SameItem(outfit[slot], target[slot]) and outfit[other]
                 if beside and SwitchGear.WasWorn(db.wornOnce, beside) then
                     target[other], only[other] = beside, true
                 end
@@ -271,7 +281,7 @@ function SwitchGear:State()
     -- on 2.7.0). Kept, it brought back pieces from an old swap. A swap under
     -- way or waiting on a fight keeps it, and so does one the game cut short.
     if self.cutShort and #SwitchGear.Steps(self:MainTarget()) == 0 then self.cutShort = nil end
-    if state and state.on == "main" and not self:Busy() and not self.cutShort then
+    if state and state.on == "main" and not (self:Busy() or self.resuming or self.cutShort) then
         local db = Store()
         if db and db.swapBack ~= nil then
             db.swapBack = nil
@@ -390,11 +400,6 @@ local function CursorHolds()
     return ok and held and true or false
 end
 
---- The same piece? Its link changes with the player's level.
-local function SameItem(a, b)
-    return Items.SteadyKey(a) == Items.SteadyKey(b)
-end
-
 local function IsOn(step)
     return SameItem(Items:WornNow(step.slot), step.to)
 end
@@ -450,15 +455,51 @@ local function TryStep(step)
     else
         local held = CursorHolds()
         ns.Wear.Equip(step.to, step.slot)
-        -- Still on the cursor: the game asks "this will bind" first. It is
-        -- asked once.
-        if not held and CursorHolds() then
-            step.box, step.failed = true, true
-            SwitchGear.box = Now()
-        end
+        -- Still on the cursor: the game asks "this will bind" first, or
+        -- refused it (LookAtBox tells).
+        if not held and CursorHolds() then SwitchGear.box = { step = step, at = Now() } end
     end
     -- Gear moved by our own hand: reads shared for this piece of work are old.
     if Items.Forget then Items.Forget() end
+end
+
+local BOXES = { "EQUIP_BIND", "EQUIP_BIND_TRADEABLE", "EQUIP_BIND_REFUNDABLE", "AUTOEQUIP_BIND" }
+
+--- Is the game's "this will bind" box up? Nil when the client can't say.
+local function BoxShown()
+    local visible = rawget(_G, "StaticPopup_Visible")
+    if type(visible) ~= "function" then return nil end
+    for _, name in ipairs(BOXES) do
+        local ok, shown = pcall(visible, name)
+        if ok and shown then return true end
+    end
+    return false
+end
+
+--- A piece stayed on the cursor. True while the rest must wait for it.
+function SwitchGear:LookAtBox(again)
+    local box = self.box
+    if not box then return false end
+    if CursorHolds() then
+        local shown = BoxShown()
+        if shown then box.step.asked = "up" end
+        if shown == false and not again then return true end
+        if shown ~= false and Now() - box.at < SwitchGear.BOX_WAIT then return true end
+        if shown == false and box.step.asked == nil then
+            -- No box: the game refused it. It goes back to its bag slot
+            -- and is tried again.
+            local clear = rawget(_G, "ClearCursor")
+            if type(clear) == "function" then pcall(clear) end
+        else
+            -- No answer in time. Never asked twice.
+            box.step.asked, box.step.failed = "up", true
+        end
+    else
+        -- Answered: the server gets a moment to put it on.
+        box.step.asked = "answered"
+    end
+    self.box = nil
+    return false
 end
 
 --- Put on every piece that can go on now, then look again when the game
@@ -474,8 +515,7 @@ function SwitchGear:Next(again)
         end
     end
     self.queue = left
-    if self.box and not (CursorHolds() and Now() - self.box < SwitchGear.BOX_WAIT) then self.box = nil end
-    if not (open or self.box) then return self:Finish() end
+    if not open then return self:Finish() end
     if InCombat() then
         -- A fight began mid-swap: the rest waits for its end.
         self.waiting, self.queue, self.box = self.going, nil, nil
@@ -483,9 +523,14 @@ function SwitchGear:Next(again)
         return
     end
     local tried = again
+    local held = self:LookAtBox(again)
     for _, step in ipairs(left) do
-        if self.box or InCombat() then break end
-        if not step.failed and (again or not step.tries) and (not OTHER_HAND[step.slot] or HandReady(step, left)) then
+        if held or self.box or InCombat() then break end
+        if step.asked == "answered" then
+            step.asked, tried = "last", true
+        elseif step.asked == "last" then
+            if again and not Moving(step) then step.failed = true end
+        elseif not step.failed and (again or not step.tries) and (not OTHER_HAND[step.slot] or HandReady(step, left)) then
             local here = Carried(step.to) or (step.hand and SameItem(Items:WornNow(step.hand), step.to))
             -- A weapon on its way from the other hand to the bags is not
             -- there yet: the next look finds it.
@@ -520,7 +565,7 @@ function SwitchGear:Finish()
     self.queue, self.going, self.wait, self.box = nil, nil, nil, nil
     self.cutShort = going == "off" and #left > 0 or nil
     for _, step in ipairs(left) do
-        if not step.box then
+        if not step.asked then
             ns.Print(L["the game didn't put that on."])
             break
         end

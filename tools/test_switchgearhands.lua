@@ -73,7 +73,9 @@ local frame = _G.BlackthornesEquipmentEventFrame
 -- places. Until then both are locked.
 local LAG = 0.15
 local lockedBag, lockedWorn, held, calls = {}, {}, nil, 0
-local refuse, binds, boxes = {}, {}, 0
+local refuse, binds, boxes, stuck = {}, {}, 0, {}
+local popup = false
+_G.StaticPopup_Visible = function(name) return popup and name == "EQUIP_BIND" and "StaticPopup1" or nil end
 local function Settle(done)
     _G.C_Timer.After(LAG, function()
         done()
@@ -95,7 +97,8 @@ _G.IsInventoryItemLocked = function(slot) return lockedWorn[slot] == true end
 local function PutOn(slot)
     local item = held
     calls = calls + 1
-    if binds[item.link] then boxes = boxes + 1 return end
+    if binds[item.link] and not item.yes then boxes, popup = boxes + 1, true return end
+    if stuck[item.link] then return end
     held = nil
     if lockedWorn[slot] then return end
     if refuse[item.link] and refuse[item.link] > 0 then refuse[item.link] = refuse[item.link] - 1 return end
@@ -129,6 +132,7 @@ local function Dress(worn, bags)
     env.worn, env.bags = worn, { [0] = bags }
     for slot = #bags + 1, 20 do bags[slot] = false end
     lockedBag, lockedWorn, held, calls, refuse, binds, boxes = {}, {}, nil, 0, {}, {}, 0
+    stuck, popup = {}, false
     ns.db.autoEquip = false
     ns.charDB.spec, ns.charDB.offSpec, ns.charDB.swapBack = "fury", "prot", nil
     ns.charDB.wornOnce = {}
@@ -211,10 +215,74 @@ SwitchGear:Go()
 Run(3)
 suite.check("the box is raised once", boxes == 1, boxes)
 suite.check("the rest waits for the answer", Hands() == AXE .. "/" .. HAMMER, Hands())
-held = nil -- "Cancel"
+held, popup = nil, false -- "Cancel"
 Run(2)
 suite.check("then goes on", Hands() == HAMMER .. "/" .. SHIELD, Hands())
 suite.check("and the box stays away", boxes == 1 and not SwitchGear:Busy(), boxes)
+
+-- The shield asks, and the player says yes at any moment.
+for tenth = 0, 9 do
+    Dress({ [16] = AXE, [17] = HAMMER }, { SHIELD })
+    binds[SHIELD] = true
+    SwitchGear:Go()
+    Run(1 + tenth * 0.05)
+    held.yes, popup = true, false
+    PutOn(17)
+    Run(3)
+    suite.check("a bind box said yes to puts the whole set on", Hands() == HAMMER .. "/" .. SHIELD,
+        tenth .. " " .. Hands())
+end
+
+-- Refused with the piece left on the cursor and no box: the rest goes on.
+Dress({ [16] = AXE, [17] = HAMMER, [5] = "item:105" }, { SHIELD, "item:205" })
+stuck["item:205"] = true
+chat = #env.chat
+SwitchGear:Go()
+Run(6)
+suite.check("a piece stuck on the cursor does not hold the swap", not SwitchGear:Busy()
+    and Hands() == HAMMER .. "/" .. SHIELD and held == nil, Hands())
+suite.check("and the player is told", #env.chat == chat + 1, #env.chat - chat)
+
+-- A fight cuts the swap in half: the way back stays whole.
+Whole()
+local fight = false
+_G.InCombatLockdown = function() return fight end
+for slot in pairs(ARMOR_SLOTS) do if slot > 5 then refuse["item:" .. (200 + slot)] = 1 end end
+SwitchGear:Go()
+fight = true
+Run(3)
+suite.check("a fight holds the rest", SwitchGear.waiting == "off")
+fight = false
+SwitchGear:FightOver()
+Run(3)
+suite.check("which goes on after it", env.worn[10] == "item:210", tostring(env.worn[10]))
+SwitchGear:Go("main")
+Run(3)
+local stray
+for slot in pairs(ARMOR_SLOTS) do if env.worn[slot] ~= "item:" .. (100 + slot) then stray = slot end end
+suite.check("and every piece comes back", stray == nil and Hands() == AXE .. "/" .. HAMMER, tostring(stray) .. Hands())
+
+-- A level-up between the two swaps writes another level into every link.
+local function AtLevel(link, level) return link .. "::::::::" .. level .. ":1491:::::::::" end
+for _, level in ipairs({ 22, 23 }) do
+    for _, link in ipairs({ AXE, HAMMER, SHIELD }) do ITEMS[AtLevel(link, level)] = ITEMS[link] end
+end
+Dress({ [16] = AtLevel(AXE, 22), [17] = AtLevel(HAMMER, 22) }, { AtLevel(SHIELD, 22) })
+SwitchGear:Go()
+Run(1)
+suite.check("the set is on at 22", Hands() == AtLevel(HAMMER, 22) .. "/" .. AtLevel(SHIELD, 22), Hands())
+local function Raise(link) return type(link) == "string" and link:gsub(":22:1491", ":23:1491") or link end
+for slot, link in pairs(env.worn) do env.worn[slot] = Raise(link) end
+for slot, link in pairs(env.bags[0]) do env.bags[0][slot] = Raise(link) end
+OffSpec:Forget()
+SwitchGear:Go()
+Run(2)
+suite.check("and both weapons come back at 23", Hands() == AtLevel(AXE, 23) .. "/" .. AtLevel(HAMMER, 23), Hands())
+
+env.worn[11], env.worn[12], env.bags[0][5] = AtLevel("item:30", 23), nil, AtLevel("item:31", 23)
+steps = SwitchGear.Steps({ [11] = AtLevel("item:30", 22), [12] = AtLevel("item:31", 22) })
+suite.check("a ring worn since the last level stays on its finger", #steps == 1 and steps[1].slot == 12,
+    #steps .. " " .. tostring(steps[1] and steps[1].slot))
 
 -- 5.
 Dress({ [16] = HAMMER, [17] = SHIELD }, { AXE })
