@@ -361,6 +361,24 @@ do
     suite.check("Switch Gear hears once that a set is on", told == 1 and GearSets.wearing == "main", tostring(told))
 end
 
+-- Switched off, a set deleted, switched on: it is made again, and Switch
+-- Gear hears of both clicks.
+do
+    local told, changed = 0, ns.SwitchGear.Changed
+    ns.SwitchGear.Changed = function(...) told = told + 1 return changed(...) end
+    GearSets:SetOn(false)
+    suite.check("Switch Gear hears the switch go off", told > 0)
+    sets[ByName("BT - Retribution")] = nil
+    Fire("EQUIPMENT_SETS_CHANGED")
+    suite.check("off, nothing is made", Calls() == "")
+    told = 0
+    GearSets:SetOn(true)
+    got = Calls()
+    suite.check("on again, the deleted set is made", got == "create BT - Retribution", got)
+    suite.check("and Switch Gear hears it", told > 0)
+    ns.SwitchGear.Changed = changed
+end
+
 -- Off again.
 GearSets:SetOn(false)
 suite.check("off, no set is ours to let go of", GearSets:LetsGo(ByName("BT - Protection"), 999) == false)

@@ -79,19 +79,6 @@ function GearSets:IsOn()
     return type(ns.db) == "table" and ns.db.gearSets == true
 end
 
-function GearSets:SetOn(on)
-    if type(ns.db) ~= "table" then return end
-    ns.db.gearSets = on and true or nil
-    -- Switched on by hand: a set deleted earlier is wanted again.
-    for spec, note in pairs(Made()) do
-        if on and type(note) == "table" and note.letGo then Made()[spec] = nil end
-    end
-    self.said, self.tried = nil, {}
-    -- Off, our sets count as any other for Butler; on, they are ours again.
-    self:TellButler()
-    self:LookSoon()
-end
-
 --------------------------------------------------------------------------------
 -- Which sets are ours
 --------------------------------------------------------------------------------
@@ -126,6 +113,26 @@ local function OurSet(spec)
         return note.id
     end
     return nil
+end
+
+function GearSets:SetOn(on)
+    if type(ns.db) ~= "table" then return end
+    ns.db.gearSets = on and true or nil
+    -- Switched on by hand: a set deleted earlier is wanted again.
+    for spec, note in pairs(Made()) do
+        if on and type(note) == "table"
+            and (note.letGo or (note.id ~= nil and self.seen[note.id] and not OurSet(spec))) then
+            Made()[spec] = nil
+        end
+    end
+    self.said, self.tried = nil, {}
+    -- Off, our sets count as any other for Butler; on, they are ours again.
+    self:TellButler()
+    -- Switch Gear leans on the sets only while this is on.
+    self.wearing = nil
+    if ns.OffSpec then ns.OffSpec:Forget() end
+    if ns.SwitchGear then ns.SwitchGear:Changed() end
+    self:LookSoon()
 end
 
 --- Is this game gear set one that Equipment keeps?
