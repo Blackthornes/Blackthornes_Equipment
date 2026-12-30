@@ -83,6 +83,7 @@ Logic\DungeonQuests.lua
 Logic\DungeonLoot.lua
 Logic\DungeonDoors.lua
 Logic\SwitchGear.lua
+Logic\GearSets.lua
 Logic\BackupWeapons.lua
 Logic\TomTom.lua
 Logic\Polestar.lua

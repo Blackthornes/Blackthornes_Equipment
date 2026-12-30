@@ -5891,3 +5891,41 @@ on to start; never rename it).
   would cost the backup set its room (`MyGear:StripOver`).
 
 Tested in `tools/test_bags.lua` and `tools/test_make_bags.py`.
+
+## BT Gear Sets (2026-12-30)
+
+`Logic/GearSets.lua` (a new file, full restart). One of the game's own gear
+sets for the Main Spec and one for the Off Spec, "BT - Fury", behind "BT Gear
+Sets:" on the Gear page (`gearSets`, account wide, off unless ticked; never
+rename it).
+
+- The game saves only what is worn (`C_EquipmentSet.SaveEquipmentSet` takes no
+  list). The owner's pick: save a spec's set while its best gear is on, never
+  swap gear to save one. "Best gear" is the outfit Logic/OffSpec.lua makes
+  (`Outfit`, `MainOutfit`; both now also answer whether gear is loading). A
+  best piece left in the bank doesn't hold it up unless the other spec's
+  piece is in that slot, but most of the best pieces must be on.
+- Ours are noted per character in `charDB.gearSetsMade` (`{ [spec] = { id,
+  name, sign } }`, never rename). Any other set is the player's and is never
+  saved, renamed or deleted, even with our name. One of ours the player
+  renames becomes theirs. One they delete is made again only when the gear
+  changes.
+- Sets the game has not shown yet after a login are waited for (`WAIT`
+  seconds), so no second one is made.
+- Left out of a save: shirt, tabard and empty slots, so putting a set on takes
+  nothing off. The slots the player left out by hand are put back.
+- Never in a fight, mid-swap, with a fishing pole, or while gear is loading.
+- The game's window allows 10 sets and 16 letters a name (`MOST`, `LETTERS`);
+  "BT-Beast Mastery" drops the spaces to fit. Read in the client's interface
+  code, build 1.60.1.71619; saving from an addon is not yet seen in game.
+- `GearSets:LetsGo(setID, itemID)` is called by Butler (`Logic/Verdicts.lua`)
+  and Tradeskills (`Logic/SisterKeeps.lua`): true for a piece one of our sets
+  still holds after a better one took its place, so it no longer counts as
+  kept. Never for a set whose spec is no longer the Main or Off Spec, or one
+  with a best piece in the bank.
+  `TellButler` calls `BlackthornesButler.Verdicts:SetsChanged()` when the
+  answers change. Keep both names stable; a change goes in all three repos.
+- `GearSets:Wearing()` says which spec's whole set is on, from the note and
+  the gear worn; `SwitchGear:Where` asks it before it counts pieces.
+- Never call `GetItemLocations` (it closed the game on a Mac).
+- Tested in `tools/test_gearsets.lua`.

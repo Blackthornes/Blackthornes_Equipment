@@ -3,8 +3,9 @@
 -- button puts the Off Spec's gear on, and the same button puts the Main
 -- Spec's gear back.
 --
--- Nothing is saved or set up by the player, and the game's own gear sets
--- are never read or written. The Off Spec's pieces are the outfit
+-- Nothing is saved or set up by the player, and works without the game's own
+-- gear sets (BT Gear Sets, Logic/GearSets.lua, only help tell which spec's
+-- gear is on). The Off Spec's pieces are the outfit
 -- Logic/OffSpec.lua already works out: the best piece the character owns
 -- for the Off Spec in each slot, worn, in the bags or in the bank. Only
 -- carried pieces are put on: a slot whose best piece is banked stays as it is. On the way there,
@@ -226,7 +227,7 @@ end
 function SwitchGear:OffTarget()
     local OffSpec = ns.OffSpec
     if not (OffSpec and OffSpec:On()) then return nil end
-    return OffSpec:Outfit()
+    return (OffSpec:Outfit())
 end
 
 --- The way back: the pieces noted on the way there, while still carried,
@@ -303,6 +304,13 @@ function SwitchGear:Where()
         -- Both specs wear the same pieces: nothing to switch.
         return { on = "main", steps = {} }
     end
+    -- One spec's whole BT gear set on settles it (Logic/GearSets.lua), however
+    -- many new pieces for the other spec, or this one, wait in the bags.
+    local set = ns.GearSets and ns.GearSets:Wearing()
+    if set == "off" and #toMain > 0 then
+        return { on = "off", go = "main", steps = toMain, fill = toOff }
+    end
+    if set == "main" and #toOff > 0 then return { on = "main", go = "off", steps = toOff } end
     local away = 0
     for _, step in ipairs(toMain) do
         if SwitchGear.WasWorn(known, step.to) then away = away + 1 end
@@ -605,6 +613,8 @@ function SwitchGear:Changed()
     local MyGear = ns.MyGear
     if MyGear and MyGear.PaintSwitch then pcall(MyGear.PaintSwitch, MyGear) end
     if MyGear and MyGear.WornSoon and not self:Busy() then MyGear:WornSoon() end
+    -- The gear just put on may be a BT gear set to save (Logic/GearSets.lua).
+    if ns.GearSets and not self:Busy() then pcall(ns.GearSets.LookSoon, ns.GearSets) end
 end
 
 --------------------------------------------------------------------------------
