@@ -388,18 +388,34 @@ end
 -- For Switch Gear, Butler and Tradeskills
 --------------------------------------------------------------------------------
 
---- Which spec's set the game says is on, "main" or "off"; nil when it is
---- neither, both, or can't be told.
+--- Is every piece last saved in this spec's set worn? Read from the note and
+--- the gear worn, not from the game's own answer, which may come later than
+--- the news that a piece moved. Rings and trinkets count on either side.
+local function SetOn(spec)
+    local note = spec and OurSet(spec) and Made()[spec]
+    if not note or type(note.sign) ~= "string" then return false end
+    local saved = {}
+    for key in (note.sign .. ";"):gmatch("(.-);") do saved[#saved + 1] = key end
+    local function Key(slot)
+        local link = Items:WornNow(slot)
+        return link and Items.SteadyKey(link) or "-"
+    end
+    for slot = 1, 19 do
+        local key = saved[slot]
+        if key and key ~= "-" and Key(slot) ~= key then
+            local partner = PAIR_OF[slot]
+            if not partner or Key(partner) ~= key or saved[partner] == key then return false end
+        end
+    end
+    return true
+end
+
+--- Which spec's whole set is on, "main" or "off"; nil when it is neither or
+--- both.
 function GearSets:Wearing()
     if not self:IsOn() then return nil end
-    local function On(spec)
-        local id = spec and OurSet(spec)
-        if not id then return false end
-        local _, _, _, on = Client("GetEquipmentSetInfo", id)
-        return on == true
-    end
-    local main = On((ns.Weights:MainSpec()))
-    local off = On(ns.OffSpec and ns.OffSpec:Key())
+    local main = SetOn((ns.Weights:MainSpec()))
+    local off = SetOn(ns.OffSpec and ns.OffSpec:Key())
     if main == off then return nil end
     return main and "main" or "off"
 end
@@ -459,14 +475,16 @@ function GearSets:TellButler()
 end
 
 function GearSets:OnEnable()
-    for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED",
-        "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED", "PLAYER_TALENT_UPDATE", "EQUIPMENT_SETS_CHANGED" }) do
+    for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_LEVEL_UP",
+        "PLAYER_REGEN_ENABLED", "PLAYER_TALENT_UPDATE", "EQUIPMENT_SETS_CHANGED" }) do
         ns.RegisterEvent(self, event, function()
             if event == "PLAYER_ENTERING_WORLD" then GearSets.since = GearSets.since or Now() end
             if event == "EQUIPMENT_SETS_CHANGED" and GearSets:IsOn() then GearSets:NoteNew() end
             GearSets:LookSoon()
         end)
     end
+    -- Every gear change, also one the kept verdicts take for none.
+    ns.OnWornMoved(self, function() GearSets:LookSoon() end)
     -- Gear was still loading at the last look.
     ns.RegisterEvent(self, "GET_ITEM_INFO_RECEIVED", function()
         if GearSets.unsure then GearSets:LookSoon() end

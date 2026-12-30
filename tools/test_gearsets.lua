@@ -156,6 +156,11 @@ suite.check("and is the one on", GearSets:Wearing() == "off")
 -- A better Retribution chest lands while Protection is on.
 Wear(PROT, { "item:1", "item:10", "item:11", false, false, false })
 suite.check("a piece for the other spec waits", Calls() == "")
+-- Pieces for the other spec wait in the bags: the set on says which is on.
+Wear(PROT, { "item:1", "item:10", "item:11", false, false, false })
+local state = ns.SwitchGear:State()
+suite.check("Switch Gear knows the Off Spec's set is on", state and state.on == "off" and state.go == "main",
+    state and state.on)
 suite.check("the replaced chest in our set can go", GearSets:LetsGo(ret, 10) == true)
 suite.check("the pieces still wanted can't", GearSets:LetsGo(ret, 1) == false)
 suite.check("nor any piece of the player's set", GearSets:LetsGo(90, 777) == false)
@@ -290,6 +295,39 @@ local mine = ByName("BT - Retribution")
 sets[mine].name = "Raid"
 Fire("EQUIPMENT_SETS_CHANGED")
 suite.check("a renamed set is the player's", GearSets:IsOurs(mine) == false and Calls() == "")
+
+-- Two of the Off Spec's pieces wait and one Main Spec piece: counting pieces
+-- alone would guess, a whole set on settles it.
+do
+    local keptMade, keptSets, keptTried = ns.charDB.gearSetsMade, sets, GearSets.tried
+    local wearing = GearSets.Wearing
+    for _, on in ipairs({ "main", "off" }) do
+        GearSets.Wearing = function() return on end
+        Wear({ [16] = "item:3", [5] = "item:10" }, { "item:1", "item:4", "item:12", false, false, false })
+        local where = ns.SwitchGear:Where()
+        suite.check("a whole set on settles which spec: " .. on, where and where.on == on
+            and where.go == (on == "main" and "off" or "main"), where and where.on)
+    end
+    GearSets.Wearing = wearing
+    ns.charDB.gearSetsMade, sets, GearSets.tried = keptMade, keptSets, keptTried
+    Calls()
+end
+
+-- Rings on the other fingers are still the set.
+do
+    local kept = ns.charDB.gearSetsMade
+    sets[95] = { name = "BT - Protection", ids = {}, left = {} }
+    ns.charDB.gearSetsMade = { prot = { id = 95, name = "BT - Protection",
+        sign = "-;-;-;-;-;-;-;-;-;-;item:3;item:4;-;-;-;-;-;-;-" } }
+    env.worn = { [11] = "item:4", [12] = "item:3" }
+    ns.Items.Forget()
+    suite.check("rings traded between fingers are still the set", GearSets:Wearing() == "off")
+    env.worn = { [11] = "item:4", [12] = "item:4" }
+    ns.Items.Forget()
+    suite.check("one ring short is not", GearSets:Wearing() == nil)
+    sets[95] = nil
+    ns.charDB.gearSetsMade = kept
+end
 
 -- Off again.
 GearSets:SetOn(false)
