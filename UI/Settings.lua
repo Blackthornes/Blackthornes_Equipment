@@ -156,7 +156,7 @@ end
 --- if one writes a key missing here.
 SettingsUI.SETTING_KEYS = {
     "altTooltipLine", "arrowBy", "arrowCorpse", "arrowDanger", "arrowRoute", "arrowTeleports", "arrowTrail", "autoEquip", "backupWeapons", "bagArrows", "bagSellCoins",
-    "classTraining", "enchantTooltip", "finderAhead",
+    "classTraining", "countEnchants", "enchantTooltip", "finderAhead",
     "finderGetNow", "finderScale", "finderShow", "finderZoneOnly", "gearSets",
     "hideQuestTracker", "huntsSeeThrough", "levelUpCard", "mapPins", "otherPlayersGear", "questArrow", "questArrowSize",
     "questLevelsAbove", "questLogTrackedOnly", "questPanelOff", "questPanelSeeThrough", "questScale", "rewardButton",

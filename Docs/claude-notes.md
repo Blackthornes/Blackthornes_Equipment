@@ -402,7 +402,7 @@ and keeps those more than `MIN_PERCENT` better (`Enchants:Plans`, laid out
 again when the gear or weights move). Who can get it is read as crafted
 gear's is (`known`, `alt`, `learn`, `skill`, `other`); when a better piece
 is coming for a slot, the cheapest good enchant is offered instead. Gear
-upgrades are still judged without enchants.
+upgrades are judged without enchants unless "Count My Enchants:" is on.
 
 It shows as an Enchants filter in Where to get upgrades (`FinderUI:
 PresentEnchants`; the gear controls hide there), with Queue it and Show
@@ -411,6 +411,26 @@ tooltip of a piece you wear ("Best Enchant" on the Gear page,
 `enchantTooltip`, on unless unticked, never rename it). `/beq probe` has a
 "worn enchants" line. Tested in `tools/test_enchants.lua` and
 `tools/test_make_enchants.py`.
+
+## Count My Enchants (2027-01-01)
+
+Issue 722: a grey staff with a strong enchant lost to a plain better staff,
+since gear was scored with no enchant. "Count My Enchants:" on the Gear page
+of Settings, off to start, saved for all characters as
+`BlackthornesEquipmentDB.countEnchants` (never rename it;
+`Compare.CountsEnchants`, `Compare:SetCountEnchants`).
+
+On, `Compare:ScoreOf`, `Compare:OffHandCut` and Why It's Better add what the
+enchant in the link gives (`Enchants:StatsOf`) to the piece's own stats. The
+piece's stats are read from the link with the enchant taken out
+(`Compare.WithoutEnchant`), so it can't count twice even if the client adds
+enchants to an item's stats. All that scores gear goes through those, so the Off
+Spec, backup set, gear sets, alts and Butler's advice follow. Weapon damage
+counts half in the off hand, and a hit enchant goes through the hit cap. A
+proc counts as nothing. Best Enchant's percents stay of the piece alone.
+Another player's gear is judged without their enchants in the list of what
+to go and get (`InspectGear.Upgrades`), since those don't come with it.
+Tested in `tools/test_countenchants.lua`.
 
 ## Where to get upgrades (the finder)
 

@@ -165,6 +165,8 @@ function Page.gear(kit)
     kit:Switch(L["Best Armor Only:"], L["Only your heaviest armor type. Cloaks, rings, necks and trinkets still show."],
         function() return ns.Compare and ns.Compare.BestArmorOnly() or false end,
         function(on) if ns.Compare then ns.Compare:SetBestArmorOnly(on) end end)
+    kit:Switch(L["Count My Enchants:"], L["Counts the enchants on your gear when looking for upgrades."],
+        OffKey("countEnchants"), function(on) if ns.Compare then ns.Compare:SetCountEnchants(on) end end)
     local weaponsRow = kit:Pick(L["Untrained Weapons:"], nil, {
         { text = L["Hide"], value = 0 }, { text = L["Show"], value = 1 },
     }, function()
