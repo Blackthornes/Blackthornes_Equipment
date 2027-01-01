@@ -107,7 +107,8 @@ function InspectGear.Upgrades(gear)
         or (Finder and Call(Finder.Player, Finder))
     local list, seen = {}, {}
     for _, slot in ipairs(InspectGear.SLOTS) do
-        local link = gear[slot]
+        -- Their enchant doesn't come with the piece you would go and get.
+        local link = Compare.WithoutEnchant(gear[slot])
         local itemID = ItemID(link)
         if itemID and not seen[itemID] then
             seen[itemID] = true
