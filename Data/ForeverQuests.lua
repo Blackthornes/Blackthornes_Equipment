@@ -496,6 +496,7 @@ ns.ForeverQuests = {
     [3089] = { title = "Rune-Inscribed Parchment", level = 1, min = 1, giver = "Gornek", zone = "Durotar", x = 42.1, y = 68.4, side = "H", rewards = {}, xp = 40 },
     [3090] = { title = "Tainted Parchment", level = 1, min = 1, giver = "Gornek", zone = "Durotar", x = 42.1, y = 68.4, side = "H", rewards = {}, xp = 40 },
     [3094] = { title = "Verdant Note", level = 1, min = 1, giver = "Grull Hawkwind", zone = "Mulgore", x = 44.5, y = 77.6, side = "H", rewards = {}, xp = 40 },
+    [3097] = { title = "Hallowed Scroll", level = 1, min = 1, giver = "Shadow Priest Sarvis", zone = "Tirisfal Glades", x = 30.9, y = 66.1, side = "H", rewards = {}, xp = 40 },
     [3098] = { title = "Glyphic Scroll", level = 1, min = 1, giver = "Shadow Priest Sarvis", zone = "Tirisfal Glades", x = 30.9, y = 66.2, side = "H", rewards = {}, xp = 40 },
     [3099] = { title = "Tainted Scroll", level = 1, min = 1, side = "H", rewards = {}, xp = 40 },
     [3117] = { title = "Etched Sigil", level = 1, min = 1, giver = "Conservator Ilthalaine", zone = "Teldrassil", x = 58.8, y = 44.2, side = "A", rewards = {}, xp = 40 },
