@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 2.22.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Count My Enchants:** Counts the enchant on each piece of your gear when it picks upgrades. A weapon with a strong enchant can beat a plain one with better stats. It is on the Gear page in Settings, and starts off.
+
 ## 2.21.0
 
 For WoW: Forever (interface 16001). Restart the game fully after updating.
