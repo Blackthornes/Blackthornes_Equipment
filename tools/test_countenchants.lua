@@ -115,6 +115,13 @@ ns.Items.ForgetStats(); Compare:ForgetScores()
 suite.check("a whole link loses its enchant alone", Compare.WithoutEnchant("|cff|Hitem:1:7662:::::512:20:::|h[Staff]|h|r")
     == "|cff|Hitem:1::::::512:20:::|h[Staff]|h|r")
 suite.check("no link is no error", Compare.WithoutEnchant(nil) == nil)
+-- In an instance a link can be one that raises when searched.
+local SECRET, find, match = "item:1:7662:secret", string.find, string.match
+string.find = function(text, ...) if text == SECRET then error("secret value") end return find(text, ...) end
+string.match = function(text, ...) if text == SECRET then error("secret value") end return match(text, ...) end
+local okSecret, kept = pcall(Compare.WithoutEnchant, SECRET)
+string.find, string.match = find, match
+suite.check("a link that can't be read is handed back", okSecret and kept == SECRET, kept)
 
 -- An enchanted piece taken off is the one to put back on, and Butler knows.
 env.worn[16], env.bags[0] = BETTER, { [1] = PLAIN }

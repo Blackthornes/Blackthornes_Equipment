@@ -99,8 +99,12 @@ end
 --- A link with its enchant taken out while Count My Enchants is on, so the
 --- piece is judged for itself alone. The same link while it is off.
 function Compare.WithoutEnchant(link)
-    if not Compare.CountsEnchants() or not ns.Enchants or not ns.Enchants.EnchantOf(link) then return link end
-    return (link:gsub("(item:%-?%d+:)%d+", "%1", 1))
+    if not Compare.CountsEnchants() or not ns.Enchants then return link end
+    -- A link the game won't let an addon read (in an instance) raises when
+    -- searched: it is handed back as it came.
+    local plain = Items.PlainLink(link)
+    if not plain or not ns.Enchants.EnchantOf(plain) then return link end
+    return (plain:gsub("(item:%-?%d+:)%d+", "%1", 1))
 end
 
 --- The link to read a piece's own stats from, and what its enchant adds to
